@@ -1,0 +1,338 @@
+--- a/src/os/linux/android/android.rs
++++ b/src/os/linux/android/android.rs
+@@ -110,8 +110,12 @@
+                     while let Ok(msg) = from_java_rx.try_recv() {
+                         self.handle_message(msg);
+                     }
+-                    self.handle_other_events();
+-                    self.handle_drawing();
++                    // No GL work without a current drawable. In particular, compiling
++                    // shaders or allocating buffers now would cache invalid GL names.
++                    if !self.os.quit && !self.os.display.as_ref().unwrap().surface.is_null() {
++                        self.handle_other_events();
++                        self.handle_drawing();
++                    }
+                 },
+                 Ok(message) => {
+                     self.handle_message(message);
+@@ -145,17 +149,27 @@
+                 self.call_event_handler(&Event::BackPressed { handled: Cell::new(false)});
+             }
+             FromJavaMessage::SurfaceCreated {window} => unsafe {
+-                self.os.display.as_mut().unwrap().update_surface(window);
++                // SurfaceChanged follows with the dimensions and its own acquired
++                // ANativeWindow reference. Avoid creating the EGL surface twice.
++                if !window.is_null() {
++                    ndk_sys::ANativeWindow_release(window);
++                }
+             },
+-            FromJavaMessage::SurfaceDestroyed => unsafe {
++            FromJavaMessage::SurfaceDestroyed {released} => unsafe {
+                 self.os.display.as_mut().unwrap().destroy_surface();
++                let _ = released.send(());
+             },
+             FromJavaMessage::SurfaceChanged {
+                 window,
+                 width,
+                 height,
+             } => {
+-                
++                if !unsafe { self.os.display.as_mut().unwrap().update_surface(window) } {
++                    // The Java surface may have been destroyed while the event
++                    // was queued. Wait for the next valid SurfaceChanged.
++                    return;
++                }
++
+                 if self.os.in_xr_mode && self.os.openxr.session.is_none(){
+                     if self.os.openxr.libxr.is_none(){
+                         let activity_handle = makepad_android_state::get_activity();
+@@ -170,10 +184,6 @@
+                     }
+                 }
+                 
+-                unsafe {
+-                    self.os.display.as_mut().unwrap().update_surface(window);
+-                }
+-                
+                 self.os.display_size = dvec2(width as f64, height as f64);
+                 let window_id = CxWindowPool::id_zero();
+                 let window = &mut self.windows[window_id];
+@@ -587,25 +597,6 @@
+             cx.os.activity_thread_id = Some(activity_thread_id);
+             cx.os.render_thread_id = Some(unsafe { libc_sys::syscall(libc_sys::SYS_GETTID) as u64 });
+             
+-            let window = loop {
+-                // Here use blocking method `recv` to reduce CPU usage during cold start.
+-                match from_java_rx.recv() {
+-                    Ok(FromJavaMessage::Init(params)) => {
+-                        cx.os.dpi_factor = params.density;
+-                        cx.os_type = OsType::Android(params);
+-                    }
+-                    Ok(FromJavaMessage::SurfaceChanged {
+-                        window,
+-                        width,
+-                        height,
+-                    }) => {
+-                        cx.os.display_size = dvec2(width as f64, height as f64);
+-                        break window;
+-                    }
+-                    _=>()
+-                }
+-            };
+-            
+             // SAFETY:
+             // The LibEgl instance (libegl) has been properly loaded and initialized earlier.
+             // We're not requesting a robust context (false), which is usually fine for most applications.
+@@ -633,48 +624,60 @@
+                 0 as _
+             }).expect("Cant load openGL functions");
+             
+-            // SAFETY: This creates an EGL surface. It's safe as long as we have valid EGL display, config, and window.
+-            //libgl.enable_debugging();
+-            
+-            let surface = unsafe {(libegl.eglCreateWindowSurface.unwrap())(
+-                egl_display,
+-                egl_config,
+-                window as _,
+-                std::ptr::null_mut(),
+-            )};
+-
+-            if unsafe {(libegl.eglMakeCurrent.unwrap())(egl_display, surface, surface, egl_context)} == 0 {
+-                panic!();
+-            }
+-            
+-            //libgl.enable_debugging();
+-
+-            //cx.maybe_warn_hardware_support();
+-
+             cx.os.display = Some(CxAndroidDisplay {
+                 libegl,
+                 libgl,
+                 egl_display,
+                 egl_config,
+                 egl_context,
+-                surface,
+-                window
++                surface: std::ptr::null_mut(),
++                window: std::ptr::null_mut(),
+             });
+-            
+-            cx.main_loop(from_java_rx);
+-            cx.stop_studio_websocket();
+-            
+-            let display = cx.os.display.take().unwrap();
++
++            // Asset loading and EGL initialization can outlast the Java surface.
++            // Do not dispatch Startup until both Android parameters and an actual
++            // current EGL window surface exist. Failed attachment is recoverable.
++            let mut have_params = false;
++            let started = loop {
++                match from_java_rx.recv() {
++                    Ok(FromJavaMessage::Init(params)) => {
++                        cx.os.dpi_factor = params.density;
++                        cx.os_type = OsType::Android(params);
++                        have_params = true;
++                    }
++                    Ok(FromJavaMessage::SurfaceCreated {window}) => unsafe {
++                        if !window.is_null() {
++                            ndk_sys::ANativeWindow_release(window);
++                        }
++                    },
++                    Ok(FromJavaMessage::SurfaceDestroyed {released}) => unsafe {
++                        cx.os.display.as_mut().unwrap().destroy_surface();
++                        let _ = released.send(());
++                    },
++                    Ok(FromJavaMessage::SurfaceChanged {window, width, height}) => {
++                        if unsafe { cx.os.display.as_mut().unwrap().update_surface(window) } {
++                            cx.os.display_size = dvec2(width as f64, height as f64);
++                        }
++                    }
++                    Ok(FromJavaMessage::Destroy) | Err(_) => break false,
++                    _ => (),
++                }
++                if have_params && !cx.os.display.as_ref().unwrap().surface.is_null() {
++                    break true;
++                }
++            };
++            if started {
++                cx.main_loop(from_java_rx);
++                cx.stop_studio_websocket();
++            } else {
++                from_java_messages_clear();
++            }
++
++            let mut display = cx.os.display.take().unwrap();
+ 
+             // SAFETY: These calls clean up EGL resources. They're safe as long as we have valid EGL objects.
+             unsafe {
+-                (display.libegl.eglMakeCurrent.unwrap())(
+-                    display.egl_display,
+-                    std::ptr::null_mut(),
+-                    std::ptr::null_mut(),
+-                    std::ptr::null_mut(),
+-                );
+-                (display.libegl.eglDestroySurface.unwrap())(display.egl_display, display.surface);
++                display.destroy_surface();
+                 (display.libegl.eglDestroyContext.unwrap())(display.egl_display, display.egl_context);
+                 (display.libegl.eglTerminate.unwrap())(display.egl_display);
+             }
+@@ -835,7 +838,12 @@
+                     }));
+                     unsafe {
+                         if let Some(display) = &mut self.os.display { 
+-                            (display.libegl.eglSwapBuffers.unwrap())(display.egl_display, display.surface);
++                            if (display.libegl.eglSwapBuffers.unwrap())(display.egl_display, display.surface) == 0 {
++                                let error = (display.libegl.eglGetError.unwrap())();
++                                crate::warning!("Android EGL swap failed: 0x{:x}; waiting for a new surface", error);
++                                display.destroy_surface();
++                                break;
++                            }
+                         }
+                     }
+                 }
+@@ -1082,24 +1090,35 @@
+ 
+ impl CxAndroidDisplay {
+     unsafe fn destroy_surface(&mut self) {
+-        (self.libegl.eglMakeCurrent.unwrap())(
+-            self.egl_display,
+-            std::ptr::null_mut(),
+-            std::ptr::null_mut(),
+-            std::ptr::null_mut(),
+-        );
+-        (self.libegl.eglDestroySurface.unwrap())(self.egl_display, self.surface);
+-        self.surface = std::ptr::null_mut();
+-    }
+-
+-    unsafe fn update_surface(&mut self, window: *mut ndk_sys::ANativeWindow) {
++        if !self.surface.is_null() {
++            (self.libegl.eglMakeCurrent.unwrap())(
++                self.egl_display,
++                std::ptr::null_mut(),
++                std::ptr::null_mut(),
++                std::ptr::null_mut(),
++            );
++            (self.libegl.eglDestroySurface.unwrap())(self.egl_display, self.surface);
++            self.surface = std::ptr::null_mut();
++        }
+         if !self.window.is_null() {
+             ndk_sys::ANativeWindow_release(self.window);
++            self.window = std::ptr::null_mut();
+         }
+-        self.window = window;
+-        if self.surface.is_null() == false {
++    }
++
++    unsafe fn update_surface(&mut self, window: *mut ndk_sys::ANativeWindow) -> bool {
++        if window.is_null() {
+             self.destroy_surface();
++            return false;
+         }
++        if self.window == window && !self.surface.is_null() {
++            // SurfaceChanged can just indicate a resize of the existing native
++            // window. Release the extra reference without reconnecting EGL.
++            ndk_sys::ANativeWindow_release(window);
++            return true;
++        }
++        self.destroy_surface();
++        self.window = window;
+ 
+         self.surface = (self.libegl.eglCreateWindowSurface.unwrap())(
+             self.egl_display,
+@@ -1108,7 +1127,10 @@
+             std::ptr::null_mut(),
+         );
+         if self.surface.is_null(){
+-            return
++            let error = (self.libegl.eglGetError.unwrap())();
++            crate::warning!("Android EGL attach failed: 0x{:x}; waiting for a new surface", error);
++            self.destroy_surface();
++            return false;
+         }
+ 
+         let res = (self.libegl.eglMakeCurrent.unwrap())(
+@@ -1118,6 +1140,13 @@
+             self.egl_context,
+         );
+ 
+-        assert!(res != 0);
++        if res == 0 {
++            let error = (self.libegl.eglGetError.unwrap())();
++            crate::warning!("Android EGL make-current failed: 0x{:x}; waiting for a new surface", error);
++            self.destroy_surface();
++            return false;
++        }
++        crate::log!("Android EGL window attached");
++        true
+     }
+ }
+--- a/src/os/linux/android/android_jni.rs
++++ b/src/os/linux/android/android_jni.rs
+@@ -41,7 +41,7 @@
+     SurfaceCreated {
+         window: *mut ndk_sys::ANativeWindow,
+     },
+-    SurfaceDestroyed,
++    SurfaceDestroyed { released: Sender<()> },
+     RenderLoop,
+     LongClick {
+         abs: DVec2,
+@@ -123,13 +123,28 @@
+ static MESSAGES_TX: Mutex<Option<mpsc::Sender<FromJavaMessage>>> = Mutex::new(None);
+ 
+ pub fn send_from_java_message(message: FromJavaMessage) {
++    fn release_window(message: FromJavaMessage) {
++        match message {
++            FromJavaMessage::SurfaceCreated {window} | FromJavaMessage::SurfaceChanged {window, ..} => unsafe {
++                if !window.is_null() {
++                    ndk_sys::ANativeWindow_release(window);
++                }
++            },
++            _ => (),
++        }
++    }
+     if let Ok(mut tx) = MESSAGES_TX.lock(){
+         if let Some(tx) = tx.as_mut(){
+-            tx.send(message).ok();
++            if let Err(error) = tx.send(message) {
++                release_window(error.0);
++            }
+         }
+         else{
+             crate::log!("Receiving message from java whilst already shutdown {:?}", message);
++            release_window(message);
+         }
++    } else {
++        release_window(message);
+     }
+ }
+ 
+@@ -379,7 +394,13 @@
+     _: *mut jni_sys::JNIEnv,
+     _: jni_sys::jobject,
+ ) {
+-    send_from_java_message(FromJavaMessage::SurfaceDestroyed);
++    // SurfaceHolder requires the renderer to stop using the surface before
++    // surfaceDestroyed returns. Synchronize with the EGL-owning thread.
++    let (released, wait) = mpsc::channel();
++    send_from_java_message(FromJavaMessage::SurfaceDestroyed { released });
++    if let Err(mpsc::RecvTimeoutError::Timeout) = wait.recv_timeout(std::time::Duration::from_secs(2)) {
++        crate::warning!("Timed out waiting for Android EGL surface release");
++    }
+ }
+ 
+ #[no_mangle]
+--- a/src/os/linux/egl_sys.rs
++++ b/src/os/linux/egl_sys.rs
+@@ -402,6 +402,11 @@
+     let cfg_attributes = vec![
+         EGL_SURFACE_TYPE,
+         EGL_WINDOW_BIT,
++        EGL_RENDERABLE_TYPE,
++        #[cfg(use_gles_3)]
++        EGL_OPENGL_ES3_BIT_KHR,
++        #[cfg(not(use_gles_3))]
++        EGL_OPENGL_ES2_BIT,
+         EGL_RED_SIZE,
+         8,
+         EGL_GREEN_SIZE,

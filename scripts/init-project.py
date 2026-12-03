@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Interactive project setup using the existing native and web commands."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+
+
+def ask(label, default=None):
+    suffix = f" [{default}]" if default else ""
+    return input(f"{label}{suffix}: ").strip() or default
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("directory", nargs="?")
+    parser.add_argument("--mode", choices=("native", "web"))
+    parser.add_argument("--source")
+    parser.add_argument("--title")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parent
+    cli = root / "surface"
+    mode = args.mode
+    if mode is None:
+        print("1. Native App — PHP components and GPU rendering\n2. Web App — an existing PHP website")
+        candidate = Path(args.source or args.directory or ".").expanduser()
+        existing_web = (candidate / "public/index.php").is_file() or (candidate / "index.php").is_file()
+        choice = ask("Application mode", "2" if existing_web else "1")
+        mode = {"1": "native", "2": "web"}.get(choice)
+        if mode is None:
+            raise ValueError("Choose 1 or 2")
+    if mode == "native":
+        destination = args.directory or ask("Application directory", "my-app")
+        subprocess.run([str(cli), "new", destination], check=True)
+        return
+    source = Path(args.source or ask("PHP website directory", args.directory or ".")).expanduser().resolve()
+    if not source.is_dir():
+        raise ValueError(f"Website directory does not exist: {source}")
+    destination = Path(args.directory or ask("Surface project directory", str(source))).expanduser().resolve()
+    title = args.title or (ask("Application name", source.name) if args.mode is None else source.name)
+    command = [sys.executable, str(root / "wrap-web.py"), str(source), "--title", title]
+    if destination != source:
+        if destination.exists():
+            raise ValueError(f"Destination already exists: {destination}")
+        if source in destination.parents:
+            raise ValueError("Separate Surface project must be outside the website directory")
+        destination.mkdir(parents=True)
+        try:
+            subprocess.run(command + ["--destination", str(destination / "surface.web.json")], check=True)
+        except BaseException:
+            if not any(destination.iterdir()):
+                destination.rmdir()
+            raise
+    else:
+        subprocess.run(command, check=True)
+    print(f"Run: surface run {destination}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, EOFError, subprocess.CalledProcessError) as error:
+        sys.exit(f"surface: {error}")

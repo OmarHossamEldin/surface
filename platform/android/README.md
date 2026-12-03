@@ -1,0 +1,226 @@
+# Android MVP (PHP 8.5.12 / Makepad 1.0.0)
+
+SurfacePHP has an experimental Android APK build for arm64-v8a and x86_64.
+The APK is built, statically verified and interactively tested on Android 15
+x86_64 and a physical Android 16 ARM64 phone.
+The Android runtime uses the same PHP bridge and Makepad widgets as desktop.
+
+## Build embedded PHP
+
+The initial target is Android API 33, matching Makepad 1.0.0's Android compiler
+target. Use NDK r25c (`25.2.9519653`) on Linux x86_64. No global installation
+is performed by `build-php.sh`. With a preinstalled SDK/NDK, run:
+
+```sh
+export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+export PHP_SOURCE_ARCHIVE=/tmp/opencode/surfacephp-8.5.12.tar.xz
+bash platform/android/build-php.sh arm64-v8a
+bash platform/android/build-php.sh x86_64
+```
+
+Alternatively, obtain the standalone [NDK r25c](https://dl.google.com/android/repository/android-ndk-r25c-linux.zip)
+and set `ANDROID_NDK_HOME` to its extracted directory. The release archive is
+SHA-256 verified. The script builds from a fresh extraction, with target
+compilers and target-only pkg-config paths. It produces ABI-specific
+`libphp.so`, headers and a host-executable `php-config` under
+`.surface/android/php-8.5.12/<abi>/install/`. Core JSON and standard library
+support are built in. This intentionally excludes the desktop SDK's optional
+database, crypto, XML and network extensions.
+
+An initial arm64 compile exposed a PHP configure false positive: Bionic has
+internal `__res_nsearch` and `__dn_skipname` symbols, but the NDK's public
+`resolv.h` lacks those APIs and `struct __res_state`. The script removes their
+generated feature defines so that PHP uses the public `res_search` path.
+Full DNS record/MX enumeration is intentionally unavailable in this build.
+
+### On-device smoke test
+
+After the x86_64 build succeeds, compile a standalone embedded-PHP
+executable (use the equivalent arm64 compiler and prefix for a real
+arm64 device):
+
+```sh
+prefix="$PWD/.surface/android/php-8.5.12/x86_64/install"
+bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+"$bin/x86_64-linux-android33-clang" $("$prefix/bin/php-config" --includes) \
+  platform/android/smoke.c -L"$prefix/lib" -lphp -o "$prefix/smoke"
+adb push "$prefix/lib/libphp.so" "$prefix/smoke" /data/local/tmp/
+adb shell 'chmod 700 /data/local/tmp/smoke && LD_LIBRARY_PATH=/data/local/tmp /data/local/tmp/smoke'
+```
+
+Exit status zero verifies PHP startup, JSON evaluation and shutdown. This
+is not an APK test, and the device must be online and match the chosen ABI.
+
+## Build the APK
+
+Prerequisites: the ABI-specific PHP builds above, Android SDK platform 36
+and build-tools 36.0.0, NDK r25c, stable Rust with the
+`aarch64-linux-android` and `x86_64-linux-android` targets, JDK 21,
+Git and Python 3. Composer is not required to package the SDK itself;
+install any application-specific dependencies in the project beforehand.
+The APK targets Android 33; building against SDK 36 does not change the
+native API level. No global Makepad tool or nightly Rust is required.
+
+```sh
+export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+export ANDROID_NDK_HOME=/tmp/opencode/surfacephp-android-toolchain/android-ndk-r25c
+bash platform/android/build-apk.sh
+```
+
+Output: `dist/surface-android.apk`. Pass `arm64-v8a` or `x86_64` as
+a positional argument to build a single-ABI APK. The default app is the
+counter example. To package another single-file app, set
+`SURFACE_ANDROID_APP` to its path; its packaged path is `app/main.php`
+via a bootstrap which also supports the historical
+`dirname(__DIR__).'/vendor/autoload.php'` SDK loader.
+
+To build a project containing `app.php`, use the installed Linux SDK command:
+
+```sh
+export SURFACE_ANDROID_APP_ID=dev.example.myapp
+export SURFACE_ANDROID_LABEL="My App"
+dist/surface-sdk-release/surface build-android /path/to/project /path/to/myapp.apk
+```
+
+When the SDK contains its prebuilt `android/` template, this command
+packages the project using Android SDK 36, JDK and Python, without Rust,
+Cargo, the NDK or a source checkout. Runtime contributors can create this
+template from a source-built dual-ABI APK:
+
+```sh
+bash scripts/build-android-sdk.sh dist/surface-device-android.apk
+```
+
+The exporter strips the example PHP application and optional native
+libraries from the reusable template. The application packager adds only
+selected Composer plugins. For a source build, set
+`SURFACE_ANDROID_FORCE_SOURCE=1` and `SURFACE_SOURCE_ROOT` to the checkout,
+or pass `SURFACE_ANDROID_PROJECT` and `SURFACE_ANDROID_OUTPUT` to
+`platform/android/build-apk.sh`. Project builds require an explicit app ID
+and label; the default counter retains its original identity.
+The packager includes app-local PHP code, assets and installed dependencies,
+excluding `.git`, `.env`, `.env.*`, and top-level `dist`, `build`, `target` and
+`.surface` outputs. Symlinks are rejected. Empty directories are not packaged.
+
+The script fetches Makepad's pinned 1.0.0 tag into `.surface/android`
+for the matching Android Java and XML resources, or accepts an existing
+checkout via `MAKEPAD_SOURCE`. It compiles the Rust library with the
+correct NDK target linker and PHP headers for each ABI. Makepad's
+OpenXR helpers incorrectly assume unsigned `c_char` on x86_64; a narrow
+patch is applied to a private copy of the locked dependency. Neither
+the desktop `Cargo.lock` nor the global Cargo registry is modified.
+
+The APK includes native `libmakepad.so` (SurfacePHP plus Makepad),
+its `libphp.so` dependency, Makepad font/icon assets and the application
+PHP/SDK files. `SurfaceActivity` extracts the PHP files to the private
+cache directory before Makepad starts its Rust render thread; the Android
+startup handler then opens that extracted file. Desktop CLI startup remains
+unchanged. The bootstrap sets `SURFACE_AUTOLOAD` to the bundled SDK loader and
+changes the working directory to the application directory. Cache contents are
+not durable application storage. Use `getenv('SURFACE_DATA_DIR')` for the
+application's private persistent Android files directory. The activity uses
+single-task launching to avoid duplicate native instances, but Android may
+still recreate or terminate the application process.
+
+The build aligns and signs the APK using a local development key in
+`.surface/android/apk/debug.keystore`, verifies the signature and checks
+native library dependencies against the NDK API-33 stubs.
+
+### Install and test
+
+```sh
+adb devices -l
+adb install -r dist/surface-android.apk
+adb shell am start -n dev.surfacephp.app/.SurfaceActivity
+adb logcat -d -s AndroidRuntime Makepad
+```
+
+The counter should initially show `Count: 0`. Tap Increment twice and
+verify `Count: 2`. This is a manual device test, not covered by the static
+APK validator. If `emulator-5554` is offline, open Android Studio Device
+Manager, cold-boot the emulator (or reconnect the physical device and
+approve USB debugging) and wait until `adb devices -l` reports `device`;
+then run the commands above.
+
+An automated equivalent uses ADB touch events and OCR of actual screenshots:
+
+```sh
+python tests/android-gui.py --serial emulator-5554
+```
+
+Use `--port` for a separate ADB server. The script installs the development
+APK on the explicitly selected device, starts the counter activity, taps
+Increment twice and saves screenshots/logcat under `.surface/android/gui-test/`.
+
+## Local evidence
+
+At initial inspection, `~/Android/Sdk` contained Android platform 36, build tools
+36.0.0, platform-tools and command-line tools, but no NDK directory. No
+NDK compiler was found in the home directory, `/opt`, `/usr/local`, or
+`/tmp/opencode`. Stable Rust already has `aarch64-linux-android` and
+`x86_64-linux-android`; no nightly toolchain or `cargo-makepad` was installed.
+`adb devices -l` showed `emulator-5554` offline, so no on-device test is
+currently possible.
+
+To test the cross-build without modifying the installed SDK or global
+tooling, the standalone r25c archive was downloaded and extracted under
+`/tmp/opencode/surfacephp-android-toolchain/android-ndk-r25c`. Set
+`ANDROID_NDK_HOME` to that directory if it is still available.
+
+**Validated:** both `arm64-v8a` and `x86_64` PHP builds completed successfully
+using that NDK and the pinned PHP release archive. The installed `php-config`
+worked on the build host, and the resulting native shared objects were
+identified by `file` as Android API-33 ELF binaries for their corresponding
+architectures. `llvm-readelf -d` showed `SONAME=libphp.so` and only
+`libm.so`, `libdl.so`, and `libc.so` as dependencies on both ABIs.
+Both the standalone smoke executable and the existing `runtime/php_bridge.c`
+also compiled and linked against these headers and libraries; the bridge was
+linked with `-shared -fPIC -Wl,--no-undefined`.
+
+Build evidence:
+
+- `/tmp/opencode/surfacephp-android-arm64-retry.log`
+- `/tmp/opencode/surfacephp-android-x86_64.log`
+- `.surface/android/php-8.5.12/{arm64-v8a,x86_64}/install/`
+
+**APK validated:** the dual-ABI APK was assembled, aligned, signed and
+verified using SDK 36 without installing global tooling. `aapt dump badging`
+identified `dev.surfacephp.app`, Android API 33 and both native ABIs.
+The payload validator found the Android JNI startup symbol and `JNI_OnLoad`
+in both `libmakepad.so` libraries. Each requires `libphp.so` plus the Android
+system `libamidi`, `libandroid`, `libc`, `libcamera2ndk`, `libdl`, `liblog`,
+`libm` and `libnativewindow` libraries. All dependencies are present in the
+APK or the API-33 NDK stubs. Both PHP shared objects have SONAME `libphp.so`
+and require only `libc`, `libdl` and `libm`. The desktop Rust test suite
+also passed after the library entry-point split.
+
+APK build evidence: `/tmp/opencode/surfacephp-android-apk.log`.
+
+**Device test passed:** a separate Android 15 x86_64 emulator was installed
+and booted locally. The original APK exposed several runtime failures,
+including a missing PHP DNS function at dynamic load time. After correcting
+the cross-build and GLES startup, the rebuilt dual-ABI APK passed:
+
+```text
+ANDROID: rendered Count: 0
+ANDROID: tap 1 rendered Count: 1
+ANDROID: tap 2 rendered Count: 2
+Android GUI interaction tests passed
+```
+
+The test used `python tests/android-gui.py --serial emulator-5560 --port 5038`,
+with screenshots in `.surface/android/gui-test/counter-{0,1,2}.png`.
+The activity remained resumed after both taps. The corrected artifact is
+`dist/surface-android-0.1.0-fixed.apk`.
+
+**Physical ARM64 test passed:** Android 16 device model 25080RABDG
+initially exposed EGL surface recreation and strict ESSL3 shader issues.
+After those fixes, the signed APK installed on the phone, its EGL window
+attached, and the user interacted with the counter. The captured native
+screen showed `Count: 28`; scoped logcat recorded touch releases without a
+shader compilation panic. Evidence: `.surface/android/phone-test/shader-fixed.png`.
+The latest verified physical-device artifact is
+`dist/surface-android-0.1.0-arm64-tested.apk`.
+
+This API-33/NDK-r25c prototype also does not establish compatibility with
+current Play Store target-SDK or 16 KiB memory-page requirements.

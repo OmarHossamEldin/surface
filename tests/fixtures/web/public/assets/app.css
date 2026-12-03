@@ -1,0 +1,19 @@
+body {
+    margin: 2rem;
+    font: 1.125rem/1.5 system-ui, sans-serif;
+    color: #20202a;
+    background: #fff;
+}
+
+form {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 24rem;
+}
+
+input, button {
+    font: inherit;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 0.5rem;
+}

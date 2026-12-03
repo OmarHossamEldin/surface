@@ -1,0 +1,5 @@
+{
+    "name": "surfacephp/web-fixture-laravel",
+    "require": {"laravel/framework": "^12.0"},
+    "config": {"sort-packages": true}
+}

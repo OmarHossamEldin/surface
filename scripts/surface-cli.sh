@@ -1,0 +1,365 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+fail() {
+    echo "surface: $*" >&2
+    exit 1
+}
+
+if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
+    command_name="$1"
+    shift
+    platform=linux
+    platform_set=0
+    serial=""
+    format=bundle
+    format_set=0
+    positional=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --platform)
+                [[ $# -ge 2 && "$platform_set" == 0 ]] || fail "Supply one platform"
+                platform="$2"
+                platform_set=1
+                shift 2
+                ;;
+            --platform=*)
+                [[ "$platform_set" == 0 ]] || fail "Supply one platform"
+                platform="${1#*=}"
+                platform_set=1
+                shift
+                ;;
+            --device)
+                [[ $# -ge 2 && -n "$2" && -z "$serial" ]] || fail "Supply one ADB device serial"
+                serial="$2"
+                shift 2
+                ;;
+            --format)
+                [[ $# -ge 2 && "$format_set" == 0 ]] || fail "Supply one package format"
+                format="$2"
+                format_set=1
+                shift 2
+                ;;
+            --format=*)
+                [[ "$format_set" == 0 ]] || fail "Supply one package format"
+                format="${1#*=}"
+                format_set=1
+                shift
+                ;;
+            --*) fail "Unknown option: $1" ;;
+            *) positional+=("$1"); shift ;;
+        esac
+    done
+    case "$platform" in
+        linux|desktop)
+            [[ -z "$serial" ]] || fail "--device is only supported for Android run"
+            if [[ "$format_set" == 1 && "$command_name" != build ]]; then
+                fail "--format is only supported for Linux build"
+            fi
+            case "$format" in
+                bundle) set -- "$command_name" "${positional[@]}" ;;
+                appimage|pacman|deb|rpm|flatpak)
+                    [[ "${#positional[@]}" -le 2 ]] || fail "Usage: surface build [project] [output] --format $format"
+                    set -- package-linux "$format" "${positional[0]:-.}" "${positional[@]:1}"
+                    ;;
+                *) fail "Unknown Linux package format: $format" ;;
+            esac
+            ;;
+        android)
+            [[ "$format_set" == 0 ]] || fail "--format is only supported for Linux build"
+            case "$command_name" in
+                build)
+                    [[ -z "$serial" && "${#positional[@]}" -le 2 ]] || fail "Usage: surface build [project] [output] --platform android"
+                    set -- build-android "${positional[0]:-.}" "${positional[@]:1}"
+                    ;;
+                run)
+                    [[ "${#positional[@]}" -le 1 ]] || fail "Usage: surface run [project] --platform android [--device serial]"
+                    set -- run-android "${positional[0]:-.}" "$serial"
+                    ;;
+                check) fail "Android check is not implemented; use surface run --platform android" ;;
+            esac
+            ;;
+        windows|macos|ios|ipados|tvos|web)
+            fail "Platform '$platform' is not supported by this SDK yet"
+            ;;
+        *) fail "Unknown platform: $platform" ;;
+    esac
+fi
+
+if [[ "${1:-}" != build-android && "${1:-}" != run-android && "${1:-}" != package-linux ]]; then
+    export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export SURFACE_AUTOLOAD="$root/sdk/autoload.php"
+    export SURFACE_MAKEPAD_PACKAGE_DIR="$root/makepad-resources"
+fi
+
+project_path() {
+    [[ -d "$1" && ( -f "$1/app.php" || -f "$1/surface.web.json" ) ]] \
+        || fail "Expected a project directory containing app.php or surface.web.json: $1"
+    (cd -- "$1" && pwd -P)
+}
+
+run_web() {
+    export SURFACE_PHP_BIN="$root/php.bin"
+    export SURFACE_WEB_ROUTER="$root/sdk/web-router.php"
+    [[ -x "$root/surface-web.bin" && -x "$SURFACE_PHP_BIN" && -f "$SURFACE_WEB_ROUTER" ]] \
+        || fail "Web runtime is missing from this SDK"
+    exec "$root/surface-web.bin" "$@"
+}
+
+web_source() {
+    python3 - "$1" <<'PY'
+import json, pathlib, sys
+project = pathlib.Path(sys.argv[1])
+config = json.loads((project / "surface.web.json").read_text())
+source = (project / config.get("source", ".")).resolve(strict=True)
+if not source.is_dir():
+    sys.exit("Web source is not a directory")
+print(source)
+PY
+}
+
+stage_plugins() {
+    local project="$1" destination="$2"
+    mkdir -p -- "$destination"
+    if [[ -f "$project/vendor/composer/installed.json" ]]; then
+        command -v python3 >/dev/null || fail "Python 3 is required to read Composer plugin metadata"
+        python3 "$root/stage-plugins.py" "$project" linux "$destination" "$root/plugins"
+    fi
+}
+
+usage() {
+    cat <<'EOF'
+SurfacePHP 0.1.0
+  surface init [directory]                 Interactive Native or Web setup
+  surface new <directory>                  Create a PHP application
+  surface wrap <project> [--prepare] [--build-assets]
+                                           Wrap an existing PHP web application
+  surface run [project] [--platform linux|android] [--device serial]
+                                           Run a native or web application
+  surface check [project]                  Run headless render and event checks
+  surface build [project] [output] [--platform linux|android]
+                                           Build a Linux bundle or Android APK
+    Linux: --format bundle|appimage|pacman|deb|rpm|flatpak
+    Package metadata: SURFACE_APP_ID, SURFACE_APP_VERSION, SURFACE_APP_LABEL
+    Set SURFACE_ANDROID_APP_ID and SURFACE_ANDROID_LABEL explicitly.
+    Uses the installed Android template, or the source build as a fallback.
+    Set SURFACE_ANDROID_FORCE_SOURCE=1 to force the source build.
+  surface --version
+EOF
+}
+
+case "${1:-help}" in
+    --version)
+        echo "SurfacePHP 0.1.0"
+        ;;
+    help|--help|-h)
+        usage
+        ;;
+    init)
+        shift
+        exec python3 "$root/init-project.py" "$@"
+        ;;
+    new)
+        [[ $# -eq 2 ]] || fail "Usage: surface new <directory>"
+        [[ ! -L "$2" ]] || fail "Destination is a symbolic link: $2"
+        if [[ -e "$2" ]]; then
+            [[ -d "$2" ]] || fail "Destination is not a directory: $2"
+            [[ -z "$(find "$2" -mindepth 1 -maxdepth 1 -print -quit)" ]] \
+                || fail "Destination is not empty: $2"
+        else
+            mkdir -p -- "$2"
+        fi
+        cp -- "$root/templates/app.php" "$root/templates/composer.json" "$2/"
+        printf '/vendor/\n/dist/\n/.surface/\n' > "$2/.gitignore"
+        echo "Created $2"
+        ;;
+    wrap)
+        [[ $# -ge 2 && -d "$2" ]] || fail "Usage: surface wrap <project> [--prepare] [--build-assets]"
+        project="$(cd -- "$2" && pwd -P)"
+        shift 2
+        prepare=0
+        options=()
+        for option in "$@"; do
+            case "$option" in
+                --prepare) prepare=1 ;;
+                --build-assets) options+=(--build-assets) ;;
+                *) fail "Unknown wrap option: $option" ;;
+            esac
+        done
+        command -v python3 >/dev/null || fail "Python 3 is required to wrap a project"
+        python3 "$root/wrap-web.py" "$project" "${options[@]}"
+        if [[ "$prepare" == 0 ]]; then
+            run_web "$project"
+        fi
+        ;;
+    run|check)
+        [[ $# -le 2 ]] || fail "Usage: surface $1 [project]"
+        project="$(project_path "${2:-.}")"
+        if [[ -f "$project/surface.web.json" ]]; then
+            export SURFACE_WEB_CONFIG="$project/surface.web.json"
+            source="$(web_source "$project")"
+            if [[ "$1" == check ]]; then
+                run_web --check "$source"
+            else
+                run_web "$source"
+            fi
+        fi
+        plugins="$(mktemp -d)"
+        plugins="$(realpath -- "$plugins")"
+        trap 'rm -rf -- "$plugins"' EXIT
+        stage_plugins "$project" "$plugins"
+        export SURFACE_PLUGIN_DIR="$plugins"
+        cd -- "$project"
+        if [[ "$1" == check ]]; then
+            "$root/surface.bin" --check "$project/app.php"
+        else
+            "$root/surface.bin" "$project/app.php"
+        fi
+        ;;
+    build)
+        [[ $# -le 3 ]] || fail "Usage: surface build [project] [output]"
+        project="$(project_path "${2:-.}")"
+        output="${3:-${project}.surface}"
+        parent="$(cd -- "$(dirname -- "$output")" && pwd -P)"
+        output="$parent/$(basename -- "$output")"
+        [[ ! -e "$output" && ! -L "$output" ]] || fail "Destination already exists: $output"
+        [[ "$output" != "$project" && "$output" != "$project/"* ]] \
+            || fail "Output must be outside the project directory"
+
+        staging="$(mktemp -d "$parent/.surface-build.XXXXXX")"
+        trap 'rm -rf -- "$staging"' EXIT
+        mkdir -- "$staging/app" "$staging/lib"
+        cp -a -- "$root/sdk" "$staging/"
+        tar -C "$root/lib" --exclude='./plugins' -cf - . | tar -C "$staging/lib" -xf -
+        if [[ -f "$project/surface.web.json" ]]; then
+            cp -a -- "$root/surface-web.bin" "$root/php.bin" "$staging/"
+        else
+            cp -a -- "$root/surface.bin" "$staging/"
+            cp -a -- "$root/makepad-resources" "$staging/"
+            stage_plugins "$project" "$staging/lib/plugins"
+        fi
+        cp -- "$root/app-launcher.sh" "$staging/surface"
+        chmod 755 "$staging/surface"
+        for license in "$root"/LICENSE "$root"/PHP-LICENSE; do
+            if [[ -f "$license" ]]; then
+                cp -- "$license" "$staging/"
+            fi
+        done
+        # Package the source and installed dependencies, excluding local build
+        # outputs (including nested Rust target directories in Composer packages),
+        # version control and conventional local environment secrets.
+        if [[ -f "$project/surface.web.json" ]]; then
+            source="$(web_source "$project")"
+            [[ "$output" != "$source" && "$output" != "$source/"* ]] \
+                || fail "Output must be outside the website directory"
+            tar -C "$source" --exclude='.git' --exclude='node_modules' \
+                --exclude='target' --exclude='.surface' --exclude='.env' \
+                --exclude='.env.*' --exclude='auth.json' --exclude='.npmrc' \
+                --exclude='*.pem' --exclude='*.key' --exclude='*.p12' \
+                --exclude='*.pfx' --exclude='id_rsa' --exclude='id_ed25519' \
+                --exclude='./bootstrap/cache/config.php' --exclude='./var/cache' \
+                --exclude='./var/log' --exclude='./storage/logs' \
+                --exclude='./storage/framework/sessions/*' \
+                --exclude='./config/secrets' \
+                -cf - . | tar -C "$staging/app" -xf -
+            python3 - "$project/surface.web.json" "$staging/app/surface.web.json" <<'PY'
+import json, pathlib, sys
+config = json.loads(pathlib.Path(sys.argv[1]).read_text())
+config.pop("source", None)
+pathlib.Path(sys.argv[2]).write_text(json.dumps(config, indent=2) + "\n")
+PY
+        else
+            tar -C "$project" --exclude='./.git' --exclude='./dist' \
+                --exclude='target' --exclude='./.surface' --exclude='./.env' \
+                --exclude='./.env.*' -cf - . | tar -C "$staging/app" -xf -
+        fi
+        mv -T -- "$staging" "$output"
+        trap - EXIT
+        echo "Built $output/surface"
+        ;;
+    build-android)
+        [[ $# -ge 2 && $# -le 3 ]] || fail "Usage: surface build-android <project> [output]"
+        project="$(project_path "$2")"
+        output="${3:-${project}.apk}"
+        if [[ -f "$project/surface.web.json" ]]; then
+            source_root="${SURFACE_SOURCE_ROOT:-$root/../..}"
+            [[ -f "$source_root/platform/android/web/build-apk.sh" ]] \
+                || fail "Android Web Mode requires the SurfacePHP source checkout and Android PHP CLI builds"
+            export SURFACE_WEB_CONFIG="$project/surface.web.json"
+            source="$(web_source "$project")"
+            exec bash "$source_root/platform/android/web/build-apk.sh" "$source" "$output"
+        fi
+        if [[ -f "$root/android/build-apk.sh" && "${SURFACE_ANDROID_FORCE_SOURCE:-0}" != 1 ]]; then
+            exec env SURFACE_ANDROID_PROJECT="$project" SURFACE_ANDROID_OUTPUT="$output" \
+                bash "$root/android/build-apk.sh"
+        fi
+        source="${SURFACE_SOURCE_ROOT:-$root/../..}"
+        [[ -f "$source/platform/android/build-apk.sh" ]] \
+            || fail "Set SURFACE_SOURCE_ROOT to the SurfacePHP source checkout with the Android build toolchain"
+        if [[ -z "${SURFACE_PLUGIN_CACHE:-}" && -d "$root/plugins/android" ]]; then
+            export SURFACE_PLUGIN_SDK_CACHE="$root/plugins"
+        fi
+        exec env SURFACE_ANDROID_PROJECT="$project" SURFACE_ANDROID_OUTPUT="$output" \
+            bash "$source/platform/android/build-apk.sh"
+        ;;
+    package-linux)
+        format="$2"
+        project="$(project_path "$3")"
+        app_id="${SURFACE_APP_ID:-$(basename "$project" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9._-]/-/g')}"
+        version="${SURFACE_APP_VERSION:-0.1.0}"
+        label="${SURFACE_APP_LABEL:-$(basename "$project")}"
+        package_root="$root/linux"
+        if [[ ! -d "$package_root" ]]; then
+            package_root="${SURFACE_SOURCE_ROOT:-$root/../..}/platform/linux"
+        fi
+        case "$format" in
+            appimage) suffix=AppImage; packager=appimage-flatpak ;;
+            flatpak) suffix=flatpak; packager=appimage-flatpak ;;
+            pacman) suffix=pkg.tar.zst; packager=pacman ;;
+            deb|rpm) suffix="$format"; packager=deb-rpm ;;
+        esac
+        output="${4:-$(dirname "$project")/$app_id-$version.$suffix}"
+        [[ ! -e "$output" && ! -L "$output" ]] || fail "Destination already exists: $output"
+        [[ -f "$package_root/$packager/package.sh" ]] || fail "Packager unavailable for $format"
+        staging="$(mktemp -d)"
+        trap 'rm -rf -- "$staging"' EXIT
+        "$root/surface" build "$project" "$staging/bundle"
+        if [[ "$format" == pacman ]]; then
+            bash "$package_root/$packager/package.sh" "$staging/bundle" "$output" "$app_id" "$version" "$label"
+        else
+            bash "$package_root/$packager/package.sh" "$format" "$staging/bundle" "$output" "$app_id" "$version" "$label"
+        fi
+        ;;
+    run-android)
+        project="$(project_path "$2")"
+        serial="$3"
+        command -v adb >/dev/null || fail "ADB is required to run on Android"
+        adb_args=()
+        if [[ -n "${SURFACE_ADB_PORT:-}" ]]; then
+            adb_args+=(-P "$SURFACE_ADB_PORT")
+        fi
+        if [[ -z "$serial" ]]; then
+            devices="$(adb "${adb_args[@]}" devices)"
+            mapfile -t online < <(awk '$2 == "device" {print $1}' <<< "$devices")
+            [[ "${#online[@]}" == 1 ]] || fail "Connect one Android device or specify --device serial"
+            serial="${online[0]}"
+        fi
+        adb_args+=(-s "$serial")
+        [[ "$(adb "${adb_args[@]}" get-state)" == device ]] || fail "Android device is not online"
+        : "${SURFACE_ANDROID_APP_ID:?Set SURFACE_ANDROID_APP_ID}"
+        : "${SURFACE_ANDROID_LABEL:?Set SURFACE_ANDROID_LABEL}"
+        staging="$(mktemp -d)"
+        trap 'rm -rf -- "$staging"' EXIT
+        "$root/surface" build "$project" "$staging/app.apk" --platform android
+        adb "${adb_args[@]}" install -r "$staging/app.apk"
+        activity=dev.surfacephp.app.SurfaceActivity
+        if [[ -f "$project/surface.web.json" ]]; then
+            activity=dev.surfacephp.web.WebActivity
+        fi
+        adb "${adb_args[@]}" shell am start -W -n "$SURFACE_ANDROID_APP_ID/$activity"
+        ;;
+    *)
+        fail "Unknown command: $1. See surface --help."
+        ;;
+esac

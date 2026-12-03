@@ -1,0 +1,23 @@
+{
+    "name": "surfacephp/example-device",
+    "type": "project",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../plugins/device",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "surfacephp/device": "0.1.0"
+                }
+            }
+        }
+    ],
+    "require": {
+        "php": "^8.5",
+        "surfacephp/device": "0.1.0"
+    },
+    "provide": {
+        "surfacephp/surface": "0.1.0"
+    }
+}

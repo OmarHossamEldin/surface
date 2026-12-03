@@ -1,0 +1,26 @@
+[package]
+name = "surface"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+build = "runtime/build.rs"
+
+[lib]
+path = "runtime/lib.rs"
+
+[[bin]]
+name = "surface"
+path = "runtime/desktop.rs"
+
+[[bin]]
+name = "surface-web"
+path = "runtime/web.rs"
+
+[dependencies]
+makepad-widgets = "=1.0.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libloading = "0.8"
+
+[build-dependencies]
+cc = "1"

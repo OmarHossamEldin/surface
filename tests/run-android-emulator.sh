@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$root/.surface/android"
+sdk="$work/emulator-sdk"
+port=5038
+serial=emulator-5560
+export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+export ANDROID_AVD_HOME="$work/avd" ANDROID_USER_HOME="$work/user-home"
+export ANDROID_ADB_SERVER_PORT="$port" ADB_SERVER_PORT="$port"
+
+[[ -x "$sdk/emulator/emulator" && -f "$ANDROID_AVD_HOME/SurfacePHP_MVP.ini" ]] || {
+    echo "Run bash tests/setup-android-emulator.sh first." >&2
+    exit 1
+}
+adb -P "$port" start-server
+if adb -P "$port" devices | grep -q "^$serial[[:space:]]"; then
+    echo "Private emulator already exists; run tests/android-gui.py against it directly." >&2
+    exit 1
+fi
+
+"$sdk/emulator/emulator" -avd SurfacePHP_MVP -port 5560 -no-window \
+    -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot \
+    > "$work/emulator.log" 2>&1 &
+pid=$!
+cleanup() {
+    if kill -0 "$pid" 2>/dev/null; then
+        adb -P "$port" -s "$serial" emu kill >/dev/null 2>&1 || kill "$pid" 2>/dev/null || true
+        wait "$pid" || true
+    fi
+}
+trap cleanup EXIT
+timeout 180s bash -c '
+    adb -P 5038 -s emulator-5560 wait-for-device
+    until [[ "$(adb -P 5038 -s emulator-5560 shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do
+        sleep 2
+    done
+'
+adb -P "$port" -s "$serial" shell wm dismiss-keyguard
+case "${1:-counter}" in
+    counter)
+        python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
+            --apk "${2:-$root/dist/surface-android.apk}" --package "${3:-dev.surfacephp.app}"
+        ;;
+    todo)
+        [[ $# -ge 2 ]] || { echo "Usage: $0 todo <apk> [package]" >&2; exit 2; }
+        python "$root/tests/android-todo.py" --serial "$serial" --port "$port" \
+            --apk "$2" --package "${3:-dev.surfacephp.app}" --reset-data
+        ;;
+    device)
+        [[ $# -ge 2 ]] || { echo "Usage: $0 device <apk> [package]" >&2; exit 2; }
+        python "$root/tests/android-device.py" --serial "$serial" --port "$port" \
+            --apk "$2" --package "${3:-dev.surfacephp.device}"
+        ;;
+    prebuilt)
+        python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
+            --apk "$root/dist/surface-prebuilt-plain.apk" --package dev.surfacephp.prebuiltplain \
+            --artifacts "$work/prebuilt-plain-test"
+        python "$root/tests/android-device.py" --serial "$serial" --port "$port" \
+            --apk "$root/dist/surface-prebuilt-device.apk" --package dev.surfacephp.prebuiltdevice
+        ;;
+    *)
+        echo "Unknown Android GUI test: $1" >&2
+        exit 2
+        ;;
+esac

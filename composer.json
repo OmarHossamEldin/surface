@@ -1,0 +1,17 @@
+{
+    "name": "surfacephp/surface",
+    "description": "Cross-platform native application SDK for PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Surface\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": "php tests/sdk.php"
+    }
+}

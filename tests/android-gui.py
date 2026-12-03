@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Install the counter APK and verify real Android touch interaction."""
+
+import argparse
+import csv
+import io
+from pathlib import Path
+import re
+import subprocess
+import time
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--port", type=int, default=5037)
+    parser.add_argument("--apk", type=Path, default=ROOT / "dist/surface-android.apk")
+    parser.add_argument("--package", default="dev.surfacephp.app")
+    parser.add_argument("--artifacts", type=Path, default=ROOT / ".surface/android/gui-test")
+    parser.add_argument("--lifecycle", action="store_true", help="Exercise background/resume on a test emulator")
+    args = parser.parse_args()
+    args.artifacts.mkdir(parents=True, exist_ok=True)
+
+    def adb(*command, binary=False):
+        return subprocess.run(
+            ["adb", "-P", str(args.port), "-s", args.serial, *command],
+            capture_output=True, text=not binary, check=True,
+        ).stdout
+
+    def capture(name):
+        path = args.artifacts / f"{name}.png"
+        path.write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+        width, height = map(int, subprocess.check_output(
+            ["identify", "-format", "%w %h", str(path)], text=True
+        ).split())
+        # The counter is in the upper-left; crop away Android's navigation
+        # bars and large blank space that confuse full-screen OCR.
+        top = height // 16
+        cropped = args.artifacts / f"{name}-ocr.png"
+        rows = []
+        for crop_width, crop_height in ((width * 10 // 27, height // 8),
+                                        (width // 2, height // 5)):
+            subprocess.run(
+                ["magick", str(path), "-crop", f"{crop_width}x{crop_height}+0+{top}",
+                 "+repage", "-colorspace", "gray", "-threshold", "45%", "-negate",
+                 "-alpha", "off", str(cropped)], check=True,
+            )
+            result = subprocess.run(
+                ["tesseract", str(cropped), "stdout", "--psm", "6", "tsv"],
+                capture_output=True, text=True, check=True,
+            )
+            rows = [row for row in csv.DictReader(io.StringIO(result.stdout), delimiter="\t")
+                    if row.get("text", "").strip()]
+            for row in rows:
+                row["top"] = str(int(row["top"]) + top)
+            if any(row["text"].casefold() == "increment" for row in rows):
+                break
+        return rows
+
+    def wait_for_count(count, name, timeout=35):
+        deadline = time.monotonic() + timeout
+        last_words = []
+        while time.monotonic() < deadline:
+            rows = capture(name)
+            last_words = [row["text"] for row in rows]
+            if re.search(rf"\bcount\s*:\s*{count}\b", " ".join(last_words), re.IGNORECASE):
+                button = next((row for row in rows if row["text"].casefold() == "increment"), None)
+                if button:
+                    return (int(button["left"]) + int(button["width"]) // 2,
+                            int(button["top"]) + int(button["height"]) // 2)
+            time.sleep(0.5)
+        raise RuntimeError(f"Count {count} not visible; last OCR: {last_words}")
+
+    if adb("get-state").strip() != "device":
+        raise RuntimeError("ADB device is not online")
+    print(adb("install", "-r", str(args.apk.resolve())).strip())
+    activity = f"{args.package}/dev.surfacephp.app.SurfaceActivity"
+    adb("shell", "am", "force-stop", args.package)
+    print(adb("shell", "am", "start", "-W", "-n", activity).strip())
+    try:
+        x, y = wait_for_count(0, "counter-0")
+        print("ANDROID: rendered Count: 0")
+        for count in (1, 2):
+            adb("shell", "input", "tap", str(x), str(y))
+            x, y = wait_for_count(count, f"counter-{count}")
+            print(f"ANDROID: tap {count} rendered Count: {count}")
+        if args.lifecycle:
+            adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            time.sleep(1)
+            adb("shell", "am", "start", "-W", "-n", activity)
+            x, y = wait_for_count(2, "counter-resumed")
+            print("ANDROID: background/resume preserved Count: 2")
+            adb("shell", "input", "tap", str(x), str(y))
+            wait_for_count(3, "counter-3")
+            print("ANDROID: tap after resume rendered Count: 3")
+        print("Android GUI interaction tests passed")
+    finally:
+        (args.artifacts / "logcat.txt").write_text(adb("logcat", "-d", "-t", "1000"))
+        (args.artifacts / "crash.txt").write_text(adb("logcat", "-b", "crash", "-d"))
+
+
+if __name__ == "__main__":
+    main()

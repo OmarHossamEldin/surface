@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+source_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+work="$root/.surface/android"
+sdk="$work/emulator-sdk"
+image='system-images;android-35;google_apis;x86_64'
+
+mkdir -p "$sdk" "$work/avd" "$work/user-home"
+for directory in licenses cmdline-tools platform-tools; do
+    if [[ ! -d "$sdk/$directory" ]]; then
+        cp -a "$source_sdk/$directory" "$sdk/"
+    fi
+done
+
+if [[ ! -x "$sdk/emulator/emulator" || ! -f "$sdk/system-images/android-35/google_apis/x86_64/system.img" ]]; then
+    "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" emulator "$image"
+fi
+
+export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+export ANDROID_AVD_HOME="$work/avd" ANDROID_USER_HOME="$work/user-home"
+if [[ ! -f "$ANDROID_AVD_HOME/SurfacePHP_MVP.ini" ]]; then
+    printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd \
+        -n SurfacePHP_MVP -k "$image" -d pixel_6
+fi
+"$sdk/emulator/emulator" -accel-check

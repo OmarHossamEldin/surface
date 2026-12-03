@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$root/platform/apple/target.sh"
+project="${2:-}"
+if [[ -n "$project" ]]; then
+    project="$(cd -- "$project" && pwd)"
+fi
+work="${APPLE_PHP_WORK:-$root/.surface/apple/php-8.5.12/$target/$minimum}"
+prefix="${APPLE_PHP_PREFIX:-}"
+if [[ -z "$prefix" && -f "$work/install-path" ]]; then
+    prefix="$(cat "$work/install-path")"
+fi
+[[ -n "$prefix" && -x "$prefix/bin/php-config" && -f "$prefix/lib/libphp.a" ]] || {
+    echo "Build PHP first: platform/apple/build-php.sh $target" >&2; exit 1;
+}
+export PHP_CONFIG="$prefix/bin/php-config"
+export PHP_LIB_DIR="$prefix/lib"
+export PHP_LINK_KIND=static PHP_LINK_NAME=php
+PHP_LINK_LIBS="$(python3 "$root/platform/apple/link-options.py" "$PHP_CONFIG")"
+export PHP_LINK_LIBS
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/apple}"
+cd "$root"
+
+# The published Makepad 1.0 build.rs selects its host-file resource loader
+# on arm64 simulators. Physical devices use bundle resources.
+toolchain="${RUSTUP_TOOLCHAIN:-stable}"
+cargo_args=()
+if ! rustup target list --toolchain "$toolchain" --installed | grep -Fxq "$target"; then
+    if [[ "$family" != tvos ]]; then
+        echo "Rust target $target is not installed for $toolchain." >&2; exit 1
+    fi
+    # tvOS is tier 3 on toolchains that do not ship a prebuilt std.
+    [[ "$toolchain" == nightly* ]] || {
+        echo "Use RUSTUP_TOOLCHAIN=nightly with rust-src for tvOS build-std." >&2; exit 1;
+    }
+    cargo_args=(-Z build-std=std)
+fi
+export MAKEPAD=apple_bundle
+rustup run "$toolchain" cargo build --locked --release --target "$target" --bin surface ${cargo_args[@]+"${cargo_args[@]}"}
+
+output="${APPLE_APP_OUTPUT:-$root/dist/apple/$target}"
+mkdir -p "$output"
+stage="$(mktemp -d "$output/build.XXXXXX")"
+bundle="$stage/SurfacePHP.app"
+mkdir "$bundle"
+cp "$CARGO_TARGET_DIR/$target/release/surface" "$bundle/surface"
+rustup run "$toolchain" cargo metadata --locked --format-version 1 --filter-platform "$target" |
+    python3 "$root/platform/apple/prepare-app.py" "$root" "$bundle" "$project" "$platform" "$minimum" \
+        "$(xcrun --sdk "$sdk" --show-sdk-version)"
+plutil -lint "$bundle/Info.plist"
+xcrun --sdk "$sdk" lipo -verify_arch "$arch" "$bundle/surface"
+xcrun --sdk "$sdk" vtool -show-build "$bundle/surface"
+xcrun --sdk "$sdk" otool -L "$bundle/surface"
+if [[ -n "$suffix" ]]; then
+    codesign --force --sign - "$bundle"
+else
+    if [[ -n "${APPLE_SIGN_IDENTITY:-}" ]]; then
+        : "${APPLE_PROVISIONING_PROFILE:?Specify a matching provisioning profile}"
+        : "${APPLE_ENTITLEMENTS:?Specify entitlements matching the provisioning profile}"
+        cp "$APPLE_PROVISIONING_PROFILE" "$bundle/embedded.mobileprovision"
+        codesign --force --sign "$APPLE_SIGN_IDENTITY" --entitlements "$APPLE_ENTITLEMENTS" "$bundle"
+    else
+        echo "Device bundle is unsigned; sign before installation." >&2
+    fi
+fi
+echo "$bundle"

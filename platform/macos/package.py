@@ -1,0 +1,72 @@
+"""Package a native PHP project into the relocatable macOS application template."""
+import os
+import json
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def package(template, project, output):
+    project = Path(project).resolve(strict=True)
+    output = Path(output).absolute()
+    if not (project / "app.php").is_file() or (project / "surface.web.json").exists():
+        raise ValueError("Expected a native project containing app.php")
+    if output.suffix != ".app" or output.exists() or output.is_symlink():
+        raise ValueError("Output must be a new .app path")
+    identifier = os.environ.get("SURFACE_MACOS_APP_ID", "dev.surfacephp.app")
+    if not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", identifier):
+        raise ValueError("Invalid SURFACE_MACOS_APP_ID")
+    label = os.environ.get("SURFACE_MACOS_LABEL", output.stem)
+    metadata = project / "vendor/composer/installed.json"
+    if metadata.exists():
+        for item in json.loads(metadata.read_text())["packages"]:
+            if "plugin" in item.get("extra", {}).get("surfacephp", {}):
+                raise ValueError("macOS native plugin packaging is not implemented")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
+        build = Path(temporary) / output.name
+        shutil.copytree(template, build)
+        destination = build / "Contents/Resources/app"
+        shutil.rmtree(destination)
+        destination.mkdir()
+        for current, directories, files in os.walk(project):
+            current = Path(current)
+            relative = current.relative_to(project)
+            directories[:] = [
+                name for name in directories
+                if name != ".git" and (current / name) != Path(temporary)
+                and not name.endswith(".app")
+                and not (relative == Path(".") and name in {"dist", "build", "target", ".surface"})
+            ]
+            for name in directories + files:
+                source = current / name
+                if source.is_symlink():
+                    raise ValueError(f"Symlink not supported: {source}")
+            for name in files:
+                if name == ".env" or name.startswith(".env.") or name == ".git":
+                    continue
+                source = current / name
+                if not source.is_file():
+                    raise ValueError(f"Unsupported project file: {source}")
+                target = destination / relative / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+        plist = build / "Contents/Info.plist"
+        info = plistlib.loads(plist.read_bytes())
+        info.update(CFBundleIdentifier=identifier, CFBundleName=label, CFBundleDisplayName=label)
+        plist.write_bytes(plistlib.dumps(info))
+        subprocess.run(["codesign", "--force", "--sign", "-", str(build)], check=True)
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(build)], check=True)
+        build.rename(output)
+    print(output)
+
+
+if __name__ == "__main__":
+    try:
+        package(*sys.argv[1:])
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"surface: {error}")

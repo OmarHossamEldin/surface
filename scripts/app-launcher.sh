@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export SURFACE_AUTOLOAD="$root/sdk/autoload.php"
+export SURFACE_PLUGIN_DIR="$root/lib/plugins"
+export SURFACE_MAKEPAD_PACKAGE_DIR="$root/makepad-resources"
+cd -- "$root/app"
+if [[ -f "$root/app/surface.web.json" ]]; then
+    export SURFACE_PHP_BIN="$root/php.bin"
+    export SURFACE_WEB_ROUTER="$root/sdk/web-router.php"
+    case "${1:-}" in
+        --check) exec "$root/surface-web.bin" --check "$root/app" ;;
+        '') exec "$root/surface-web.bin" "$root/app" ;;
+        *) echo "Usage: surface [--check]" >&2; exit 2 ;;
+    esac
+fi
+case "${1:-}" in
+    --check)
+        exec "$root/surface.bin" --check "$root/app/app.php"
+        ;;
+    '')
+        exec "$root/surface.bin" "$root/app/app.php"
+        ;;
+    *)
+        echo "Usage: surface [--check]" >&2
+        exit 2
+        ;;
+esac

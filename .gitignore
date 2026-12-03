@@ -1,0 +1,12 @@
+/target/
+/vendor/
+**/vendor/
+**/target/
+/.surface/
+/dist/
+__pycache__/
+.env
+.env.*
+*.keystore
+*.jks
+/plugins/device/
