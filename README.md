@@ -121,11 +121,11 @@ organized as [Wiki pages](docs/wiki/Home.md).
 | Version | Milestone |
 | --- | --- |
 | `0.1.0` | Current developer preview |
-| `0.2.0` | Installable SDK and release distribution |
-| `0.3.0` | Desktop and Apple platform validation |
-| `0.4.0` | Web Mode and hybrid applications |
-| `0.5.0` | Native plugins and platform capabilities |
-| `0.6.0` | Surface Go and mobile developer experience |
+| `0.1.1` | First installable preview |
+| `0.1.2` | Platform verification |
+| `0.2.0` | Native SDK maturity |
+| `0.3.0` | Advanced Web and hybrid applications |
+| `0.4.0` | Mobile developer experience |
 | `0.9.0` | Public beta and API stabilization |
 | `1.0.0` | First stable release |
 

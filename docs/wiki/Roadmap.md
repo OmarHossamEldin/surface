@@ -1,101 +1,94 @@
 # Roadmap
 
-SurfacePHP is a framework-agnostic PHP application SDK with an embedded Zend
-Engine, an NSH native renderer and a system-WebView-based Web Mode.
-
-Versions below are planned milestones, not published releases or delivery dates.
-The SDK, Surface Go and independent Composer plugins use their own version numbers.
-Platform support is declared only after its release checks pass.
-
 ## 0.1.0 — Developer preview (current)
 
-- [x] Embedded PHP runtime and native NSH UI.
-- [x] Reactive signals, callbacks, native services and state-preserving live reload.
-- [x] Linux desktop validation, Windows native smoke test and Android emulator validation.
-- [x] Web Mode with initial PHP, Laravel and Symfony compatibility.
-- [x] Surface Go Android pairing and twelve independent native plugins.
-- [x] PHPUnit and Mago checks.
-- [x] Separate private source repositories.
+The SDK already includes Native Mode, Web Mode, Surface Go and the official plugin ecosystem. These are the foundation for subsequent releases.
 
-## 0.2.0 — SDK distribution
+| Area | Current status |
+| --- | --- |
+| Runtime | Embedded Zend Engine, NSH native renderer, reactive PHP UI, signals and native callbacks |
+| Native API | 121 components, 178 native services and 49 native classes exposed; functional coverage is incomplete |
+| CLI | Native/Web project scaffolding, build, check, live reload, state restoration and versioned update/rollback |
+| Desktop | Linux verified; Windows x64 native smoke test passed; macOS integration awaiting execution |
+| Mobile | Android ARM64 and x86_64 APKs built; emulator UI and lifecycle tested; Apple integration awaiting Xcode testing |
+| Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
+| Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
+| Plugins | Twelve independent Composer packages with platform-specific implementations |
+| Distribution | Installer and updater implemented and locally tested; hosted SDK releases pending |
+| Quality | 34 PHPUnit tests, 378 assertions, zero Mago errors or warnings |
 
-- [ ] Reproducible SDK archives with embedded PHP and locked runtime dependencies.
-- [ ] Versioned release manifests, checksums, installer and updater.
-- [ ] Fresh-machine installation, upgrade, downgrade and rollback validation.
-- [ ] Versioned CLI documentation and release notes.
-- [ ] Private release artifacts and a repeatable release pipeline.
+Source is hosted in private repositories. No public SDK release has been published.
 
-**Release gate:** install and run the sample application without system PHP,
-Composer or Rust on every advertised SDK target.
+## 0.1.1 — First installable preview
 
-## 0.3.0 — Platform foundations
+- [ ] Publish private Linux SDK archive, installer manifest and release index.
+- [ ] Validate installation and rollback against hosted artifacts on a clean machine.
+- [ ] Publish signed development APK and document installation of Surface Go.
+- [ ] Tag compatible SDK, Go and plugin versions; document private Composer installation.
+- [ ] Automate artifact generation and checksum verification.
 
-- [ ] Native macOS build and execution on Apple hardware or CI.
-- [ ] iOS simulator and physical-device validation.
-- [ ] Windows packaging, native rendering, live reload and updater validation.
-- [ ] Android ARM64 physical-device validation and lifecycle regression tests.
-- [ ] Resolve GPU rendering limitations on supported targets or document them.
-- [ ] Platform-specific signing and packaging workflows.
+**Gate:** an invited developer can install the SDK, create an app and preview it on Android using published artifacts.
 
-**Release gate:** maintained build and runtime checks for Linux, Windows, macOS,
-Android and iOS. Unsupported capabilities remain explicitly marked experimental.
+## 0.1.2 — Platform verification
 
-## 0.4.0 — Web Mode and hybrid applications
+- [ ] Run existing macOS and iOS CI, fix build/runtime failures and validate Apple native samples.
+- [ ] Validate Windows installer, packaging, reload and updater on the actual target.
+- [ ] Verify Android ARM64 hardware, including large-file streaming and plugin cancellation.
+- [ ] Verify Apple plugin implementations and document remaining platform limitations.
+- [ ] Resolve or explicitly track Android/Windows GPU view limitations upstream.
 
-- [ ] Laravel Blade/Livewire, Symfony Twig and JavaScript frontend compatibility.
-- [ ] Consistent local PHP backend lifecycle, routing and development reload.
-- [ ] Documented PHP bridge for native capabilities in Web Mode.
-- [ ] Native/Web composition, navigation and application lifecycle integration.
-- [ ] Desktop and mobile WebView compatibility and packaged application tests.
+**Gate:** every advertised preview target has reproducible build and runtime evidence.
 
-**Release gate:** representative existing PHP applications run from packaged
-builds without requiring an external web server.
+## 0.2.0 — Native SDK maturity
 
-## 0.5.0 — Plugin ecosystem
+- [ ] Add functional regression coverage for the exposed NSH component, service, class and renderer APIs beyond dispatch coverage.
+- [ ] Improve focus, keyboard navigation, accessibility and adaptive layouts.
+- [ ] Add rendering and lifecycle regression coverage across supported platforms.
+- [ ] Establish versioned native protocol and plugin compatibility contracts.
+- [ ] Add a third-party plugin template and end-to-end install/build test.
+- [ ] Measure startup, memory and rendering performance across desktop and mobile targets.
 
-- [ ] Stable plugin manifest, Composer discovery and native build contract.
-- [ ] Versioned releases for all twelve official plugins.
-- [ ] Capability matrix, permissions, cancellation and error contracts.
-- [ ] Physical-device tests for camera, biometrics, location and large files.
-- [ ] Plugin authoring guide and independent compatibility tests.
-- [ ] Packagist publication when the repositories become public.
+**Gate:** documented native APIs have representative functional coverage and independent plugins can be built using the SDK contract.
 
-**Release gate:** a third-party Composer plugin can be installed, built and used
-through documented APIs on its supported platforms.
+## 0.3.0 — Advanced Web and hybrid applications
 
-## 0.6.0 — Surface Go
+- [ ] Extend existing Web Mode compatibility to packaged Blade/Livewire, Twig and JavaScript frontend projects across supported targets.
+- [ ] Add supported native plugin access from Web Mode.
+- [ ] Support native screens and WebView screens within the same application navigation flow.
+- [ ] Improve local backend lifecycle, asset handling, navigation and development reload.
+- [ ] Test offline packaged applications and document WebView-specific limitations.
 
-- [ ] Reliable Android pairing, reconnection and state-preserving reload.
-- [ ] iOS development client and supported built-in plugin set.
-- [ ] Clear SDK/client compatibility checks and update messaging.
-- [ ] Development diagnostics and native plugin result feedback.
-- [ ] Signed distribution builds and installation documentation.
+**Gate:** existing PHP products can be packaged with native capabilities and hybrid navigation using documented APIs.
 
-**Release gate:** developers can preview projects on supported physical devices
-without rebuilding the client for ordinary PHP changes.
+## 0.4.0 — Mobile developer experience
+
+- [ ] Bring the existing Surface Go preview workflow to iOS.
+- [ ] Add reconnect and recovery after network changes or worker restarts.
+- [ ] Add SDK/client protocol negotiation and compatibility messages.
+- [ ] Expand preview diagnostics and plugin error feedback.
+- [ ] Validate signed client distribution and preview sessions on physical devices.
+
+**Gate:** developers can use the same PHP preview workflow on supported Android and iOS devices, without rebuilding the client for ordinary PHP edits.
 
 ## 0.9.0 — Public beta
 
-- [ ] Public repositories, documentation, SDK artifacts and Composer packages.
-- [ ] Native API coverage, accessibility, keyboard navigation and performance testing.
-- [ ] Security review of runtime boundaries, preview transport, storage and updates.
-- [ ] Cross-platform regression suite and documented limitations.
-- [ ] Migration guide and release-candidate process before stable promotion.
+- [ ] Publish repositories, documentation, SDK downloads and versioned Composer packages.
+- [ ] Complete security review and cross-platform regression testing.
+- [ ] Document supported platform capabilities and remaining experimental features.
+- [ ] Freeze candidate public APIs and provide migration guidance for preview users.
+- [ ] Publish release candidates (`1.0.0-rc.N`) after beta acceptance.
 
-**Release gate:** published beta artifacts and documented compatibility, with
-no unresolved release-blocking defects.
+**Gate:** external developers can install and evaluate the beta through the normal distribution channels, with no unresolved release-blocking defects.
 
 ## 1.0.0 — Stable
 
-- [ ] Stable PHP API, CLI, native protocol and plugin compatibility contract.
-- [ ] Signed production distribution workflows for supported targets.
-- [ ] Verified installation, updates, packaging and representative applications.
-- [ ] Maintained release notes, support matrix and upgrade policy.
-- [ ] Final release-candidate validation and security findings resolved.
+- [ ] Finalize PHP API, CLI, native protocol and plugin compatibility guarantees.
+- [ ] Validate signed production packaging and distribution on supported targets.
+- [ ] Resolve release-candidate blockers and verify upgrade paths.
+- [ ] Publish API reference, support matrix, release notes and maintenance policy.
 
-**Release gate:** all advertised stable features pass their acceptance checks.
+**Gate:** all advertised stable features pass their acceptance checks.
 
-## After 1.0
+## Versioning
 
-Priorities include additional native APIs, accessibility improvements, ecosystem
-growth and tvOS support when a suitable upstream runner becomes available.
+The SDK, Surface Go and Composer plugins have independent versions. SDK milestones describe integration goals, not the first existence of those products. Planned versions are flexible and have no committed delivery dates. Compatible fixes can ship as patch releases; additional minor milestones can be introduced as needed. tvOS remains dependent on upstream runner availability.
