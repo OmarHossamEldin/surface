@@ -118,10 +118,18 @@ organized as [Wiki pages](docs/wiki/Home.md).
 
 ## Roadmap
 
-- Publish SDK releases and independent Composer plugins.
-- Expand macOS, iOS and Android validation.
-- Expand accessibility, platform APIs and Web Mode compatibility.
-- Extend Surface Go and hybrid Native/Web Mode capabilities.
+| Version | Milestone |
+| --- | --- |
+| `0.1.0` | Current developer preview |
+| `0.2.0` | Installable SDK and release distribution |
+| `0.3.0` | Desktop and Apple platform validation |
+| `0.4.0` | Web Mode and hybrid applications |
+| `0.5.0` | Native plugins and platform capabilities |
+| `0.6.0` | Surface Go and mobile developer experience |
+| `0.9.0` | Public beta and API stabilization |
+| `1.0.0` | First stable release |
+
+[Detailed roadmap and release criteria →](docs/wiki/Roadmap.md)
 
 ## License
 

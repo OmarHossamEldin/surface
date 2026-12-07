@@ -4,5 +4,6 @@
 - [Native API and plugins](Native-API.md)
 - [Surface Go](Surface-Go.md)
 - [Engine development and testing](Development.md)
+- [Roadmap and release criteria](Roadmap.md)
 
 These pages are the source material for the GitHub Wiki.
