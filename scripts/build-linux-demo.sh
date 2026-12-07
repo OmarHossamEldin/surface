@@ -14,7 +14,7 @@ fi
 
 composer install --no-dev --no-interaction
 PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
-    cargo build --locked --profile "$profile"
+    bash scripts/cargo-linux.sh build --locked --profile "$profile"
 
 mkdir -p "$destination/lib" "$destination/app"
 if [[ "$profile" == dev ]]; then

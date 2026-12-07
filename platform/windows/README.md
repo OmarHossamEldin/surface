@@ -22,15 +22,15 @@ $sdk = "$PWD\dist\surface-sdk-windows-x64-release"
 
 The runtime test checks the embedded extension set and in-memory SQLite;
 the demo's `check` prints its count before and after two button events.
-The `run` command opens the Makepad UI; click Increment to verify interaction.
+The `run` command opens the NSH UI; click Increment to verify interaction.
 The SDK directory can be copied as a unit to another Windows machine.
 `surface.cmd` supports `new`, `check`, `run`, and `build` for Native
 projects. `build` creates a portable application folder with `run.cmd`,
 the required runtime libraries and the project source and dependencies.
 Projects with Composer-installed native plugins require Python 3 on the
 SDK machine to stage their Windows DLLs from the `windows/x64` cache.
-The SDK also contains Makepad's crate resources, located at runtime by
-`SURFACE_MAKEPAD_PACKAGE_DIR`, so the target machine does not need Rust or
+NSH renders from embedded resources; no Makepad `makepad-resources` or
+`SURFACE_MAKEPAD_PACKAGE_DIR` is shipped, so the target machine does not need Rust or
 the original Cargo registry.
 
 ## PHP evidence
@@ -58,27 +58,20 @@ $ llvm-nm php8embed.lib | grep ' [TD] php_embed_'
 
 The development ZIP contains the corresponding `sapi/embed/php_embed.h`
 and `php8.lib`; the build links `php8embed.lib` from the runtime ZIP.
-Makepad 1.0.0 includes a Win32 / Direct3D 11 backend. The SDK builds only
+NSH `nsh-platform-windows` provides the Win32 / Direct3D backend; no Makepad. The SDK builds only
 the Native runtime; the Web backend requires a separate WebView2
 implementation.
 
 ## Build verification
 
-On Linux, using the installed `cargo-xwin` toolchain, matching official
-PHP archives and a case-corrected Windows SDK header include path:
+The NSH runtime passed a cross-compilation check on Linux using `cargo-xwin`,
+matching official PHP 8.5.12 archives and a case-corrected Windows SDK header
+include path:
 
 ```text
-$ cargo xwin build --locked --target x86_64-pc-windows-msvc --bin surface
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 17s
-$ file target/x86_64-pc-windows-msvc/debug/surface.exe
-PE32+ executable for MS Windows 6.00 (console), x86-64, 6 sections
-$ llvm-readobj --coff-imports target/x86_64-pc-windows-msvc/debug/surface.exe
-  Name: php8.dll
-  Name: user32.dll
-  Name: d3d11.dll
+$ cargo xwin check --locked --target x86_64-pc-windows-msvc --bin surface --bin surface-app
+    Finished `dev` profile [unoptimized + debuginfo]
 ```
 
-The build reported an optional missing debug PDB for the official
-`php_embed.obj`; linking succeeded. The PowerShell scripts, embedded
-PHP execution and GUI behavior still require testing on Windows
-using the commands above.
+Linking the NSH executable, the PowerShell scripts, embedded PHP execution
+and GUI behavior still require verification.

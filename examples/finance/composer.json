@@ -1,0 +1,45 @@
+{
+    "name": "surfacephp/example-finance",
+    "type": "project",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../plugins/*",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "surfacephp/biometrics": "0.1.0",
+                    "surfacephp/camera": "0.1.0",
+                    "surfacephp/clipboard": "0.1.0",
+                    "surfacephp/files": "0.1.0",
+                    "surfacephp/haptics": "0.1.0",
+                    "surfacephp/location": "0.1.0",
+                    "surfacephp/network": "0.1.0",
+                    "surfacephp/notifications": "0.1.0",
+                    "surfacephp/permissions": "0.1.0",
+                    "surfacephp/secure-storage": "0.1.0",
+                    "surfacephp/share": "0.1.0",
+                    "surfacephp/device": "0.1.0"
+                }
+            }
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "surfacephp/biometrics": "0.1.0",
+        "surfacephp/camera": "0.1.0",
+        "surfacephp/clipboard": "0.1.0",
+        "surfacephp/files": "0.1.0",
+        "surfacephp/haptics": "0.1.0",
+        "surfacephp/location": "0.1.0",
+        "surfacephp/network": "0.1.0",
+        "surfacephp/notifications": "0.1.0",
+        "surfacephp/permissions": "0.1.0",
+        "surfacephp/secure-storage": "0.1.0",
+        "surfacephp/share": "0.1.0",
+        "surfacephp/device": "0.1.0"
+    },
+    "provide": {
+        "surfacephp/surface": "0.1.0"
+    }
+}

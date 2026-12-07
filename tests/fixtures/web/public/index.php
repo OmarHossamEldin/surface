@@ -9,15 +9,20 @@ $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($path === '/submit' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf'] ?? '';
     $message = $_POST['message'] ?? '';
-    if (!is_string($token) || !hash_equals($_SESSION['csrf'], $token) ||
-        !is_string($message) || trim($message) === '' || strlen($message) > 200) {
+    if (
+        !is_string($token)
+        || !hash_equals($_SESSION['csrf'], $token)
+        || !is_string($message)
+        || trim($message) === ''
+        || strlen($message) > 200
+    ) {
         http_response_code(400);
         exit('Invalid form submission');
     }
     $_SESSION['message'] = $message;
     $_SESSION['submissions'] = ($_SESSION['submissions'] ?? 0) + 1;
-    header('Location: /', true, 303);
-    exit;
+    header('Location: /', replace: true, response_code: 303);
+    exit();
 }
 
 if ($path !== '/') {
@@ -27,8 +32,9 @@ if ($path !== '/') {
 
 function escape(string $value): string
 {
-    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, encoding: 'UTF-8');
 }
+
 ?>
 <!doctype html>
 <html lang="en">

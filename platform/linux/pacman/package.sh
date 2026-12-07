@@ -30,7 +30,7 @@ depends=('bash' 'coreutils' 'glibc' 'gcc-libs')
 if [[ -f "$SURFACE_PACKAGE_BUNDLE/app/surface.web.json" ]]; then
     depends+=('webkit2gtk-4.1' 'gtk3')
 else
-    depends+=('libx11' 'libxcursor' 'alsa-lib' 'libpulse' 'libgl')
+    depends+=('gtk4' 'webkitgtk-6.0' 'gstreamer' 'gst-plugins-base' 'libgl')
 fi
 options=('!strip' '!debug' '!lto')
 package() {

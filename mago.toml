@@ -1,0 +1,31 @@
+#:schema vendor/carthage-software/mago/schema.json
+version = "1.65.1"
+php-version = "8.4"
+threads = 2
+
+[source]
+paths = ["src", "tests", "autoload.php"]
+includes = ["vendor", "stubs/native.php"]
+excludes = ["tests/web-frameworks"]
+
+[analyzer]
+excludes = ["tests", "autoload.php"]
+
+[linter]
+integrations = ["phpunit"]
+minimum-fail-level = "error"
+
+[linter.rules]
+assertion-style = { style = "self" }
+# Measure production control flow, rather than counting test assertions
+# and public SDK entry points as defects. Wider UI constructors are designed
+# for named arguments; still report signatures exceeding ten parameters.
+cyclomatic-complexity = { level = "warning", threshold = 30, exclude = ["tests/"] }
+kan-defect = { level = "warning", exclude = ["tests/"] }
+excessive-parameter-list = { level = "warning", threshold = 10 }
+too-many-methods = { level = "warning", threshold = 25 }
+too-many-properties = { level = "warning", threshold = 20 }
+halstead = { exclude = ["tests/"] }
+# These I/O boundaries handle failed operations explicitly and must not
+# emit PHP warnings into the native snapshot or reload-state protocol.
+no-error-control-operator = { exclude = ["src/Storage.php", "src/StorageDirectory.php", "src/ReloadStateFile.php", "src/ReloadSignalKey.php"] }

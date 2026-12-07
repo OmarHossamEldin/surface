@@ -28,8 +28,9 @@ final class Navigator
 
     public function pop(): string
     {
-        if ($this->canPop()) {
-            array_pop($this->routes);
+        $routes = array_slice($this->routes, offset: 0, length: -1);
+        if ($routes !== []) {
+            $this->routes = $routes;
         }
 
         return $this->current();
@@ -37,7 +38,7 @@ final class Navigator
 
     public function replace(string $route): void
     {
-        $this->routes[array_key_last($this->routes)] = $this->validate($route);
+        $this->routes = [...array_slice($this->routes, offset: 0, length: -1), $this->validate($route)];
     }
 
     public function canPop(): bool

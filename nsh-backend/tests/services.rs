@@ -1,0 +1,131 @@
+use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+use nsh_engine::EngineConfig;
+use surface_nsh_backend::{Dispatcher, Node, root_with_dispatcher};
+use serde_json::json;
+
+#[test]
+fn native_service_result_reaches_dispatcher_once() {
+    let initial = Node::from_json(&json!({
+        "id": "root", "type": "text",
+        "props": {"text": "Waiting", "_surfaceCalls": [
+            {"id": "request-1", "method": "Platform.info", "arguments": []}
+        ]}
+    })).unwrap();
+    let received = Arc::new(AtomicUsize::new(0));
+    let count = received.clone();
+    let dispatcher = Dispatcher(Arc::new(move |event| {
+        assert_eq!(event.name, "__service_result");
+        assert!(event.id.is_empty());
+        let result = event.value.unwrap();
+        assert_eq!(result["id"], "request-1");
+        assert_eq!(result["ok"], true);
+        assert!(result["value"]["os"].is_string());
+        count.fetch_add(1, Ordering::Relaxed);
+        Ok(Node::from_json(&json!({
+            "id": "root", "type": "text", "props": {"text": "Native service answered"}
+        })).unwrap())
+    }));
+    let mut app = nsh_testing::Headless::start(EngineConfig::new(
+        root_with_dispatcher(initial, Some(dispatcher))
+    )).unwrap();
+    app.wait_for("Native service answered").unwrap();
+    assert_eq!(received.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn element_refs_measure_mounted_nodes_and_report_missing_ids() {
+    let root = |calls: serde_json::Value, status: &str| {
+        Node::from_json(&json!({
+            "id": "root", "type": "column",
+            "props": {"_surfaceCalls": calls},
+            "children": [
+                {"id": "label", "type": "text", "props": {"text": status}},
+                {"id": "native-label", "type": "nsh", "props": {
+                    "component": "Text", "attributes": {"text": "Native label"}
+                }}
+            ]
+        })).unwrap()
+    };
+    let initial = root(json!([
+        {"id":"measure", "method":"Element.measure", "arguments":["label"]}
+    ]), "Waiting");
+    let dispatcher = Dispatcher(Arc::new(move |event| {
+        let result = event.value.unwrap();
+        match result["id"].as_str().unwrap() {
+            "measure" => {
+                assert_eq!(result["ok"], true, "{result}");
+                assert!(result["value"]["bounds"]["size"]["height"].as_f64().unwrap() > 0.0);
+                Ok(root(json!([{"id":"text", "method":"Element.textContent",
+                    "arguments":["native-label"]}]), "Measured"))
+            }
+            "text" => {
+                assert_eq!(result["ok"], true, "{result}");
+                assert_eq!(result["value"], "Native label");
+                Ok(root(json!([{"id":"missing", "method":"Element.focus",
+                    "arguments":["missing-node"]}]), "Read native label"))
+            }
+            "missing" => {
+                assert_eq!(result["ok"], false);
+                assert!(result["error"].as_str().unwrap().contains("not mounted"));
+                Ok(root(json!([]), "Refs verified"))
+            }
+            _ => panic!("Unexpected result: {result}"),
+        }
+    }));
+    let mut app = nsh_testing::Headless::start(EngineConfig::new(
+        root_with_dispatcher(initial, Some(dispatcher))
+    )).unwrap();
+    app.wait_for("Refs verified").unwrap();
+}
+
+#[test]
+fn pending_service_survives_a_snapshot_update() {
+    use std::time::Duration;
+    use surface_nsh_backend::root_with_runtime;
+
+    let root = |status: &str, calls: serde_json::Value| Node::from_json(&json!({
+        "id":"root", "type":"column", "props":{"_surfaceCalls": calls},
+        "children":[
+            {"id":"open", "type":"button","props":{"text":"Open dialog"}},
+            {"id":"status","type":"text","props":{"text":status}}
+        ]
+    })).unwrap();
+    let phase = Arc::new(AtomicUsize::new(0));
+    let state = phase.clone();
+    let dispatcher = Dispatcher(Arc::new(move |event| {
+        match event.name {
+            "click" => {
+                state.store(1, Ordering::Relaxed);
+                Ok(root("Dialog opened", json!([{"id":"dialog", "method":"AlertDialog.show",
+                    "arguments":[{"title":"Confirm","actions":[{"id":"ok","label":"OK"}]}]}])))
+            }
+            "__tick" if state.load(Ordering::Relaxed) == 1 => {
+                state.store(2, Ordering::Relaxed);
+                Ok(root("Snapshot changed", json!([])))
+            }
+            "__service_result" => {
+                let result = event.value.unwrap();
+                assert_eq!(result["id"], "dialog");
+                assert_eq!(result["ok"], true, "{result}");
+                assert_eq!(result["value"]["action"], "ok");
+                state.store(3, Ordering::Relaxed);
+                Ok(root("Dialog answered", json!([])))
+            }
+            _ => Ok(root(match state.load(Ordering::Relaxed) {
+                0 => "Ready", 1 => "Dialog opened", 2 => "Snapshot changed", _ => "Dialog answered",
+            }, json!([]))),
+        }
+    }));
+    let mut app = nsh_testing::Headless::start(EngineConfig::new(
+        root_with_runtime(root("Ready", json!([])), dispatcher, None)
+    )).unwrap();
+    app.wait_for("Open dialog").unwrap();
+    app.answer_dialogs_myself();
+    app.press("Open dialog").unwrap();
+    assert!(app.pending_dialog().is_some());
+    app.wait(Duration::from_millis(250)).unwrap();
+    assert_eq!(phase.load(Ordering::Relaxed), 2);
+    app.answer_dialog(nsh_testing::DialogAnswer::Press("OK".into())).unwrap();
+    app.wait_for("Dialog answered").unwrap();
+    assert_eq!(phase.load(Ordering::Relaxed), 3);
+}

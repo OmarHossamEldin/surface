@@ -72,7 +72,7 @@ if [[ $format == deb ]]; then
     if [[ -f "$bundle/app/surface.web.json" ]]; then
         dependencies+=', libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0'
     else
-        dependencies+=', libx11-6, libxcursor1, libasound2t64 | libasound2, libpulse0, libgl1'
+        dependencies+=', libgtk-4-1, libwebkitgtk-6.0-4, libgstreamer1.0-0, gstreamer1.0-plugins-base, libgl1'
     fi
     mkdir -p "$stage/DEBIAN"
     cat > "$stage/DEBIAN/control" <<EOF
@@ -90,7 +90,7 @@ else
     if [[ -f "$bundle/app/surface.web.json" ]]; then
         dependencies+=', gtk3, webkit2gtk4.1'
     else
-        dependencies+=', libX11, libXcursor, alsa-lib, pulseaudio-libs, mesa-libGL'
+        dependencies+=', gtk4, webkitgtk6.0, gstreamer1, gstreamer1-plugins-base, mesa-libGL'
     fi
     rpm_version=${version//-/~}
     rpm_label=${label//%/%%}

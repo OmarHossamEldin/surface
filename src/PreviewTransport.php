@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Surface;
+
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\StreamHandler;
+use GuzzleHttp\Psr7\Request;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use RuntimeException;
+
+/** @internal Authenticated, bounded HTTP transport for preview snapshots. */
+final readonly class PreviewTransport
+{
+    private const MAX_MESSAGE = 8 * 1024 * 1024;
+
+    private string $endpoint;
+    private ClientInterface $http;
+
+    public function __construct(
+        string $url,
+        #[\SensitiveParameter]
+        private string $token,
+        ?ClientInterface $http = null,
+    ) {
+        $this->endpoint = PreviewAddress::endpoint($url, $token);
+        $this->http = $http ?? new Client([
+            'handler' => new StreamHandler(),
+            'timeout' => 2,
+            'stream' => true,
+            'allow_redirects' => false,
+            'http_errors' => false,
+            'proxy' => '',
+        ]);
+    }
+
+    /** @param array<string, array|\stdClass|string|int|float|bool|null> $payload */
+    public function request(array $payload): ?\stdClass
+    {
+        try {
+            $response = $this->http->sendRequest(
+                new Request(
+                    'POST',
+                    $this->endpoint,
+                    [
+                        'Content-Type' => 'application/json',
+                        'Authorization' => 'Bearer ' . $this->token,
+                    ],
+                    json_encode($payload, JSON_THROW_ON_ERROR),
+                ),
+            );
+        } catch (ClientExceptionInterface $error) {
+            throw new RuntimeException('Cannot reach the Surface Go preview server.', previous: $error);
+        }
+        $stream = $response->getBody();
+        $body = '';
+        try {
+            if ($response->getStatusCode() !== 200) {
+                throw new RuntimeException('Cannot reach the Surface Go preview server.');
+            }
+            while (strlen($body) <= self::MAX_MESSAGE) {
+                $chunk = $stream->read(min(65_536, self::MAX_MESSAGE + 1 - strlen($body)));
+                if ($chunk === '') {
+                    if (!$stream->eof()) {
+                        throw new RuntimeException('Incomplete preview response.');
+                    }
+                    break;
+                }
+                $body .= $chunk;
+            }
+        } finally {
+            $stream->close();
+        }
+        if (strlen($body) > self::MAX_MESSAGE) {
+            throw new RuntimeException('Cannot reach the Surface Go preview server.');
+        }
+        $result = Json::decode($body, associative: false);
+        if (!$result instanceof \stdClass || ($result->ok ?? false) !== true || !property_exists($result, 'snapshot')) {
+            throw new RuntimeException(
+                $result instanceof \stdClass && is_string($result->error ?? null)
+                    ? $result->error
+                    : 'Invalid preview response.',
+            );
+        }
+        if ($result->snapshot === null) {
+            return null;
+        }
+        if (!$result->snapshot instanceof \stdClass) {
+            throw new RuntimeException('Invalid preview snapshot.');
+        }
+        return $result->snapshot;
+    }
+}

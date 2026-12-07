@@ -3,11 +3,35 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 case "${1:-help}" in
     run|check)
-        [[ $# -le 2 ]] || exit 2
-        if [[ "$1" == check ]]; then
-            exec "$root/Surface.app/Contents/MacOS/surface" --check "${2:-.}"
+        command="$1"
+        shift
+        reload=1
+        positional=()
+        for argument in "$@"; do
+            case "$argument" in
+                --no-reload|--no-hmr) [[ "$command" == run ]] || exit 2; reload=0 ;;
+                --*) echo "Unknown option: $argument" >&2; exit 2 ;;
+                *) positional+=("$argument") ;;
+            esac
+        done
+        [[ ${#positional[@]} -le 1 ]] || exit 2
+        project="$(cd "${positional[0]:-.}" && pwd -P)"
+        if [[ -z "${SURFACE_APP_ID:-}" ]]; then
+            digest="$(printf '%s' "$project" | shasum -a 256)"
+            export SURFACE_APP_ID="dev.surfacephp.${digest:0:32}"
         fi
-        exec "$root/Surface.app/Contents/MacOS/surface" "${2:-.}"
+        plugins="$(mktemp -d)"
+        trap 'rm -rf "$plugins"' EXIT
+        python3 "$root/stage-plugins.py" "$project" "macos/$(uname -m)" "$plugins" "$root/plugins"
+        export SURFACE_PLUGIN_DIR="$plugins"
+        if [[ "$command" == check ]]; then
+            "$root/Surface.app/Contents/MacOS/surface" --check "$project"
+        elif [[ "$reload" == 1 ]]; then
+            python3 "$root/watch-project.py" "$project" -- \
+                "$root/Surface.app/Contents/MacOS/surface" "$project"
+        else
+            "$root/Surface.app/Contents/MacOS/surface" "$project"
+        fi
         ;;
     build)
         [[ $# -le 3 ]] || exit 2
@@ -18,6 +42,14 @@ case "${1:-help}" in
         mkdir -p "$2"
         cp "$root/templates/app.php" "$root/templates/composer.json" "$2/"
         ;;
-    --version) echo "SurfacePHP 0.1.0" ;;
-    *) echo "Usage: surface {new|run|check|build} [project] [output.app]" ;;
+    update|upgrade)
+        shift
+        exec python3 "$root/update-sdk.py" --sdk "$root" "$@"
+        ;;
+    go)
+        shift
+        exec python3 "$root/preview-server.py" "$@"
+        ;;
+    --version) echo "SurfacePHP $(cat "$root/sdk-version" 2>/dev/null || echo '0.1.0')" ;;
+    *) echo "Usage: surface {new|run|check|build} [project] [output.app]; run --no-reload disables live reload" ;;
 esac

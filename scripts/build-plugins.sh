@@ -13,16 +13,31 @@ library=libsurface_plugin_device.so
 
 if [[ "${1:-}" == --help ]]; then
     echo "Usage: bash scripts/build-plugins.sh [linux|arm64-v8a|x86_64 ...]"
-    echo "Defaults to Linux and both Android ABIs. Outputs to SURFACE_PLUGIN_CACHE or .surface/plugins."
+    echo "Builds installed Linux native plugin sources and the Device plugin for both Android ABIs by default."
+    echo "Java plugins are compiled by the Android APK builder when installed with Composer."
+    echo "Outputs to SURFACE_PLUGIN_CACHE or .surface/plugins."
     exit 0
 fi
 if [[ $# -eq 0 ]]; then set -- linux arm64-v8a x86_64; fi
 for platform in "$@"; do
     case "$platform" in
         linux)
-            cargo build --manifest-path "$manifest" --target-dir "$target_dir" --release
-            destination="$cache/linux"
-            source="$target_dir/release/$library"
+            for plugin in "$root"/plugins/*; do
+                [[ -d "$plugin" ]] || continue
+                slug="$(basename "$plugin")"
+                if [[ "$slug" == device ]]; then
+                    plugin_manifest="$manifest"
+                else
+                    plugin_manifest="$plugin/native/linux/Cargo.toml"
+                fi
+                [[ -f "$plugin_manifest" ]] || continue
+                plugin_target="$root/.surface/plugin-target/$slug/linux"
+                plugin_library="libsurface_plugin_${slug//-/_}.so"
+                cargo build --manifest-path "$plugin_manifest" --target-dir "$plugin_target" --release
+                install -D -m 644 "$plugin_target/release/$plugin_library" "$cache/linux/$plugin_library"
+                echo "Built $cache/linux/$plugin_library"
+            done
+            continue
             ;;
         arm64-v8a|x86_64)
             case "$platform" in

@@ -3,6 +3,10 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$root/platform/apple/target.sh"
+if [[ "$family" == tvos ]]; then
+    echo "NSH does not provide a tvOS runtime at the pinned revision." >&2
+    exit 1
+fi
 project="${2:-}"
 if [[ -n "$project" ]]; then
     project="$(cd -- "$project" && pwd)"
@@ -23,8 +27,23 @@ export PHP_LINK_LIBS
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/apple}"
 cd "$root"
 
-# The published Makepad 1.0 build.rs selects its host-file resource loader
-# on arm64 simulators. Physical devices use bundle resources.
+if [[ -n "$project" ]]; then
+    selection="$(python3 "$root/platform/apple/plugins/select.py" "$project")"
+    if [[ -n "$selection" ]]; then
+        plugin_sources=()
+        while IFS= read -r line; do plugin_sources+=("$line"); done <<< "$selection"
+        plugin_build="$CARGO_TARGET_DIR/plugin-build/$target"
+        bash "$root/platform/apple/plugins/build.sh" "$target" "$plugin_build" "${plugin_sources[@]}"
+        export SURFACE_APPLE_PLUGIN_REGISTRY="$plugin_build/registry.c"
+        export SURFACE_APPLE_PLUGIN_LIB_DIR="$plugin_build"
+        PHP_LINK_LIBS+=" static=surface_apple_plugins framework=Foundation framework=UIKit framework=Security framework=Network"
+        if [[ "$family" != tvos ]]; then
+            PHP_LINK_LIBS+=" framework=UniformTypeIdentifiers framework=LocalAuthentication framework=CoreHaptics framework=UserNotifications"
+        fi
+        export PHP_LINK_LIBS
+    fi
+fi
+
 toolchain="${RUSTUP_TOOLCHAIN:-stable}"
 cargo_args=()
 if ! rustup target list --toolchain "$toolchain" --installed | grep -Fxq "$target"; then
@@ -37,7 +56,6 @@ if ! rustup target list --toolchain "$toolchain" --installed | grep -Fxq "$targe
     }
     cargo_args=(-Z build-std=std)
 fi
-export MAKEPAD=apple_bundle
 rustup run "$toolchain" cargo build --locked --release --target "$target" --bin surface ${cargo_args[@]+"${cargo_args[@]}"}
 
 output="${APPLE_APP_OUTPUT:-$root/dist/apple/$target}"
@@ -46,9 +64,9 @@ stage="$(mktemp -d "$output/build.XXXXXX")"
 bundle="$stage/SurfacePHP.app"
 mkdir "$bundle"
 cp "$CARGO_TARGET_DIR/$target/release/surface" "$bundle/surface"
-rustup run "$toolchain" cargo metadata --locked --format-version 1 --filter-platform "$target" |
-    python3 "$root/platform/apple/prepare-app.py" "$root" "$bundle" "$project" "$platform" "$minimum" \
-        "$(xcrun --sdk "$sdk" --show-sdk-version)"
+cp "$root/NSH-LICENSE" "$bundle/NSH-LICENSE"
+python3 "$root/platform/apple/prepare-app.py" "$root" "$bundle" "$project" "$platform" "$minimum" \
+    "$(xcrun --sdk "$sdk" --show-sdk-version)"
 plutil -lint "$bundle/Info.plist"
 xcrun --sdk "$sdk" lipo -verify_arch "$arch" "$bundle/surface"
 xcrun --sdk "$sdk" vtool -show-build "$bundle/surface"

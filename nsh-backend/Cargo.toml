@@ -1,0 +1,17 @@
+[package]
+name = "surface-nsh-backend"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+nsh-core = { git = "https://github.com/longbridge/nsh", rev = "98b97b1cca7ee1a316e22747458d11c112b44c47" }
+nsh-base = { git = "https://github.com/longbridge/nsh", rev = "98b97b1cca7ee1a316e22747458d11c112b44c47", features = ["emoji-picker"] }
+nsh-extra = { git = "https://github.com/longbridge/nsh", rev = "98b97b1cca7ee1a316e22747458d11c112b44c47", features = ["camera", "location", "photos", "push", "share", "speech"] }
+base64 = "0.22"
+serde_json = "1"
+
+[dev-dependencies]
+nsh-testing = { git = "https://github.com/longbridge/nsh", version = "0.8.1", rev = "98b97b1cca7ee1a316e22747458d11c112b44c47" }
+nsh-engine = { git = "https://github.com/longbridge/nsh", version = "0.8.1", rev = "98b97b1cca7ee1a316e22747458d11c112b44c47" }
+
+[workspace]

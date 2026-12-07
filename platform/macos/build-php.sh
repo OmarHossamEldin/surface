@@ -20,7 +20,7 @@ source="$(mktemp -d "$work/source.XXXXXX")"
 tar -xf "$archive" -C "$source" --strip-components=1
 (
     cd "$source"
-    export MACOSX_DEPLOYMENT_TARGET=12.0
+    export MACOSX_DEPLOYMENT_TARGET=14.0
     export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
     export CC="$(xcrun --find clang)" CXX="$(xcrun --find clang++)"
     # Make the Darwin host explicit: PHP's Embed configure checks host_alias.
@@ -29,7 +29,7 @@ tar -xf "$archive" -C "$source" --strip-components=1
         --enable-embed=shared --disable-all --enable-cli --disable-cgi \
         --disable-phpdbg --without-pear --without-pcre-jit \
         --disable-opcache-jit --enable-ctype --enable-filter \
-        --enable-tokenizer --enable-session
+        --enable-tokenizer --enable-session --enable-fileinfo
     make -j"${JOBS:-$(sysctl -n hw.ncpu)}"
     make install
 )

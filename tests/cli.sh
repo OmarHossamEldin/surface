@@ -5,6 +5,12 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 
 "$sdk" --version
+"$sdk" init --native "$work/explicit-native"
+[[ -f "$work/explicit-native/app.php" ]]
+mkdir "$work/explicit-web"
+printf '<?php echo "Hello web";\n' > "$work/explicit-web/index.php"
+"$sdk" init --web "$work/explicit-web" </dev/null
+[[ -f "$work/explicit-web/surface.web.json" ]]
 "$sdk" new "$work/project"
 touch "$work/project/.env"
 if "$sdk" new "$work/project"; then

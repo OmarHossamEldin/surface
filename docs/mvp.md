@@ -18,7 +18,7 @@ dist/surface-sdk-release/surface build hello
 
 - `cargo test --locked`: 3 passed, including an embedded PHP numeric event.
 - `composer test`: SDK tests passed.
-- `php tests/todo.php`: local task creation, completion and deletion persisted.
+- `composer test`: local task creation, completion and deletion persisted.
 - `bash tests/cli.sh dist/surface-sdk-release/surface`: scaffold, headless
   counter events and bundling passed. The packaged program also passed with
   only `bash` and `dirname` in its PATH, without PHP, Composer or Rust.

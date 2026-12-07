@@ -2,7 +2,7 @@
 
 SurfacePHP has two application models:
 
-- **Native Mode:** PHP components are rendered by Rust/Makepad without a
+- **Native Mode:** PHP components are rendered by Rust/NSH without a
   browser engine.
 - **Web Mode:** an existing PHP website retains its HTML, CSS and JavaScript
   and runs in the operating system's WebView. Its PHP backend runs locally
@@ -14,7 +14,7 @@ or a Chromium binary bundled with each application.
 ## Wrap an existing project
 
 ```sh
-surface wrap .
+surface init --web .
 surface build . ../my-app.surface
 ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the actual Makepad GUI in a private rootful Xwayland server."""
+"""Exercise the actual NSH GUI in a private rootful Xwayland server."""
 
 import csv
 import io
@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import re
 import subprocess
 import sys
 import tempfile
@@ -58,12 +59,27 @@ def screenshot(window, path):
 
 
 def words(path):
+    # NSH uses small native fonts and dark surfaces. Isolate the bright
+    # lettering from colored control backgrounds before OCR.
+    image = subprocess.check_output([
+        "magick", str(path), "-colorspace", "gray", "-threshold", "65%",
+        "-negate", "-resize", "200%", "png:-",
+    ])
     result = subprocess.run(
-        ["tesseract", str(path), "stdout", "--psm", "11", "tsv"],
-        capture_output=True, text=True, check=True,
+        ["tesseract", "stdin", "stdout", "--psm", "11", "tsv"],
+        input=image, capture_output=True, check=True,
     )
-    return [row for row in csv.DictReader(io.StringIO(result.stdout), delimiter="\t")
+    rows = [row for row in csv.DictReader(io.StringIO(result.stdout.decode()), delimiter="\t")
             if row.get("text", "").strip()]
+    for row in rows:
+        for key in ("left", "top", "width", "height"):
+            row[key] = str(int(row[key]) // 2)
+    return rows
+
+
+def words_after_screenshot(window, artifact):
+    screenshot(window, artifact)
+    return words(artifact)
 
 
 def position(window, artifact, text):
@@ -74,6 +90,39 @@ def position(window, artifact, text):
             return (int(row["left"]) + int(row["width"]) // 2,
                     int(row["top"]) + int(row["height"]) // 2)
     raise RuntimeError(f"Cannot locate {text!r}; OCR: {[row['text'] for row in rows]}")
+
+
+def gpu_probe(connection, window, artifacts):
+    def colors(artifact):
+        path = artifacts / artifact
+        screenshot(window, path)
+        values = []
+        for y in (56, 132, 208):
+            result = subprocess.check_output(
+                ["magick", str(path), "-crop", f"1x1+100+{y}", "+repage",
+                 "-format", "%[fx:r] %[fx:g] %[fx:b]", "info:"], text=True,
+            )
+            values.append(tuple(float(value) for value in result.split()))
+        return values
+
+    def matches(artifact, expected):
+        actual = colors(artifact)
+        return all(abs(component - target) < 0.12
+                   for color, reference in zip(actual, expected)
+                   for component, target in zip(color, reference))
+
+    window.configure(x=0, y=0)
+    window.set_input_focus(X.RevertToParent, X.CurrentTime)
+    connection.sync()
+    red, green, blue, purple = (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1)
+    wait_until(lambda: matches("gpu-initial.png", [red, red, blue]), timeout=30)
+    click(connection, window, *position(window, artifacts / "gpu-before-change.png", "Change"))
+    wait_until(lambda: matches("gpu-props.png", [green, red, blue]), timeout=15)
+    wait_until(lambda: "drawn 1" in " ".join(row["text"] for row in
+        words_after_screenshot(window, artifacts / "gpu-event.png")), timeout=15)
+    click(connection, window, *position(window, artifacts / "gpu-before-animation.png", "Animate"))
+    wait_until(lambda: matches("gpu-animated.png", [green, green, purple]), timeout=15)
+    print("GPU: actual rendered pixels, JSON props, native events, animated GPU props and shader uniforms")
 
 
 def click(connection, window, x, y):
@@ -125,7 +174,13 @@ def main():
         subprocess.run(["xauth", "-f", str(authority), "add", name, ".", secrets.token_hex(16)],
                        check=True)
         environment = {**os.environ, "DISPLAY": name, "XAUTHORITY": str(authority),
-                       "XDG_DATA_HOME": str(private / "data")}
+                       "GDK_BACKEND": "x11", "XDG_DATA_HOME": str(private / "data")}
+        runtime = os.environ.get("SURFACE_RUNTIME")
+
+        def launch(entry):
+            command = [runtime, str(entry)] if runtime else [str(SDK), "run", str(entry.parent)]
+            return subprocess.Popen(command, env=environment, stdout=app_log,
+                                    stderr=subprocess.STDOUT)
         log = (artifacts / "xwayland.log").open("w")
         app_log = (artifacts / "app.log").open("w")
         try:
@@ -137,9 +192,6 @@ def main():
             os.environ["XAUTHORITY"] = str(authority)
             wait_until(lambda: Path(f"/tmp/.X11-unix/X{number}").exists())
             connection = display.Display(name)
-            app = subprocess.Popen([str(SDK), "run", str(ROOT / "examples/todo")],
-                                   env=environment, stdout=app_log, stderr=subprocess.STDOUT)
-
             def find_window(title):
                 for window in connection.screen().root.query_tree().children:
                     if window.get_wm_name() == title:
@@ -147,6 +199,66 @@ def main():
                             return window
                 return None
 
+            if os.environ.get("SURFACE_GPU_ONLY") == "1":
+                app = launch(ROOT / "tests/runtime/gpu/app.php")
+                window = wait_until(lambda: find_window("Surface GPU Probe"), timeout=30)
+                gpu_probe(connection, window, artifacts)
+                return
+            if os.environ.get("SURFACE_RELOAD_ONLY") == "1":
+                project = private / "reload"
+                project.mkdir()
+                entry = project / "app.php"
+                source = """<?php
+require getenv('SURFACE_AUTOLOAD');
+$count = new Surface\\Signal(0);
+Surface\\App::run(fn () => new Surface\\Column('root', [
+    new Surface\\Text('hello', 'Reload one'),
+    new Surface\\Text('count', 'Count: '.$count->get()),
+    new Surface\\Button('increment', 'Increment', fn () => $count->value++),
+], padding: 24), 'Surface Reload', 480, 320);
+"""
+                entry.write_text(source)
+                sdk = Path(os.environ.get("SURFACE_SDK", str(SDK)))
+                app = subprocess.Popen([str(sdk), "run", str(project)], env=environment,
+                                       stdout=app_log, stderr=subprocess.STDOUT)
+                def contains(text, artifact):
+                    window = find_window("Surface Reload")
+                    return window is not None and text in " ".join(row["text"] for row in
+                        words_after_screenshot(window, artifacts / artifact))
+                wait_until(lambda: contains("Reload one", "reload-one.png"), timeout=20)
+                window = find_window("Surface Reload")
+                click(connection, window, *position(window, artifacts / "reload-increment.png", "Increment"))
+                wait_until(lambda: contains("Count: 1", "reload-count.png"))
+                entry.write_text(source.replace("Reload one", "Reload two").replace(
+                    "$count = new", "\n// An edit above the declaration\n$count = new"))
+                wait_until(lambda: contains("Reload two", "reload-two.png")
+                           and contains("Count: 1", "reload-restored.png"), timeout=20)
+                print("Default CLI live reload: changed PHP source rendered with preserved Signal state")
+                return
+            if os.environ.get("SURFACE_FINANCE_ONLY") == "1":
+                app = launch(ROOT / "examples/finance/app.php")
+                window = wait_until(lambda: find_window("Ledger / SurfacePHP"))
+                window.configure(x=0, y=0)
+                window.set_input_focus(X.RevertToParent, X.CurrentTime)
+                connection.sync()
+                screenshot(window, artifacts / "finance-initial.png")
+                click(connection, window, *position(window, artifacts / "finance-initial.png", "Description"))
+                type_text(connection, "Groceries")
+                click(connection, window, *position(window, artifacts / "finance-amount.png", "Amount"))
+                type_text(connection, "25")
+                click(connection, window, *position(window, artifacts / "finance-add.png", "Add"))
+                ledger = private / "data/surface-finance/transactions.json"
+                items = wait_until(lambda: json.loads(ledger.read_text()) if ledger.exists() else None)
+                assert items[0]["description"] == "Groceries" and items[0]["cents"] == 2500, items
+                wait_until(lambda: any(row["text"].casefold() == "delete" for row in
+                    words_after_screenshot(window, artifacts / "finance-saved.png")))
+                click(connection, window, *position(window, artifacts / "finance-saved.png", "Delete"))
+                wait_until(lambda: json.loads(ledger.read_text()) == [])
+                screenshot(window, artifacts / "finance-deleted.png")
+                print("Finance GUI: input, transaction persistence, totals and deletion passed")
+                return
+
+            app = launch(ROOT / "examples/todo/app.php")
             window = wait_until(lambda: find_window("Surface Todo"))
             window.configure(x=0, y=0)
             window.set_input_focus(X.RevertToParent, X.CurrentTime)
@@ -164,8 +276,8 @@ def main():
             data = wait_until(lambda: json.loads(storage.read_text()) if storage.exists() else None)
             key = next(iter(data))
             assert data[key] == {"title": "surface test", "done": False}, data
-            time.sleep(0.3)
-            screenshot(window, artifacts / "added.png")
+            wait_until(lambda: any(row["text"].casefold() == "delete"
+                for row in words_after_screenshot(window, artifacts / "added.png")))
             print("ADD: actual keyboard + click persisted task:", data[key])
             task_x, task_y = position(window, artifacts / "added.png", "test")
             click(connection, window, max(30, task_x - 70), task_y)
@@ -179,8 +291,7 @@ def main():
             screenshot(window, artifacts / "deleted.png")
             print("DELETE: clicked button, persisted empty task list")
             terminate(app)
-            app = subprocess.Popen([str(SDK), "run", str(ROOT / "examples/controls")],
-                                   env=environment, stdout=app_log, stderr=subprocess.STDOUT)
+            app = launch(ROOT / "examples/controls/app.php")
             window = wait_until(lambda: find_window("SurfacePHP"))
             window.configure(x=0, y=0)
             window.set_input_focus(X.RevertToParent, X.CurrentTime)
@@ -192,8 +303,11 @@ def main():
             settings_words = [row["text"] for row in words(artifacts / "controls-settings.png")]
             assert "Settings" in settings_words and "35%" in settings_words, settings_words
             print("NAVIGATION: opened Settings with volume=35%")
-            volume_x, volume_y = position(window, artifacts / "controls-settings.png", "35%")
-            drag(connection, window, volume_x + 12, volume_y + 60, volume_x + 118)
+            _, volume_y = position(window, artifacts / "controls-settings.png", "35%")
+            # NSH's slider fills its parent's content width (24pt padding).
+            width = window.get_geometry().width - 48
+            drag(connection, window, 24 + round(width * .35), volume_y + 32,
+                 24 + round(width * .8))
             time.sleep(0.5)
             screenshot(window, artifacts / "controls-slider.png")
             slider_words = [row["text"] for row in words(artifacts / "controls-slider.png")]
@@ -205,8 +319,72 @@ def main():
             time.sleep(0.3)
             screenshot(window, artifacts / "controls-back.png")
             back_words = [row["text"] for row in words(artifacts / "controls-back.png")]
-            assert "Controls" in back_words and "Open" in back_words, back_words
+            assert "Controls" in back_words and any("Open" in word for word in back_words), back_words
             print("NAVIGATION: returned to home")
+            terminate(app)
+            if runtime:
+                app = launch(ROOT / "examples/nsh.php")
+                window = wait_until(lambda: find_window("Surface NSH"))
+                window.configure(x=0, y=0)
+                window.set_input_focus(X.RevertToParent, X.CurrentTime)
+                connection.sync()
+                time.sleep(0.5)
+                click(connection, window, *position(window, artifacts / "nsh-initial.png", "Native"))
+                time.sleep(0.3)
+                screenshot(window, artifacts / "nsh-pressed.png")
+                assert "Pressed: 1" in " ".join(row["text"] for row in words(artifacts / "nsh-pressed.png"))
+                click(connection, window, *position(window, artifacts / "nsh-pressed.png", "Native"))
+                time.sleep(0.3)
+                screenshot(window, artifacts / "nsh-pressed.png")
+                assert "Pressed: 2" in " ".join(row["text"] for row in words(artifacts / "nsh-pressed.png"))
+                click(connection, window, *position(window, artifacts / "nsh-pressed.png", "Platform"))
+                time.sleep(0.5)
+                screenshot(window, artifacts / "nsh-service.png")
+                assert any(row["text"].casefold() == "linux" for row in words(artifacts / "nsh-service.png"))
+                click(connection, window, *position(window, artifacts / "nsh-service.png", "Measure"))
+                wait_until(lambda: re.search(r"Button width:\s*[1-9]\d* pt",
+                    " ".join(row["text"] for row in words_after_screenshot(window, artifacts / "nsh-measure.png"))))
+                click(connection, window, *position(window, artifacts / "nsh-measure.png", "Rendered"))
+                wait_until(lambda: "Rendered 1" in " ".join(row["text"] for row in
+                    words_after_screenshot(window, artifacts / "nsh-renderer.png")))
+                print("NSH: generic Button and asynchronous native Platform.info callback")
+                terminate(app)
+                app = launch(ROOT / "examples/nsh-editor.php")
+                window = wait_until(lambda: find_window("Surface Editor"))
+                window.configure(x=0, y=0)
+                window.set_input_focus(X.RevertToParent, X.CurrentTime)
+                connection.sync()
+                time.sleep(0.5)
+                click(connection, window, *position(window, artifacts / "editor-initial.png", "Replace"))
+                wait_until(lambda: "Editor updated" in " ".join(row["text"] for row in
+                    words_after_screenshot(window, artifacts / "editor-updated.png")))
+                click(connection, window, *position(window, artifacts / "editor-updated.png", "Read"))
+                wait_until(lambda: "Read: Updated from PHP" in " ".join(row["text"] for row in
+                    words_after_screenshot(window, artifacts / "editor-read.png")))
+                print("NSH: native Editor component methods setValue and value")
+                terminate(app)
+                app = launch(ROOT / "examples/nsh-native.php")
+                window = wait_until(lambda: find_window("Surface Native"))
+                window.configure(x=0, y=0)
+                window.set_input_focus(X.RevertToParent, X.CurrentTime)
+                connection.sync()
+                time.sleep(0.5)
+                click(connection, window, *position(window, artifacts / "native-initial.png", "Create"))
+                wait_until(lambda: "Native class count: 1" in " ".join(row["text"] for row in
+                    words_after_screenshot(window, artifacts / "native-class.png")))
+                click(connection, window, *position(window, artifacts / "native-class.png", "Animate"))
+                wait_until(lambda: "Animation done" in " ".join(row["text"] for row in
+                    words_after_screenshot(window, artifacts / "native-animation.png")))
+                click(connection, window, *position(window, artifacts / "native-animation.png", "Play"))
+                def motion_finished():
+                    artifact = artifacts / "native-motion.png"
+                    screenshot(window, artifact)
+                    text = subprocess.check_output(["tesseract", str(artifact), "stdout"],
+                                                   stderr=subprocess.DEVNULL, text=True)
+                    return "Motion done" in text
+                wait_until(motion_finished)
+                print("NSH: native class construction, methods, animation and motion")
+                terminate(app)
             print("GUI interaction tests passed")
         finally:
             if connection:

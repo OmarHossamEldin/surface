@@ -4,7 +4,10 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export SURFACE_AUTOLOAD="$root/sdk/autoload.php"
 export SURFACE_PLUGIN_DIR="$root/lib/plugins"
-export SURFACE_MAKEPAD_PACKAGE_DIR="$root/makepad-resources"
+if [[ -f "$root/app-id" ]]; then
+    IFS= read -r SURFACE_APP_ID < "$root/app-id"
+    export SURFACE_APP_ID
+fi
 cd -- "$root/app"
 if [[ -f "$root/app/surface.web.json" ]]; then
     export SURFACE_PHP_BIN="$root/php.bin"

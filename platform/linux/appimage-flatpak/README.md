@@ -63,6 +63,6 @@ other desktop or device APIs may need additional sandbox permissions.
 Both packages have read-only application files at runtime. Use writable
 per-user data locations such as `$XDG_DATA_HOME` (or `$HOME/.local/share` when
 unset); Web Mode frameworks must configure their writable cache/storage
-directories accordingly. All native runtime resources, including Makepad fonts,
+directories accordingly. All native runtime resources, including NSH fonts,
 must be part of the input bundle and resolvable independently of the build
 machine's filesystem.

@@ -8,23 +8,21 @@ use InvalidArgumentException;
 
 abstract readonly class Layout extends Node
 {
-    /** @param list<Node> $children */
+    /**
+     * @param list<Node> $children
+     * @param array<string, string|bool|int|float|null> $data
+     */
     public function __construct(
         string $id,
         private array $children = [],
         private int|float $spacing = 0,
         private int|float $padding = 0,
+        string $class = '',
+        array $data = [],
     ) {
-        parent::__construct($id);
+        parent::__construct($id, $class, $data);
 
-        if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Layout children must be a list of nodes.');
-        }
-        foreach ($children as $child) {
-            if (!$child instanceof Node) {
-                throw new InvalidArgumentException('Layout children must be nodes.');
-            }
-        }
+        self::validateChildren($children, 'Layout');
         foreach ([$spacing, $padding] as $dimension) {
             if (!is_finite($dimension) || $dimension < 0) {
                 throw new InvalidArgumentException('Layout spacing and padding must be finite and non-negative.');

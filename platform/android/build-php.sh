@@ -54,7 +54,7 @@ tar -xf "$archive" -C "$source" --strip-components=1
         --prefix="$prefix" --enable-embed=shared --disable-all \
         --disable-cli --disable-cgi --disable-phpdbg --without-pear \
         --without-pcre-jit --disable-opcache-jit \
-        --enable-ctype --enable-filter --enable-tokenizer
+        --enable-ctype --enable-filter --enable-tokenizer --enable-fileinfo
     # PHP_CHECK_FUNC probes private __-prefixed Bionic symbols as well as
     # public functions. NDK r25c's resolv.h exposes neither res_nsearch nor
     # dn_skipname; selecting that resolver implementation will not compile.

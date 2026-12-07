@@ -1,0 +1,114 @@
+name: Apple native SDK smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_BUILD_JOBS: 2
+  JOBS: 2
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+          python3 --version
+          xcodebuild -version
+      - name: Build embedded PHP and SDK
+        run: |
+          bash platform/macos/build-php.sh
+          bash platform/macos/build-sdk.sh
+      - name: Launch native application
+        run: |
+          set -euo pipefail
+          export SURFACE_DATA_DIR="$RUNNER_TEMP/surface-smoke"
+          mkdir -p "$SURFACE_DATA_DIR" artifacts
+          sdk="$PWD/dist/surface-sdk-macos-$(uname -m)"
+          "$sdk/Surface.app/Contents/MacOS/surface" "$PWD/tests/runtime/apple" \
+            >artifacts/macos.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          result="$SURFACE_DATA_DIR/surface-native-smoke.json"
+          for attempt in {1..60}; do
+            [[ -s "$result" ]] && break
+            kill -0 "$pid"
+            sleep 1
+          done
+          cp "$result" artifacts/macos-result.json
+          python3 -c 'import json; x=json.load(open("artifacts/macos-result.json")); assert x == {"ok": True, "platform": "macos", "classCount": 1, "animation": True}, x'
+          screencapture -x artifacts/macos.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-native-smoke
+          path: artifacts/
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Toolchain and simulator target
+        run: |
+          rustup update stable
+          rustup default stable
+          case "$(uname -m)" in
+            arm64) target=aarch64-apple-ios-sim ;;
+            x86_64) target=x86_64-apple-ios ;;
+            *) exit 1 ;;
+          esac
+          rustup target add "$target"
+          echo "APPLE_TARGET=$target" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun simctl list devices available
+      - name: Build PHP and iOS application
+        run: |
+          mkdir -p .surface/php-8.5.12 artifacts
+          curl --fail --location --retry 3 \
+            https://www.php.net/distributions/php-8.5.12.tar.xz \
+            -o .surface/php-8.5.12/php.tar.xz
+          bash platform/apple/build-php.sh "$APPLE_TARGET"
+          SURFACE_APPLE_APP_ID=dev.surfacephp.smoke \
+            bash platform/apple/build-app.sh "$APPLE_TARGET" tests/runtime/apple
+      - name: Launch iOS simulator application
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > artifacts/simulators.json
+          device="$(python3 -c 'import json; d=json.load(open("artifacts/simulators.json"))["devices"]; print(next(x["udid"] for runtime in reversed(list(d)) if "iOS" in runtime for x in d[runtime] if x["name"].startswith("iPhone") and x["isAvailable"]))')"
+          xcrun simctl bootstatus "$device" -b
+          trap 'xcrun simctl shutdown "$device" || true' EXIT
+          bundle="$(find "dist/apple/$APPLE_TARGET" -name SurfacePHP.app -type d -print -quit)"
+          xcrun simctl install "$device" "$bundle"
+          xcrun simctl launch "$device" dev.surfacephp.smoke
+          data="$(xcrun simctl get_app_container "$device" dev.surfacephp.smoke data)"
+          result="$data/Library/Application Support/SurfacePHP/surface-native-smoke.json"
+          for attempt in {1..90}; do
+            [[ -s "$result" ]] && break
+            sleep 1
+          done
+          xcrun simctl io "$device" screenshot artifacts/ios.png
+          cp "$result" artifacts/ios-result.json
+          python3 -c 'import json; x=json.load(open("artifacts/ios-result.json")); assert x == {"ok": True, "platform": "ios", "classCount": 1, "animation": True}, x'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-native-smoke
+          path: artifacts/

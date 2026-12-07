@@ -1,5 +1,6 @@
 /target/
 /vendor/
+/.phpunit.cache/
 **/vendor/
 **/target/
 /.surface/
@@ -9,4 +10,4 @@ __pycache__/
 .env.*
 *.keystore
 *.jks
-/plugins/device/
+/plugins/*/

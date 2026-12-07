@@ -1,14 +1,13 @@
-# Android MVP (PHP 8.5.12 / Makepad 1.0.0)
+# Android MVP (PHP 8.5.12 / NSH)
 
 SurfacePHP has an experimental Android APK build for arm64-v8a and x86_64.
 The APK is built, statically verified and interactively tested on Android 15
 x86_64 and a physical Android 16 ARM64 phone.
-The Android runtime uses the same PHP bridge and Makepad widgets as desktop.
+The Android runtime uses the same PHP bridge as desktop, rendered by the NSH Android backend (`nsh-platform-android`, `libnsh.so`, `com.longbridge.nsh`); no Makepad.
 
 ## Build embedded PHP
 
-The initial target is Android API 33, matching Makepad 1.0.0's Android compiler
-target. Use NDK r25c (`25.2.9519653`) on Linux x86_64. No global installation
+The initial target is Android API 33. Use NDK r25c (`25.2.9519653`) on Linux x86_64. No global installation
 is performed by `build-php.sh`. With a preinstalled SDK/NDK, run:
 
 ```sh
@@ -59,7 +58,7 @@ and build-tools 36.0.0, NDK r25c, stable Rust with the
 Git and Python 3. Composer is not required to package the SDK itself;
 install any application-specific dependencies in the project beforehand.
 The APK targets Android 33; building against SDK 36 does not change the
-native API level. No global Makepad tool or nightly Rust is required.
+native API level. No global renderer tool or nightly Rust is required.
 
 ```sh
 export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
@@ -102,20 +101,21 @@ The packager includes app-local PHP code, assets and installed dependencies,
 excluding `.git`, `.env`, `.env.*`, and top-level `dist`, `build`, `target` and
 `.surface` outputs. Symlinks are rejected. Empty directories are not packaged.
 
-The script fetches Makepad's pinned 1.0.0 tag into `.surface/android`
-for the matching Android Java and XML resources, or accepts an existing
-checkout via `MAKEPAD_SOURCE`. It compiles the Rust library with the
-correct NDK target linker and PHP headers for each ABI. Makepad's
-OpenXR helpers incorrectly assume unsigned `c_char` on x86_64; a narrow
-patch is applied to a private copy of the locked dependency. Neither
-the desktop `Cargo.lock` nor the global Cargo registry is modified.
+The script uses the pinned NSH revision (`nsh-platform-android`,
+`com.longbridge.nsh`, `libnsh.so`); it clones NSH (not Makepad) into
+`.surface/nsh-98b97b1` or accepts an existing checkout via `NSH_SOURCE`.
+It compiles the Rust library with the correct NDK target linker and PHP
+headers for each ABI. No Makepad checkout, patch, resource tree or
+`dev.makepad.android` Java is used, and neither the desktop `Cargo.lock`
+nor the global Cargo registry is modified.
 
-The APK includes native `libmakepad.so` (SurfacePHP plus Makepad),
-its `libphp.so` dependency, Makepad font/icon assets and the application
-PHP/SDK files. `SurfaceActivity` extracts the PHP files to the private
-cache directory before Makepad starts its Rust render thread; the Android
+The APK includes native `libnsh.so` (SurfacePHP plus the NSH Android
+backend), its `libphp.so` dependency, `com.longbridge.nsh` Java and the
+application PHP/SDK files. `SurfaceActivity` extracts the PHP files to the
+private cache directory before PHP/NSH starts its native render thread, then
+hands NSH the live `NshView` handle and staged `app.php` entry; the Android
 startup handler then opens that extracted file. Desktop CLI startup remains
-unchanged. The bootstrap sets `SURFACE_AUTOLOAD` to the bundled SDK loader and
+unchanged. Required JNI symbols are verified; see platform/NSH-MIGRATION-REPORT.md. The bootstrap sets `SURFACE_AUTOLOAD` to the bundled SDK loader and
 changes the working directory to the application directory. Cache contents are
 not durable application storage. Use `getenv('SURFACE_DATA_DIR')` for the
 application's private persistent Android files directory. The activity uses
@@ -132,7 +132,7 @@ native library dependencies against the NDK API-33 stubs.
 adb devices -l
 adb install -r dist/surface-android.apk
 adb shell am start -n dev.surfacephp.app/.SurfaceActivity
-adb logcat -d -s AndroidRuntime Makepad
+adb logcat -d -s AndroidRuntime SurfacePHP
 ```
 
 The counter should initially show `Count: 0`. Tap Increment twice and
@@ -158,7 +158,7 @@ At initial inspection, `~/Android/Sdk` contained Android platform 36, build tool
 36.0.0, platform-tools and command-line tools, but no NDK directory. No
 NDK compiler was found in the home directory, `/opt`, `/usr/local`, or
 `/tmp/opencode`. Stable Rust already has `aarch64-linux-android` and
-`x86_64-linux-android`; no nightly toolchain or `cargo-makepad` was installed.
+`x86_64-linux-android`; no nightly toolchain or renderer packaging tool was installed.
 `adb devices -l` showed `emulator-5554` offline, so no on-device test is
 currently possible.
 
@@ -187,7 +187,7 @@ Build evidence:
 verified using SDK 36 without installing global tooling. `aapt dump badging`
 identified `dev.surfacephp.app`, Android API 33 and both native ABIs.
 The payload validator found the Android JNI startup symbol and `JNI_OnLoad`
-in both `libmakepad.so` libraries. Each requires `libphp.so` plus the Android
+in both `libnsh.so` libraries. Each requires `libphp.so` plus the Android
 system `libamidi`, `libandroid`, `libc`, `libcamera2ndk`, `libdl`, `liblog`,
 `libm` and `libnativewindow` libraries. All dependencies are present in the
 APK or the API-33 NDK stubs. Both PHP shared objects have SONAME `libphp.so`

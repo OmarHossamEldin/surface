@@ -1,6 +1,6 @@
 """Package a native PHP project into the relocatable macOS application template."""
 import os
-import json
+import platform
 from pathlib import Path
 import plistlib
 import re
@@ -21,15 +21,17 @@ def package(template, project, output):
     if not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", identifier):
         raise ValueError("Invalid SURFACE_MACOS_APP_ID")
     label = os.environ.get("SURFACE_MACOS_LABEL", output.stem)
-    metadata = project / "vendor/composer/installed.json"
-    if metadata.exists():
-        for item in json.loads(metadata.read_text())["packages"]:
-            if "plugin" in item.get("extra", {}).get("surfacephp", {}):
-                raise ValueError("macOS native plugin packaging is not implemented")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         build = Path(temporary) / output.name
         shutil.copytree(template, build)
+        sdk = Path(__file__).resolve().parent
+        plugin_dir = build / "Contents/Frameworks/plugins"
+        subprocess.run([sys.executable, str(sdk / "stage-plugins.py"), str(project),
+                        f"macos/{platform.machine()}", str(plugin_dir), str(sdk / "plugins")],
+                       check=True)
+        for library in plugin_dir.glob("*.dylib"):
+            subprocess.run(["codesign", "--force", "--sign", "-", str(library)], check=True)
         destination = build / "Contents/Resources/app"
         shutil.rmtree(destination)
         destination.mkdir()

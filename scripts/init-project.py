@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive project setup using the existing native and web commands."""
+"""Interactive or flag-based project setup."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -14,9 +14,13 @@ def ask(label, default=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", nargs="?")
-    parser.add_argument("--mode", choices=("native", "web"))
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--mode", choices=("native", "web"))
+    modes.add_argument("--native", dest="mode", action="store_const", const="native")
+    modes.add_argument("--web", dest="mode", action="store_const", const="web")
     parser.add_argument("--source")
     parser.add_argument("--title")
+    parser.add_argument("--build-assets", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     cli = root / "surface"
@@ -30,15 +34,21 @@ def main():
         if mode is None:
             raise ValueError("Choose 1 or 2")
     if mode == "native":
-        destination = args.directory or ask("Application directory", "my-app")
+        destination = args.directory or ("my-app" if args.mode else ask("Application directory", "my-app"))
         subprocess.run([str(cli), "new", destination], check=True)
         return
-    source = Path(args.source or ask("PHP website directory", args.directory or ".")).expanduser().resolve()
+    source_name = args.source or args.directory or "."
+    if args.mode is None and args.source is None:
+        source_name = ask("PHP website directory", source_name)
+    source = Path(source_name).expanduser().resolve()
     if not source.is_dir():
         raise ValueError(f"Website directory does not exist: {source}")
-    destination = Path(args.directory or ask("Surface project directory", str(source))).expanduser().resolve()
+    destination_name = args.directory or (str(source) if args.mode else ask("Surface project directory", str(source)))
+    destination = Path(destination_name).expanduser().resolve()
     title = args.title or (ask("Application name", source.name) if args.mode is None else source.name)
     command = [sys.executable, str(root / "wrap-web.py"), str(source), "--title", title]
+    if args.build_assets:
+        command.append("--build-assets")
     if destination != source:
         if destination.exists():
             raise ValueError(f"Destination already exists: {destination}")

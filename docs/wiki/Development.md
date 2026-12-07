@@ -1,0 +1,72 @@
+# Development
+
+The SDK uses Symfony DependencyInjection 8.2 (PSR-11), Monolog (PSR-3), Guzzle (PSR-18),
+League Event (PSR-14), and Flysystem's local storage adapter. SurfacePHP
+retains its existing public APIs and atomic, app-private storage writes.
+Applications can supply their own PSR container, logger, event dispatcher and
+preview HTTP client without depending on a PHP framework.
+
+Source SDK builds require PHP 8.4.1+ and Composer; production SDKs and packaged apps
+include the locked runtime dependencies, without PHPUnit or Composer.
+
+Use Symfony's standalone `ContainerBuilder` to configure services,
+aliases and autowiring, then compile it and pass it to `App::setContainer()`.
+`App::container()` exposes the PSR-11 interface. The former custom
+`Surface\Container` API has been removed in the developer preview.
+
+## Development
+
+Requires Rust, Composer, a C compiler, GTK 4 and WebKitGTK 6.0 on Linux, and a
+matching PHP development build with Embed SAPI enabled (`libphp.so`).
+
+```sh
+git clone --recurse-submodules https://github.com/SurfacePHP/surface.git
+cd surface
+composer install
+composer test
+composer analyze
+composer lint
+composer format
+composer fix
+PHP_CONFIG=/path/to/php-config PHP_LIB_DIR=/path/to/lib bash scripts/cargo-linux.sh build
+LD_LIBRARY_PATH=/path/to/lib target/debug/surface --check examples/counter.php
+LD_LIBRARY_PATH=/path/to/lib target/debug/surface examples/counter.php
+LD_LIBRARY_PATH=/path/to/lib target/debug/surface --nsh-api
+```
+
+The official plugins and Surface Go are separate repositories pinned as Git
+submodules. After updating the SDK checkout, run `git submodule update --init --recursive`.
+Access to the private repositories is required while development is private.
+
+Mago provides static analysis, linting and PER-CS formatting.
+`composer analyze` checks SDK types, `composer lint` checks code
+and formatting, `composer format` rewrites formatting, and
+`composer fix` applies safe lint fixes and formats the code.
+`composer check` also runs PHPUnit.
+
+The build-time dependencies are for engine contributors. Prebuilt SDKs
+can run without an installed PHP interpreter or Rust toolchain.
+
+## Verification
+
+```sh
+composer test
+bash tests/cli.sh dist/surface-sdk-release/surface
+dist/surface-sdk-release/surface check tests/runtime
+python tests/gui.py
+```
+
+The GUI test requires a Wayland session, Xwayland, Python Xlib, ImageMagick,
+Tesseract and xauth. It runs real input events on a private X display and
+isolated Todo storage; screenshots are saved under `.surface/gui-test/`.
+
+The experimental Android APK can be tested on a separate local emulator:
+
+```sh
+bash tests/setup-android-emulator.sh
+bash tests/run-android-emulator.sh
+```
+
+The setup downloads an Android 35 x86_64 image and emulator into
+`.surface/android/`. It uses a separate AVD and ADB port, not a user's
+existing emulator. KVM acceleration is required.

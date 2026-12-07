@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Pair Surface Go over ADB and verify live native rendering and reload."""
+
+import argparse
+import csv
+import io
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--port", type=int, default=5038)
+    parser.add_argument("--apk", type=Path, required=True)
+    parser.add_argument("--artifacts", type=Path, required=True)
+    args = parser.parse_args()
+    args.artifacts.mkdir(parents=True, exist_ok=True)
+
+    def adb(*command, binary=False):
+        return subprocess.check_output(["adb", "-P", str(args.port), "-s", args.serial, *command],
+                                       text=not binary)
+
+    def wait_text(expected, name, tap=None):
+        path = args.artifacts / f"{name}.png"
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            path.write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+            raw = subprocess.check_output(["tesseract", str(path), "stdout", "--psm", "11", "tsv"],
+                                          text=True, stderr=subprocess.DEVNULL)
+            rows = list(csv.DictReader(io.StringIO(raw), delimiter="\t"))
+            text = " ".join(row["text"] for row in rows if row.get("text"))
+            if expected.casefold() in text.casefold():
+                if tap is None:
+                    return
+                if isinstance(tap, float):
+                    width, height = map(int, subprocess.check_output(
+                        ["identify", "-format", "%w %h", str(path)], text=True
+                    ).split())
+                    adb("shell", "input", "tap", str(width // 4), str(round(height * tap)))
+                    return
+                word, offset = tap if isinstance(tap, tuple) else (tap, 0)
+                for row in reversed(rows):
+                    if row["text"].casefold() == word.casefold():
+                        adb("shell", "input", "tap", str(int(row["left"]) + int(row["width"]) // 2),
+                            str(int(row["top"]) + int(row["height"]) // 2 + offset))
+                        return
+            time.sleep(0.4)
+        raise RuntimeError(f"{expected!r} not found: {text}")
+
+    with tempfile.TemporaryDirectory(prefix="surface-go-test-") as directory:
+        entry = Path(directory) / "app.php"
+        source = """<?php
+require getenv('SURFACE_AUTOLOAD');
+$count = new Surface\\Signal(0);
+Surface\\App::run(fn () => new Surface\\Column('root', [
+    new Surface\\Text('title', 'Remote counter'),
+    new Surface\\Text('count', 'Count: '.$count->get()),
+    new Surface\\Button('increment', 'Increment', fn () => $count->value++),
+], padding: 24, spacing: 12));
+"""
+        entry.write_text(source)
+        sdk = Path(os.environ.get("SURFACE_SDK", ROOT / "dist/surface-sdk-dev/surface"))
+        server = subprocess.Popen([str(sdk), "go", directory], stdout=subprocess.PIPE, text=True)
+        try:
+            address = server.stdout.readline().strip()
+            token = server.stdout.readline().strip().removeprefix("Pairing token: ")
+            assert address == "Surface Go: http://127.0.0.1:8765" and len(token) == 43
+            adb("reverse", "tcp:8765", "tcp:8765")
+            adb("install", "-r", str(args.apk.resolve()))
+            adb("shell", "am", "force-stop", "dev.surfacephp.go")
+            adb("shell", "am", "start", "-W", "-n", "dev.surfacephp.go/dev.surfacephp.app.SurfaceActivity")
+            wait_text("Surface Go", "pairing")
+            wait_text("Settings", "settings-navigation", "Settings")
+            wait_text("Appearance", "settings")
+            wait_text("Home", "home-navigation", "Home")
+            wait_text("Enter server manually", "manual-navigation", "manually")
+            wait_text("Pairing token", "manual", ("token", 100))
+            adb("shell", "input", "text", token)
+            adb("shell", "input", "keyevent", "4")
+            time.sleep(0.8)
+            wait_text("Back to Home", "token", ("Back", -125))
+            wait_text("Count: 0", "connected", 0.217)
+            wait_text("Count: 1", "incremented")
+            entry.write_text(source.replace("Remote counter", "Updated counter"))
+            wait_text("Updated counter", "reloaded")
+            wait_text("Count: 1", "preserved")
+            wait_text("Home", "return-navigation", "Home")
+            wait_text("Recently opened", "returned")
+            print("Surface Go: pairing, native UI events and state-preserving reload passed")
+        finally:
+            adb("reverse", "--remove", "tcp:8765")
+            server.terminate()
+            server.wait(timeout=10)
+            (args.artifacts / "logcat.txt").write_text(adb("logcat", "-d", "-t", "500"))
+
+
+if __name__ == "__main__":
+    main()

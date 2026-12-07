@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Surface;
+
+use Closure;
+use InvalidArgumentException;
+use RuntimeException;
+
+/** @internal Dispatch supported device-plugin calls from a preview snapshot. */
+final class PreviewPlugins
+{
+    /** @var array<string, true> */
+    private array $pluginRequests = [];
+
+    private const PLUGINS = [
+        'device' => ['info'],
+        'clipboard' => ['readText', 'writeText'],
+        'files' => ['pick', 'open', 'read', 'close'],
+        'notifications' => ['show'],
+        'network' => ['status'],
+        'secure_storage' => ['set', 'get', 'delete'],
+        'camera' => ['isAvailable', 'capture'],
+        'biometrics' => ['isAvailable', 'authenticate'],
+        'haptics' => ['feedback', 'vibrate'],
+        'location' => ['current'],
+        'share' => ['text'],
+        'permissions' => ['status', 'request'],
+    ];
+
+    public function process(\stdClass $snapshot, Closure $deliver): void
+    {
+        if (is_array($snapshot->calls ?? null)) {
+            $normal = [];
+            foreach (Json::items($snapshot->calls) as $call) {
+                if (!$call instanceof \stdClass) {
+                    throw new RuntimeException('Invalid preview service call.');
+                }
+                if (($call->method ?? null) === 'Preview.plugin') {
+                    $this->plugin($call, $deliver);
+                } else {
+                    $normal[] = $call;
+                }
+            }
+            $snapshot->calls = $normal;
+        }
+    }
+
+    private function plugin(\stdClass $call, Closure $deliver): void
+    {
+        if (!is_string($call->id ?? null) || array_key_exists($call->id, $this->pluginRequests)) {
+            return;
+        }
+        $id = $call->id;
+        $this->pluginRequests[$id] = true;
+        $complete = function (array|\stdClass|string|int|float|bool|null $value, ?string $error) use (
+            $id,
+            $deliver,
+        ): void {
+            $result = $error === null
+                ? ['id' => $id, 'ok' => true, 'value' => $value]
+                : ['id' => $id, 'ok' => false, 'error' => $error];
+            try {
+                $deliver($result);
+            } finally {
+                unset($this->pluginRequests[$id]);
+            }
+        };
+        try {
+            if (
+                !is_array($call->arguments ?? null)
+                || !array_is_list($call->arguments)
+                || count($call->arguments) !== 3
+            ) {
+                throw new InvalidArgumentException('Invalid preview plugin arguments.');
+            }
+            if (
+                !is_string($call->arguments[0])
+                || !is_string($call->arguments[1])
+                || !$call->arguments[2] instanceof \stdClass
+            ) {
+                throw new InvalidArgumentException('Invalid preview plugin arguments.');
+            }
+            $plugin = $call->arguments[0];
+            $operation = $call->arguments[1];
+            $payload = $call->arguments[2];
+            if (!in_array($operation, self::PLUGINS[$plugin] ?? [], strict: true)) {
+                throw new InvalidArgumentException('Unsupported preview plugin operation');
+            }
+            Native::request($plugin, $operation, Json::items(get_object_vars($payload)))->then(
+                static fn(array|\stdClass|string|int|float|bool|null $value) => $complete($value, error: null),
+                static fn(\Throwable $error) => $complete(null, $error->getMessage()),
+            );
+        } catch (\Throwable $error) {
+            $complete(null, $error->getMessage());
+        }
+    }
+}

@@ -1,0 +1,39 @@
+[submodule "plugins/biometrics"]
+	path = plugins/biometrics
+	url = https://github.com/SurfacePHP/biometrics.git
+[submodule "plugins/camera"]
+	path = plugins/camera
+	url = https://github.com/SurfacePHP/camera.git
+[submodule "plugins/clipboard"]
+	path = plugins/clipboard
+	url = https://github.com/SurfacePHP/clipboard.git
+[submodule "plugins/device"]
+	path = plugins/device
+	url = https://github.com/SurfacePHP/device.git
+[submodule "plugins/files"]
+	path = plugins/files
+	url = https://github.com/SurfacePHP/files.git
+[submodule "plugins/haptics"]
+	path = plugins/haptics
+	url = https://github.com/SurfacePHP/haptics.git
+[submodule "plugins/location"]
+	path = plugins/location
+	url = https://github.com/SurfacePHP/location.git
+[submodule "plugins/network"]
+	path = plugins/network
+	url = https://github.com/SurfacePHP/network.git
+[submodule "plugins/notifications"]
+	path = plugins/notifications
+	url = https://github.com/SurfacePHP/notifications.git
+[submodule "plugins/permissions"]
+	path = plugins/permissions
+	url = https://github.com/SurfacePHP/permissions.git
+[submodule "plugins/secure-storage"]
+	path = plugins/secure-storage
+	url = https://github.com/SurfacePHP/secure-storage.git
+[submodule "plugins/share"]
+	path = plugins/share
+	url = https://github.com/SurfacePHP/share.git
+[submodule "apps/surface-go"]
+	path = apps/surface-go
+	url = https://github.com/SurfacePHP/go.git

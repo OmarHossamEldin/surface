@@ -1,18 +1,208 @@
 package dev.surfacephp.app;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
-import dev.makepad.android.MakepadActivity;
+import android.app.Activity;
+import com.longbridge.nsh.NshView;
+import com.longbridge.nsh.SurfaceBridge;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import org.json.JSONObject;
+import org.json.JSONArray;
+import org.json.JSONTokener;
+import org.json.JSONException;
 
-public final class SurfaceActivity extends MakepadActivity {
+public final class SurfaceActivity extends Activity {
+    private NshView view;
+    private native void nativeInstallPluginHost(boolean install);
+    // SurfacePHP runtime (NSH Android, libnsh.so): finish PHP app setup, then start
+    // NSH on this view's live handle. `entryPath` is the staged app.php entry.
+    // Returns false (with a logged diagnostic) if PHP/NSH startup fails.
+    private native boolean startSurface(long handle, String entryPath);
+    private final Map<String, SurfacePlugin> plugins = new HashMap<>();
+    private final Map<String, Request> requests = new HashMap<>();
+    private boolean pluginHostClosed;
+    private static final int MAX_REQUESTS = 128;
+    private static final long REQUEST_LIFETIME_MS = 300_000;
+
+    private static final class Request {
+        final String plugin;
+        final String id = UUID.randomUUID().toString();
+        final long expires = SystemClock.elapsedRealtime() + REQUEST_LIFETIME_MS;
+        String result;
+
+        Request(String plugin) {
+            this.plugin = plugin;
+        }
+    }
+
+    private static String error(String message) {
+        return "{\"ok\":false,\"error\":" + JSONObject.quote(message) + "}";
+    }
+
+    private static String handle(Request request) {
+        return "{\"ok\":true,\"value\":{\"request\":"
+            + JSONObject.quote(request.id) + "}}";
+    }
+
+    private void loadPlugins() throws IOException {
+        try (InputStream input = getAssets().open("surface-plugins.json")) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            JSONObject registry = new JSONObject(output.toString("UTF-8"));
+            Iterator<String> ids = registry.keys();
+            while (ids.hasNext()) {
+                String id = ids.next();
+                if (!id.matches("[a-z][a-z0-9_]{0,63}"))
+                    throw new IllegalArgumentException("Invalid plugin id: " + id);
+                Class<? extends SurfacePlugin> type = Class.forName(registry.getString(id))
+                    .asSubclass(SurfacePlugin.class);
+                plugins.put(id, type.getConstructor().newInstance());
+            }
+        } catch (FileNotFoundException absent) {
+            // Older APKs and applications without optional Java plugins.
+        } catch (JSONException | ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            throw new IOException("Invalid Android plugin registry", failure);
+        }
+    }
+
+    private void expireRequests() {
+        Iterator<Request> iterator = requests.values().iterator();
+        long now = SystemClock.elapsedRealtime();
+        while (iterator.hasNext()) {
+            Request request = iterator.next();
+            if (request.expires <= now) {
+                iterator.remove();
+            }
+        }
+    }
+
+    private void complete(Request request, String result) {
+        synchronized (requests) {
+            if (requests.get(request.id) != request || request.result != null) return;
+            request.result = result;
+        }
+    }
+
+    private static String validateResult(JSONObject result) {
+        if (result != null) {
+            Object ok = result.opt("ok");
+            if ((Boolean.TRUE.equals(ok) && result.has("value"))
+                || (Boolean.FALSE.equals(ok) && result.opt("error") instanceof String)) {
+                String json = result.toString();
+                if (json != null) return json;
+            }
+        }
+        return error("Invalid native plugin result envelope");
+    }
+
+    private String collect(Request request) {
+        // Caller holds the request map lock.
+        if (requests.get(request.id) != request) return error("Native plugin request expired");
+        if (request.result == null) return "{\"ok\":true,\"value\":{\"done\":false}}";
+        requests.remove(request.id);
+        try {
+            JSONObject result = new JSONObject(request.result);
+            if (!result.getBoolean("ok")) return request.result;
+            JSONObject value = new JSONObject().put("done", true).put("value", result.get("value"));
+            return new JSONObject().put("ok", true).put("value", value).toString();
+        } catch (JSONException invalid) {
+            return error("Invalid native plugin result");
+        }
+    }
+
+    // Called from JNI. Null means this id is not registered as a Java plugin.
+    public byte[] dispatchSurfacePlugin(String id, String operation, byte[] json) {
+        if (id.equals("$surface.nsh") && operation.equals("exitApp")) {
+            boolean posted = new Handler(Looper.getMainLooper()).post(() -> {
+                if (view != null) SurfaceBridge.exitApp(view);
+            });
+            return (posted ? "{\"ok\":true,\"value\":null}" : error("Android UI is unavailable"))
+                .getBytes(StandardCharsets.UTF_8);
+        }
+        SurfacePlugin plugin = plugins.get(id);
+        if (plugin == null) return null;
+        return dispatchPlugin(id, plugin, operation, json).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private String dispatchPlugin(String id, SurfacePlugin plugin, String operation, byte[] json) {
+        final JSONObject payload;
+        try {
+            Object decoded = new JSONTokener(new String(json, StandardCharsets.UTF_8)).nextValue();
+            // Surface Native::call's default empty PHP array encodes as [].
+            if (decoded instanceof JSONObject) {
+                payload = (JSONObject) decoded;
+            } else if (decoded instanceof JSONArray && ((JSONArray) decoded).length() == 0) {
+                payload = new JSONObject();
+            } else {
+                return error("Native plugin payload must be a JSON object");
+            }
+        } catch (JSONException invalid) {
+            return error("Native plugin payload must be a JSON object");
+        }
+
+        final Request request;
+        synchronized (requests) {
+            if (pluginHostClosed) return error("Native plugin host is unavailable");
+            expireRequests();
+            if (operation.equals("poll")) {
+                Object handle = payload.opt("request");
+                Request existing = handle instanceof String ? requests.get(handle) : null;
+                if (existing == null || !existing.plugin.equals(id))
+                    return error("Unknown or expired native plugin request");
+                return collect(existing);
+            }
+            if (requests.size() >= MAX_REQUESTS) return error("Native plugin request limit reached");
+            request = new Request(id);
+            requests.put(request.id, request);
+        }
+
+        boolean posted = new Handler(Looper.getMainLooper()).post(() -> {
+            synchronized (requests) {
+                expireRequests();
+                if (requests.get(request.id) != request) return;
+            }
+            try {
+                plugin.call(this, operation, payload, result -> {
+                    try {
+                        complete(request, validateResult(result));
+                    } catch (RuntimeException invalid) {
+                        complete(request, error("Invalid native plugin result"));
+                    }
+                });
+            } catch (RuntimeException | LinkageError failure) {
+                Log.e("SurfacePHP", "Android plugin call failed", failure);
+                complete(request, error("Android plugin call failed"));
+            }
+        });
+        if (!posted) {
+            synchronized (requests) {
+                requests.remove(request.id);
+            }
+            return error("Native plugin UI thread unavailable");
+        }
+        return handle(request);
+    }
+
     private void removeTree(File file) throws IOException {
         if (Files.isSymbolicLink(file.toPath())) {
             Files.delete(file.toPath());
@@ -46,18 +236,52 @@ public final class SurfaceActivity extends MakepadActivity {
 
     @Override
     public void onCreate(Bundle state) {
+        super.onCreate(state);
         Log.d("SurfacePHP", "Activity create");
-        // Complete extraction before Makepad starts its native render thread.
+        // Complete extraction before NSH starts its native render thread.
+        File cache;
         try {
-            File cache = new File(getCacheDir(), "surface-app");
+            cache = new File(getCacheDir(), "surface-app");
             removeTree(cache);
             extract("surface-app", cache);
             Os.setenv("SURFACE_DATA_DIR", getFilesDir().getAbsolutePath(), true);
             Os.setenv("SURFACE_PLUGIN_DIR", getApplicationInfo().nativeLibraryDir, true);
+            loadPlugins();
         } catch (IOException | ErrnoException error) {
             throw new IllegalStateException("Cannot extract SurfacePHP application", error);
         }
-        super.onCreate(state);
+        // NSH backend (com.longbridge.nsh.Native in libnsh.so) creates its native
+        // peer in NshView; constructing it loads libnsh.so.
+        view = new NshView(new android.content.MutableContextWrapper(this));
+        // Install the native plugin host before PHP/NSH start.
+        nativeInstallPluginHost(true);
+        SurfaceBridge.ownSystemBars(view);
+        File project = new File(cache, "app/project");
+        SurfaceBridge.useAppAssets(view, (project.isDirectory() ? project : new File(cache, "app")).getAbsolutePath());
+        setContentView(view);
+        String entry = new File(cache, "app/main.php").getAbsolutePath();
+        if (!startSurface(SurfaceBridge.handleOf(view), entry)) {
+            throw new IllegalStateException("SurfacePHP failed to start PHP on the NSH backend");
+        }
+        handleIntent(getIntent());
+    }
+
+    private void handleIntent(Intent intent) {
+        if (view == null || intent == null) return;
+        view.handleNotificationIntent(intent);
+        view.handleUrlSchemeIntent(intent);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (view == null || !view.handleBack()) super.onBackPressed();
     }
 
     @Override
@@ -67,11 +291,54 @@ public final class SurfaceActivity extends MakepadActivity {
     }
 
     @Override
+    protected void onStop() {
+        for (SurfacePlugin plugin : plugins.values()) {
+            try {
+                plugin.onHostStopped();
+            } catch (RuntimeException failure) {
+                Log.e("SurfacePHP", "Android plugin stop failed", failure);
+            }
+        }
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
         Log.d("SurfacePHP", "Activity destroy");
+        if (view != null) {
+            view.destroy();
+            view = null;
+        }
+        synchronized (requests) {
+            pluginHostClosed = true;
+            requests.clear();
+        }
+        nativeInstallPluginHost(false);
         super.onDestroy();
     }
 
-    // Makepad's Android JNI expects this method, even for non-XR applications.
-    public void switchActivity() {}
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        for (SurfacePlugin plugin : plugins.values()) {
+            try {
+                plugin.onActivityResult(requestCode, resultCode, data);
+            } catch (RuntimeException failure) {
+                Log.e("SurfacePHP", "Android plugin activity result failed", failure);
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        for (SurfacePlugin plugin : plugins.values()) {
+            try {
+                plugin.onRequestPermissionsResult(requestCode, permissions, grantResults);
+            } catch (RuntimeException failure) {
+                Log.e("SurfacePHP", "Android plugin permission result failed", failure);
+            }
+        }
+    }
+
 }

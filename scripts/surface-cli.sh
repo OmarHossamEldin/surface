@@ -8,6 +8,7 @@ fail() {
 }
 
 if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
+    original_args=("$@")
     command_name="$1"
     shift
     platform=linux
@@ -15,9 +16,15 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     serial=""
     format=bundle
     format_set=0
+    live_reload=1
     positional=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --no-reload|--no-hmr)
+                [[ "$command_name" == run ]] || fail "$1 is only supported for run"
+                live_reload=0
+                shift
+                ;;
             --platform)
                 [[ $# -ge 2 && "$platform_set" == 0 ]] || fail "Supply one platform"
                 platform="$2"
@@ -85,18 +92,35 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             ;;
         *) fail "Unknown platform: $platform" ;;
     esac
+    if [[ "$command_name" == run && "$live_reload" == 1 ]]; then
+        [[ "${#positional[@]}" -le 1 ]] || fail "Usage: surface run [project]"
+        command -v python3 >/dev/null || fail "Python 3 is required for live reload"
+        deploy=()
+        if [[ "$platform" == android ]]; then deploy+=(--deploy); fi
+        exec python3 "$root/watch-project.py" "${deploy[@]}" "${positional[0]:-.}" -- \
+            "$root/surface" "${original_args[@]}" --no-reload
+    fi
 fi
 
 if [[ "${1:-}" != build-android && "${1:-}" != run-android && "${1:-}" != package-linux ]]; then
     export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export SURFACE_AUTOLOAD="$root/sdk/autoload.php"
-    export SURFACE_MAKEPAD_PACKAGE_DIR="$root/makepad-resources"
 fi
 
 project_path() {
     [[ -d "$1" && ( -f "$1/app.php" || -f "$1/surface.web.json" ) ]] \
         || fail "Expected a project directory containing app.php or surface.web.json: $1"
     (cd -- "$1" && pwd -P)
+}
+
+project_app_id() {
+    if [[ -n "${SURFACE_APP_ID:-}" ]]; then
+        printf '%s\n' "$SURFACE_APP_ID"
+    else
+        local digest
+        digest="$(printf '%s' "$1" | sha256sum)"
+        printf 'dev.surfacephp.%s\n' "${digest:0:32}"
+    fi
 }
 
 run_web() {
@@ -129,14 +153,15 @@ stage_plugins() {
 }
 
 usage() {
+    echo "SurfacePHP $(cat "$root/sdk-version" 2>/dev/null || echo '0.1.0')"
     cat <<'EOF'
-SurfacePHP 0.1.0
-  surface init [directory]                 Interactive Native or Web setup
+  surface init [directory] [--native|--web] Interactive or explicit app setup
   surface new <directory>                  Create a PHP application
   surface wrap <project> [--prepare] [--build-assets]
                                            Wrap an existing PHP web application
   surface run [project] [--platform linux|android] [--device serial]
-                                           Run a native or web application
+                                           Run with automatic source reload
+    --no-reload                            Launch once without watching
   surface check [project]                  Run headless render and event checks
   surface build [project] [output] [--platform linux|android]
                                            Build a Linux bundle or Android APK
@@ -146,12 +171,24 @@ SurfacePHP 0.1.0
     Uses the installed Android template, or the source build as a fallback.
     Set SURFACE_ANDROID_FORCE_SOURCE=1 to force the source build.
   surface --version
+  surface update [version] [--check|--rollback]
+                                           Update SDK or restore previous version
+  surface go [project] [--host IP] [--port PORT]
+                                           Start a Surface Go preview server
 EOF
 }
 
 case "${1:-help}" in
     --version)
-        echo "SurfacePHP 0.1.0"
+        echo "SurfacePHP $(cat "$root/sdk-version" 2>/dev/null || echo '0.1.0')"
+        ;;
+    update|upgrade)
+        shift
+        exec python3 "$root/update-sdk.py" --sdk "$root" "$@"
+        ;;
+    go)
+        shift
+        exec python3 "$root/preview-server.py" "$@"
         ;;
     help|--help|-h)
         usage
@@ -210,6 +247,7 @@ case "${1:-help}" in
         trap 'rm -rf -- "$plugins"' EXIT
         stage_plugins "$project" "$plugins"
         export SURFACE_PLUGIN_DIR="$plugins"
+        export SURFACE_APP_ID="$(project_app_id "$project")"
         cd -- "$project"
         if [[ "$1" == check ]]; then
             "$root/surface.bin" --check "$project/app.php"
@@ -236,12 +274,12 @@ case "${1:-help}" in
             cp -a -- "$root/surface-web.bin" "$root/php.bin" "$staging/"
         else
             cp -a -- "$root/surface.bin" "$staging/"
-            cp -a -- "$root/makepad-resources" "$staging/"
+            project_app_id "$project" > "$staging/app-id"
             stage_plugins "$project" "$staging/lib/plugins"
         fi
         cp -- "$root/app-launcher.sh" "$staging/surface"
         chmod 755 "$staging/surface"
-        for license in "$root"/LICENSE "$root"/PHP-LICENSE; do
+        for license in "$root"/LICENSE "$root"/PHP-LICENSE "$root"/NSH-LICENSE; do
             if [[ -f "$license" ]]; then
                 cp -- "$license" "$staging/"
             fi

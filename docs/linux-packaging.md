@@ -25,11 +25,12 @@ Flatpak. The corresponding packaging tool must be installed.
 See the [AppImage and Flatpak guide](../platform/linux/appimage-flatpak/README.md)
 and [DEB and RPM guide](../platform/linux/deb-rpm/README.md).
 
-Bundles include the Makepad resource files, PHP runtime, and only the
+Bundles include the NSH native runtime, PHP runtime, and only the
 selected plugins. They are built for the host CPU architecture and system
 library ABI. Packaging on Arch does not guarantee that the same binary
 works on an older Debian or Fedora installation. Build on a compatible
 target distribution before publishing packages for it.
 
-Native Todo packages passed extraction/headless checks for Arch, DEB and
-RPM, plus actual GUI interaction tests for AppImage and Flatpak.
+Native NSH packages require GTK 4 and WebKitGTK 6.0 on the host.
+Flatpak packages use the GNOME runtime. Distribution-specific package
+execution tests must be repeated for the NSH migration.

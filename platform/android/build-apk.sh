@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Android packaging on the NSH backend. No Makepad.
+#
+# Native runtime requirements (see platform/NSH-MIGRATION-REPORT.md):
+#   * SurfacePHP runtime built as a cdylib that links nsh-platform-android.
+#   * libnsh.so per ABI providing NSH's com.longbridge.nsh.Native JNI AND
+#     SurfacePHP's own JNI:
+#       Java_dev_surfacephp_app_SurfaceActivity_nativeInstallPluginHost
+#       Java_dev_surfacephp_app_SurfaceActivity_startSurface
+#     (SurfacePHP root Cargo.toml + runtime are owned elsewhere; NOT patched here.)
+#   * libphp.so per ABI (built by platform/android/build-php.sh).
+# Symbols are verified with readelf; the script fails explicitly if missing.
+
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 project="${SURFACE_ANDROID_PROJECT:-}"
 if [[ -n "$project" ]]; then
@@ -25,17 +37,33 @@ tools="$sdk/build-tools/36.0.0"
 jar="$sdk/platforms/android-36/android.jar"
 llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 work="$root/.surface/android/apk"
-makepad="${MAKEPAD_SOURCE:-$root/.surface/android/makepad-1.0.0}"
-commit=6a6466341c228c0f308a5992bd25ae9bbfed5a3c
+profile="${SURFACE_PROFILE:-release}"
+case "$profile" in
+    dev) profile_dir=debug ;;
+    release) profile_dir=release ;;
+    *) echo "Unsupported Android build profile: $profile" >&2; exit 1 ;;
+esac
 
-if [[ ! -d "$makepad" ]]; then
-    git clone --depth 1 --branch 1.0.0 https://github.com/makepad/makepad.git "$makepad"
+# NSH (not Makepad). Pinned to the same revision SurfacePHP builds against.
+nsh="${NSH_SOURCE:-$root/.surface/nsh-98b97b1}"
+nsh_rev=98b97b1cca7ee1a316e22747458d11c112b44c47
+if [[ ! -d "$nsh" ]]; then
+    git clone --depth 1 --no-checkout https://github.com/longbridge/nsh.git "$nsh"
+    git -C "$nsh" fetch --depth 1 origin "$nsh_rev"
+    git -C "$nsh" checkout "$nsh_rev"
 fi
-[[ "$(git -C "$makepad" rev-parse HEAD)" == "$commit" ]] || {
-    echo "MAKEPAD_SOURCE must be Makepad 1.0.0 ($commit)" >&2
+[[ "$(git -C "$nsh" rev-parse HEAD)" == "$nsh_rev" ]] || {
+    echo "NSH_SOURCE must be NSH $nsh_rev (got $(git -C "$nsh" rev-parse HEAD 2>/dev/null || echo 'unknown'))" >&2
     exit 1
 }
-for tool in "$tools/aapt" "$tools/d8" "$tools/zipalign" "$tools/apksigner" "$llvm/llvm-strip"; do
+upstream="$nsh/crates/nsh-platform-android"
+[[ -d "$upstream/java/com/longbridge/nsh" ]] || {
+    echo "NSH Android Java runtime not found at $upstream/java (NSH_SOURCE=$nsh)" >&2
+    exit 1
+}
+nsh_java="$upstream/java/com/longbridge/nsh"
+
+for tool in "$tools/aapt" "$tools/d8" "$tools/zipalign" "$tools/apksigner" "$llvm/llvm-strip" "$llvm/llvm-readelf"; do
     [[ -x "$tool" ]] || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 [[ -f "$jar" ]] || { echo "Missing Android 36 platform: $jar" >&2; exit 1; }
@@ -44,33 +72,20 @@ done
 mkdir -p "$work"
 stage="$(mktemp -d "$work/stage.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
-mkdir -p "$stage"/{assets/surface-app/app,classes,generated,dex,lib}
-upstream="$makepad/tools/cargo_makepad/src/android"
+mkdir -p "$stage"/{assets/surface-app/app,classes,dex,lib}
 manifest="$stage/AndroidManifest.xml"
 python3 "$root/platform/android/prepare-app.py" "$root" "$stage" "$project"
 
 cp "$root/LICENSE" "$stage/assets/SurfacePHP-LICENSE"
-cp "$makepad/LICENSE" "$stage/assets/Makepad-LICENSE"
 for license in "$root"/.surface/android/php-8.5.12/*/source.*/LICENSE; do
     if [[ -f "$license" ]]; then
         cp "$license" "$stage/assets/PHP-LICENSE"
         break
     fi
 done
-
-# Match Makepad's resource URI format, using the exact locked Cargo dependencies.
-cargo metadata --locked --format-version 1 --filter-platform aarch64-linux-android |
-    python3 -c '
-import json, pathlib, shutil, sys
-target = pathlib.Path(sys.argv[1])
-for entry in json.load(sys.stdin)["packages"]:
-    source = pathlib.Path(entry["manifest_path"]).parent / "resources"
-    if source.is_dir():
-        shutil.copytree(source, target / entry["name"].replace("-", "_") / "resources")
-' "$stage/assets/makepad"
-
-platform_source="$(cargo metadata --locked --format-version 1 --filter-platform aarch64-linux-android |
-    python3 -c 'import json,pathlib,sys; print(next(pathlib.Path(p["manifest_path"]).parent for p in json.load(sys.stdin)["packages"] if p["name"] == "makepad-platform"))')"
+# NSH Android ships no Makepad-style resource tree; fonts/assets are embedded.
+# Carry NSH's license if present.
+if [[ -f "$nsh/LICENSE-APACHE" ]]; then cp "$nsh/LICENSE-APACHE" "$stage/assets/NSH-LICENSE"; fi
 
 abis=("$@")
 if [[ ${#abis[@]} -eq 0 ]]; then abis=(arm64-v8a x86_64); fi
@@ -91,50 +106,56 @@ for abi in "${abis[@]}"; do
     ANDROID_NDK_HOME="$ndk" python3 "$root/platform/android/verify-php-symbols.py" "$abi" "$prefix/lib/libphp.so"
     compiler="$llvm/${target}33-clang"
     key="${target//-/_}"
-    # Patch a private Makepad copy for Android; leave the registry and desktop
-    # lockfile untouched. Both ABIs need the Android EGL lifecycle fixes.
-    patches=(
-        "$root/platform/android/makepad-android-lifecycle.patch"
-        "$root/platform/android/makepad-android-glsl.patch"
-    )
-    if [[ "$abi" == x86_64 ]]; then
-        # OpenXR c_char and Linux gettid syscall assumptions are ARM-specific.
-        patches+=("$root/platform/android/makepad-x86_64.patch")
-    fi
-    patch_hash="$(cat "${patches[@]}" | sha256sum | cut -c1-16)"
-    patched="$work/makepad-platform-$patch_hash"
-    if [[ ! -d "$patched" ]]; then
-        cp -a "$platform_source" "$stage/makepad-platform"
-        for patch_file in "${patches[@]}"; do
-            patch -d "$stage/makepad-platform" -p1 < "$patch_file"
-        done
-        mv "$stage/makepad-platform" "$patched"
-    fi
-    mobile="$work/$abi-project"
-    mkdir -p "$mobile"
-    cp "$root/Cargo.toml" "$root/Cargo.lock" "$mobile/"
-    ln -sfn "$root/runtime" "$mobile/runtime"
-    manifest_args=(--manifest-path "$mobile/Cargo.toml" --config "patch.crates-io.makepad-platform.path='$patched'")
-    cargo update --offline "${manifest_args[@]}" -p makepad-platform
+    # Build the SurfacePHP runtime as an NSH Android cdylib. No Makepad patching.
     env PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
         "CC_$key=$compiler" "CARGO_TARGET_${key^^}_LINKER=$compiler" \
-        MAKEPAD=use_gles_3 \
         CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}" \
-        cargo rustc --locked "${manifest_args[@]}" --lib --release --target "$target" --crate-type cdylib
-    mkdir -p "$stage/lib/$abi"
-    install -m 644 "${CARGO_TARGET_DIR:-$root/target}/$target/release/libsurface.so" "$stage/lib/$abi/libmakepad.so"
+        cargo rustc --locked --manifest-path "$root/Cargo.toml" --lib --profile "$profile" --target "$target" --crate-type cdylib
+    built="${CARGO_TARGET_DIR:-$root/target}/$target/$profile_dir/libsurface.so"
+    [[ -f "$built" ]] || { echo "Runtime cdylib not produced: $built" >&2; exit 1; }
+    # NSH Android loads System.loadLibrary(\"nsh\"); the app runtime ships as libnsh.so.
+    install -m 644 "$built" "$stage/lib/$abi/libnsh.so"
     install -m 644 "$prefix/lib/libphp.so" "$stage/lib/$abi/libphp.so"
     "$llvm/llvm-strip" --strip-unneeded "$stage/lib/$abi/"*.so
+    # Fail explicitly if the migrated runtime does not provide the NSH + SurfacePHP JNI.
+    info="$("$llvm/llvm-readelf" --dyn-syms --wide "$stage/lib/$abi/libnsh.so")"
+    for symbol in \
+        Java_com_longbridge_nsh_Native_create \
+        Java_dev_surfacephp_app_SurfaceActivity_nativeInstallPluginHost \
+        Java_dev_surfacephp_app_SurfaceActivity_startSurface \
+        JNI_OnLoad; do
+        if ! grep -q "$symbol" <<<"$info"; then
+            echo "libnsh.so ($abi) is missing required JNI symbol: $symbol" >&2
+            echo "SurfacePHP runtime must link nsh-platform-android and export SurfacePHP NSH JNI; see platform/NSH-MIGRATION-REPORT.md" >&2
+            exit 1
+        fi
+    done
+    if ! grep -q 'libphp.so' <<<"$("$llvm/llvm-readelf" -d "$stage/lib/$abi/libnsh.so")"; then
+        echo "libnsh.so ($abi) does not depend on libphp.so" >&2; exit 1
+    fi
 done
 
-"$tools/aapt" package -f -m -I "$jar" -S "$upstream/res" -M "$manifest" \
-    -J "$stage/generated" --custom-package dev.makepad.android
-javac --release 8 -classpath "$jar" -d "$stage/classes" \
-    "$stage/generated/dev/makepad/android/R.java" \
-    "$upstream"/java/dev/makepad/android/*.java "$root/platform/android/SurfaceActivity.java"
+# NSH Android has no resource tree; package without -S. Generate no Makepad R.java.
+plugin_sources=()
+if [[ -d "$stage/plugin-java" ]]; then
+    mapfile -d '' plugin_sources < <(find "$stage/plugin-java" -type f -name '*.java' -print0)
+fi
+extra_jars=()
+classpath="$jar"
+if [[ "${SURFACE_GO_SCANNER:-0}" == 1 ]]; then
+    : "${SURFACE_GO_ZXING_JAR:?Surface Go scanner requires ZXing core}"
+    [[ -f "$SURFACE_GO_ZXING_JAR" ]] || { echo "Missing ZXing JAR" >&2; exit 1; }
+    extra_jars+=("$SURFACE_GO_ZXING_JAR")
+    classpath+=":$SURFACE_GO_ZXING_JAR"
+fi
+javac --release 8 -classpath "$classpath" -d "$stage/classes" \
+    "$nsh_java"/*.java \
+    "$root/platform/android/SurfaceActivity.java" \
+    "$root/platform/android/SurfacePlugin.java" \
+    "$root/platform/android/SurfaceBridge.java" "${plugin_sources[@]}"
 mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)
-"$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "${classes[@]}"
-"$tools/aapt" package -f -I "$jar" -S "$upstream/res" -M "$manifest" \
+"$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "${classes[@]}" "${extra_jars[@]}"
+"$tools/aapt" package -f -I "$jar" -M "$manifest" \
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 python3 - "$stage" <<'PY'
 import pathlib, sys, zipfile

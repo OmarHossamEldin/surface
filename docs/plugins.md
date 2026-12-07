@@ -59,9 +59,20 @@ configured plugin directory. Android packages the relevant `.so` in each
 ABI's native-library directory. Production distribution must use the
 platform's signing and application permissions.
 
-The v1 bridge is synchronous. Camera, biometrics, location, push
-notifications and other asynchronous capabilities need a versioned event
-and request mechanism, permission handling, and platform-specific
-implementation. No such capability is included by merely installing the
-Device example. iOS/tvOS will require static plugin registration at build
-time rather than downloading native libraries at runtime.
+The host supports immediate responses and asynchronous request handles.
+PHP uses the same `NativeRequest` interface on all platforms:
+
+```php
+use Surface\Biometrics\Biometrics;
+
+Biometrics::authenticate()->then(
+    fn (bool $authenticated) => $status->set($authenticated ? 'Authenticated' : 'Cancelled'),
+    fn (Throwable $error) => $status->set($error->getMessage()),
+);
+```
+
+The Android implementation registers only selected Composer plugin classes
+and manifest permissions. iOS/tvOS link selected implementations statically.
+Linux, Windows and macOS load packaged native libraries. See
+[platform capabilities](plugin-platforms.md) for available operations and
+verification status.

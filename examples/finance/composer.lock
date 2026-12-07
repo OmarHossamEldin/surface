@@ -1,0 +1,487 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "8524d03721062e814fe494280f8e30db",
+    "packages": [
+        {
+            "name": "surfacephp/biometrics",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/biometrics",
+                "reference": "c8a88a2d6461bb7acaa51995b1ff018d0d8b560e"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "biometrics",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.biometrics.BiometricsPlugin",
+                        "sources": "android",
+                        "permissions": [
+                            "android.permission.USE_BIOMETRIC"
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Biometrics\\": "src/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "php tests/api.php"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Android biometric authentication for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/camera",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/camera",
+                "reference": "7b9ffbbd8ee128175dfbab6538c4e420f41a5867"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "camera",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.camera.CameraPlugin",
+                        "sources": "android",
+                        "permissions": [],
+                        "features": [
+                            {
+                                "name": "android.hardware.camera.any",
+                                "required": false
+                            }
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Camera\\": "src/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "php tests/api.php"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "User-initiated Android camera capture for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/clipboard",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/clipboard",
+                "reference": "64a96c9fd6a32accc0acba6a32a1a87af89c3c99"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "clipboard",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.clipboard.Clipboard",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Clipboard\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Native clipboard text plugin for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/device",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/device",
+                "reference": "d644c2c6bb480e3357f09e1ab9c1cc3e1538ea30"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "device"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Device\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Native device information plugin for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/files",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/files",
+                "reference": "6b42bd245d6e2f70b2e45775b61a48fb33c6a359"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "files",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.files.Files",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Files\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "User-selected document reads for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/haptics",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/haptics",
+                "reference": "10d0a8c8b36a7e41bd6a6021eb643f6043d0f2b2"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "haptics",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.haptics.Haptics",
+                        "sources": "android",
+                        "permissions": [
+                            "android.permission.VIBRATE"
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Haptics\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Native haptic feedback plugin for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/location",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/location",
+                "reference": "58f1e36ab6f5913d1f59ba9f1e418e83f0552e19"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "location",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.location.LocationPlugin",
+                        "sources": "android",
+                        "permissions": [
+                            "android.permission.ACCESS_COARSE_LOCATION",
+                            "android.permission.ACCESS_FINE_LOCATION"
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Location\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Foreground Android location for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/network",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/network",
+                "reference": "70efd4cefcc69d211adee296e9fd8cc0a542b328"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "network",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.network.Network",
+                        "sources": "android",
+                        "permissions": [
+                            "android.permission.ACCESS_NETWORK_STATE"
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Network\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Android connectivity status for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/notifications",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/notifications",
+                "reference": "7170e0a2bfd5dfd61d58f5d9fb5736e59f7f015b"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "notifications",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.notifications.NotificationsPlugin",
+                        "sources": "android",
+                        "permissions": [
+                            "android.permission.POST_NOTIFICATIONS"
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Notifications\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Local Android notifications for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/permissions",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/permissions",
+                "reference": "faf1f5e37d879504caa5032b99990ce1e45ea9d6"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "permissions",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.permissions.Permissions",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Permissions\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Explicit Android permission requests for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/secure-storage",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/secure-storage",
+                "reference": "e7163795bc8e557ae85d09dfb729b69feefc7db2"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "secure_storage",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.secure_storage.SecureStorage",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\SecureStorage\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Keystore-backed encrypted storage for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/share",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../plugins/share",
+                "reference": "fb5e840f1ec4e70589a85d093e045a5a5c2c56ed"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": "*"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "share",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.share.Share",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Share\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Native text sharing plugin for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {
+        "php": "^8.4"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
+}

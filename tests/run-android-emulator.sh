@@ -53,6 +53,17 @@ case "${1:-counter}" in
         python "$root/tests/android-device.py" --serial "$serial" --port "$port" \
             --apk "$2" --package "${3:-dev.surfacephp.device}"
         ;;
+    native)
+        [[ $# -ge 2 ]] || { echo "Usage: $0 native <apk> [package]" >&2; exit 2; }
+        python "$root/tests/android-native.py" --serial "$serial" --port "$port" \
+            --apk "$2" --package "${3:-dev.surfacephp.nativeapi}" \
+            --artifacts "$work/native-api-test"
+        ;;
+    go)
+        [[ $# -ge 2 ]] || { echo "Usage: $0 go <apk>" >&2; exit 2; }
+        python "$root/tests/android-go.py" --serial "$serial" --port "$port" \
+            --apk "$2" --artifacts "$work/go-api-test"
+        ;;
     prebuilt)
         python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
             --apk "$root/dist/surface-prebuilt-plain.apk" --package dev.surfacephp.prebuiltplain \

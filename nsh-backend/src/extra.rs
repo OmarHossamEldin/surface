@@ -1,0 +1,462 @@
+//! The official optional NSH modules, called through the native Rust API.
+use base64::{engine::general_purpose::STANDARD, Engine};
+use nsh_core::{
+    element as e,
+    geometry::{DevicePixels, Percentage},
+    picker,
+};
+use nsh_extra::{camera, location, photos, push, share, speech};
+use serde_json::{json, Map, Value};
+use std::{cell::RefCell, collections::HashMap, future::poll_fn, rc::Rc, time::Duration};
+
+type Options = Map<String, Value>;
+
+fn options(args: &[Value], index: usize) -> Result<Options, String> {
+    match args.get(index) {
+        None | Some(Value::Null) => Ok(Map::new()),
+        Some(Value::Array(values)) if values.is_empty() => Ok(Map::new()),
+        Some(Value::Object(options)) => Ok(options.clone()),
+        _ => Err(format!("Argument {} must be an options object", index + 1)),
+    }
+}
+
+fn string(args: &[Value], index: usize) -> Result<String, String> {
+    args.get(index)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("Argument {} must be a string", index + 1))
+}
+
+fn uint(args: &[Value], index: usize) -> Result<u32, String> {
+    args.get(index)
+        .and_then(Value::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .ok_or_else(|| format!("Argument {} must be a non-negative integer", index + 1))
+}
+
+fn option<T>(
+    options: &Options,
+    name: &str,
+    decode: impl FnOnce(&Value) -> Option<T>,
+) -> Result<Option<T>, String> {
+    match options.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => decode(value)
+            .map(Some)
+            .ok_or_else(|| format!("Invalid option '{name}'")),
+    }
+}
+
+fn dimension(options: &Options) -> Result<Option<DevicePixels>, String> {
+    option(options, "maxDimension", |value| {
+        value
+            .as_u64()
+            .and_then(|value| i32::try_from(value).ok())
+            .filter(|size| *size > 0)
+            .map(DevicePixels)
+    })
+}
+
+fn quality(options: &Options) -> Result<Option<Percentage>, String> {
+    option(options, "quality", |value| {
+        value
+            .as_f64()
+            .filter(|value| (0.0..=1.0).contains(value))
+            .map(|value| Percentage(value as f32))
+    })
+}
+
+fn picked(file: picker::PickedFile) -> Value {
+    json!({
+        "name": file.name, "mime": file.mime, "size": file.len,
+        "width": file.size.width.0, "height": file.size.height.0,
+        "lastModified": file.last_modified.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|time| time.as_secs_f64() * 1000.0),
+        "status": if file.status == picker::PickedStatus::Read { "read" } else { "tooLarge" },
+        "base64": (file.status == picker::PickedStatus::Read).then(|| STANDARD.encode(file.data.bytes())),
+    })
+}
+
+fn location_request(options: &Options) -> Result<location::LocationRequest, String> {
+    let mut request = location::LocationRequest::default();
+    if let Some(value) = options.get("accuracy") {
+        request.accuracy = e::from_json(value).map_err(|error| error.to_string())?;
+    }
+    request.distance_filter = option(options, "distanceFilter", |v| v.as_f64())?;
+    request.timeout = option(options, "timeout", |v| {
+        v.as_u64().map(Duration::from_millis)
+    })?;
+    request.checked()
+}
+
+fn position(value: location::Position) -> Value {
+    json!({"latitude":value.latitude, "longitude":value.longitude, "accuracy":value.accuracy,
+        "altitude":value.altitude, "altitudeAccuracy":value.altitude_accuracy,
+        "heading":value.heading, "speed":value.speed, "timestamp":value.timestamp})
+}
+
+fn photos_request(options: &Options) -> Result<photos::PhotoRequest, String> {
+    let mut request = photos::PhotoRequest::default();
+    request.max_dimension = dimension(options)?;
+    request.quality = quality(options)?;
+    Ok(request)
+}
+
+struct Stream<T> {
+    value: T,
+    pending: bool,
+}
+type StreamHandle<T> = Rc<RefCell<Stream<T>>>;
+
+#[derive(Default)]
+struct Sessions {
+    next: u64,
+    locations: HashMap<String, StreamHandle<location::Watch>>,
+    speeches: HashMap<String, StreamHandle<speech::SpeechRecognition>>,
+}
+
+impl Sessions {
+    fn id(&mut self) -> String {
+        self.next += 1;
+        self.next.to_string()
+    }
+}
+
+#[derive(Default)]
+struct ExtraSessions(Rc<RefCell<Sessions>>);
+
+fn sessions() -> Rc<RefCell<Sessions>> {
+    e::global::<ExtraSessions>().with_untracked(|state| state.0.clone())
+}
+
+struct Pending<T>(StreamHandle<T>);
+
+impl<T> Pending<T> {
+    fn start(stream: StreamHandle<T>) -> Result<Self, String> {
+        if stream.borrow().pending {
+            return Err("A read is already pending on this NSH session".into());
+        }
+        stream.borrow_mut().pending = true;
+        Ok(Self(stream))
+    }
+}
+
+impl<T> Drop for Pending<T> {
+    fn drop(&mut self) {
+        self.0.borrow_mut().pending = false;
+    }
+}
+
+async fn location_next(id: String) -> Result<Value, String> {
+    let sessions = sessions();
+    let stream = sessions
+        .borrow()
+        .locations
+        .get(&id)
+        .cloned()
+        .ok_or("Unknown location session")?;
+    let _pending = Pending::start(stream.clone())?;
+    match poll_fn(|cx| stream.borrow_mut().value.poll_next(cx)).await {
+        Some(Ok(value)) => Ok(position(value)),
+        Some(Err(error)) => {
+            sessions.borrow_mut().locations.remove(&id);
+            Err(error.to_string())
+        }
+        None => {
+            sessions.borrow_mut().locations.remove(&id);
+            Ok(Value::Null)
+        }
+    }
+}
+
+async fn speech_next(id: String) -> Result<Value, String> {
+    let sessions = sessions();
+    let stream = sessions
+        .borrow()
+        .speeches
+        .get(&id)
+        .cloned()
+        .ok_or("Unknown speech session")?;
+    let _pending = Pending::start(stream.clone())?;
+    let event = poll_fn(|cx| stream.borrow_mut().value.poll_next(cx)).await;
+    Ok(match event {
+        Some(speech::SpeechEvent::Start) => json!({"type":"start"}),
+        Some(speech::SpeechEvent::Result { text, is_final }) => {
+            json!({"type":"result","text":text,"isFinal":is_final})
+        }
+        Some(speech::SpeechEvent::End { error }) => {
+            sessions.borrow_mut().speeches.remove(&id);
+            json!({"type":"end","error":error.map(|error| error.as_str())})
+        }
+        None => {
+            sessions.borrow_mut().speeches.remove(&id);
+            Value::Null
+        }
+        _ => return Err("Unknown NSH speech event".into()),
+    })
+}
+
+fn share_request(options: &Options) -> Result<share::ShareRequest, String> {
+    let mut request = share::ShareRequest::new();
+    request.title = option(options, "title", |value| value.as_str().map(str::to_owned))?;
+    request.text = option(options, "text", |value| value.as_str().map(str::to_owned))?;
+    request.url = option(options, "url", |value| value.as_str().map(str::to_owned))?;
+    if let Some(files) = options.get("files") {
+        request.files = files
+            .as_array()
+            .and_then(|files| {
+                files
+                    .iter()
+                    .map(|file| file.as_str().map(std::path::PathBuf::from))
+                    .collect::<Option<Vec<_>>>()
+            })
+            .ok_or("Share files must be an array of paths")?;
+    }
+    if let Some(anchor) = options.get("anchor") {
+        let handle =
+            crate::refs::resolve(anchor.as_str().ok_or("Share anchor must be a node ID")?)?;
+        request = request.anchor(&handle);
+    }
+    Ok(request)
+}
+
+fn presentation(options: &Options) -> Result<push::ForegroundPresentation, String> {
+    let mut value = push::ForegroundPresentation::default();
+    value.banner = option(options, "banner", Value::as_bool)?.unwrap_or(value.banner);
+    value.list = option(options, "list", Value::as_bool)?.unwrap_or(value.list);
+    value.sound = option(options, "sound", Value::as_bool)?.unwrap_or(value.sound);
+    value.badge = option(options, "badge", Value::as_bool)?.unwrap_or(value.badge);
+    Ok(value)
+}
+
+fn pick_limit(options: &Options) -> Result<(bool, u32), String> {
+    let limit = option(options, "limit", |v| {
+        v.as_u64().and_then(|n| u32::try_from(n).ok())
+    })?
+    .unwrap_or(0);
+    let multiple = option(options, "multiple", Value::as_bool)?.unwrap_or(limit > 1);
+    Ok((multiple, limit))
+}
+
+pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String> {
+    let value = match method {
+        "Camera.available" => json!(camera::available().await),
+        "Camera.takePhoto" => {
+            let options = options(args, 0)?;
+            let mut request = camera::PhotoRequest::default();
+            request.max_dimension = dimension(&options)?;
+            request.quality = quality(&options)?;
+            json!(camera::take_photo(request)
+                .await
+                .map_err(|error| error.to_string())?
+                .map(picked))
+        }
+        "Location.available" => json!(location::available()),
+        "Location.authorization" => {
+            return crate::nsh_bridge::native_json(&location::authorization().await)
+        }
+        "Location.requestAuthorization" => {
+            return crate::nsh_bridge::native_json(
+                &location::request_authorization()
+                    .await
+                    .map_err(|error| error.to_string())?,
+            )
+        }
+        "Location.current" => position(
+            location::current(location_request(&options(args, 0)?)?)
+                .await
+                .map_err(|error| error.to_string())?,
+        ),
+        "Location.watch" => {
+            let watch = location::watch(location_request(&options(args, 0)?)?);
+            let sessions = sessions();
+            let mut state = sessions.borrow_mut();
+            let id = state.id();
+            state.locations.insert(
+                id.clone(),
+                Rc::new(RefCell::new(Stream {
+                    value: watch,
+                    pending: false,
+                })),
+            );
+            json!(id)
+        }
+        "Location.next" => return location_next(string(args, 0)?).await,
+        "Location.stop" => {
+            let id = string(args, 0)?;
+            if let Some(stream) = sessions().borrow_mut().locations.remove(&id) {
+                stream.borrow_mut().value.stop();
+            }
+            Value::Null
+        }
+        "Photos.access" => return crate::nsh_bridge::native_json(&photos::access()),
+        "Photos.requestAccess" => {
+            return crate::nsh_bridge::native_json(&photos::request_access().await)
+        }
+        "Photos.recent" => {
+            let limit = if args.is_empty() { 100 } else { uint(args, 0)? };
+            json!(photos::recent(limit).await.map_err(|error| error.to_string())?.into_iter()
+                .map(|asset| json!({"id":asset.id,"width":asset.size.width.0,"height":asset.size.height.0}))
+                .collect::<Vec<_>>())
+        }
+        "Photos.thumbnail" => {
+            let max = i32::try_from(uint(args, 1)?).map_err(|_| "Invalid thumbnail dimension")?;
+            picked(
+                photos::thumbnail(&string(args, 0)?, DevicePixels(max))
+                    .await
+                    .map_err(|error| error.to_string())?,
+            )
+        }
+        "Photos.load" => picked(
+            photos::load(&string(args, 0)?, photos_request(&options(args, 1)?)?)
+                .await
+                .map_err(|error| error.to_string())?,
+        ),
+        "Photos.loadPicked" => picked(
+            photos::load_picked(&string(args, 0)?, photos_request(&options(args, 1)?)?)
+                .await
+                .map_err(|error| error.to_string())?,
+        ),
+        "Photos.presentLimitedPicker" => json!(photos::present_limited_picker()
+            .await
+            .map_err(|error| error.to_string())?),
+        "Photos.pickerAvailable" => json!(photos::picker_view_available()),
+        "Photos.nextChange" => return crate::extra_events::next_photo_change().await,
+        "Push.available" => json!(push::available().await),
+        "Push.register" => json!(push::register()
+            .await
+            .map_err(|error| error.to_string())?
+            .as_str()),
+        "Push.token" => json!(push::token().map(|token| token.as_str().to_owned())),
+        "Push.getForegroundPresentation" => {
+            return crate::nsh_bridge::native_json(&push::foreground_presentation())
+        }
+        "Push.setForegroundPresentation" => {
+            push::set_foreground_presentation(presentation(&options(args, 0)?)?);
+            Value::Null
+        }
+        "Push.getThreadPresentation" => {
+            return crate::nsh_bridge::native_json(&push::thread_presentation(&string(args, 0)?))
+        }
+        "Push.setThreadPresentation" => {
+            let value = match args.get(1) {
+                None | Some(Value::Null) => None,
+                _ => Some(presentation(&options(args, 1)?)?),
+            };
+            push::set_thread_presentation(string(args, 0)?, value);
+            Value::Null
+        }
+        "Push.closeThread" => {
+            push::close_thread(string(args, 0)?)
+                .await
+                .map_err(|error| error.to_string())?;
+            Value::Null
+        }
+        "Push.nextEvent" => return crate::extra_events::next_push().await,
+        "Push.completeBackground" => {
+            let result = match args.get(1) {
+                None => push::BackgroundResult::NoData,
+                Some(value) => e::from_json(value).map_err(|error| error.to_string())?,
+            };
+            crate::extra_events::complete_background(&string(args, 0)?, result)?;
+            Value::Null
+        }
+        "Share.available" => json!(share::available().await),
+        "Share.show" => {
+            let result = share::show(share_request(&options(args, 0)?)?)
+                .await
+                .map_err(|error| error.to_string())?;
+            json!({"action":result.action.as_str(),"target":result.target})
+        }
+        "Speech.available" => json!(speech::available().await),
+        "Speech.recognize" => {
+            let options = options(args, 0)?;
+            let mut request = speech::SpeechRequest::default();
+            request.lang = option(&options, "lang", |value| value.as_str().map(str::to_owned))?;
+            request.interim = option(&options, "interim", Value::as_bool)?.unwrap_or(true);
+            let recognition = speech::recognize(request);
+            let sessions = sessions();
+            let mut state = sessions.borrow_mut();
+            let id = state.id();
+            state.speeches.insert(
+                id.clone(),
+                Rc::new(RefCell::new(Stream {
+                    value: recognition,
+                    pending: false,
+                })),
+            );
+            json!(id)
+        }
+        "Speech.next" => return speech_next(string(args, 0)?).await,
+        "Speech.stop" => {
+            let id = string(args, 0)?;
+            if let Some(stream) = sessions().borrow().speeches.get(&id) {
+                stream.borrow().value.stop();
+            }
+            Value::Null
+        }
+        "Speech.abort" => {
+            let id = string(args, 0)?;
+            if let Some(stream) = sessions().borrow_mut().speeches.remove(&id) {
+                stream.borrow().value.abort();
+            }
+            Value::Null
+        }
+        "Picker.pickImages" => {
+            let options = options(args, 0)?;
+            let (multiple, limit) = pick_limit(&options)?;
+            let mut request = picker::PickRequest::new(multiple, limit);
+            request.max_dimension = dimension(&options)?;
+            request.quality = quality(&options)?;
+            if let Some(format) = options.get("format") {
+                request.format = match format.as_str() {
+                    Some("compatible") => picker::PickFormat::Compatible,
+                    Some("current") => picker::PickFormat::Current,
+                    _ => return Err("Invalid image picker format".into()),
+                };
+            }
+            json!(e::pick_images(request)
+                .await
+                .into_iter()
+                .map(picked)
+                .collect::<Vec<_>>())
+        }
+        "Picker.pickFiles" => {
+            let options = options(args, 0)?;
+            let (multiple, limit) = pick_limit(&options)?;
+            let mut request = picker::FilePickRequest::new(multiple, limit);
+            request.max_size = option(&options, "maxSize", Value::as_u64)?;
+            if let Some(filters) = options.get("filters") {
+                for filter in filters
+                    .as_array()
+                    .ok_or("Picker filters must be an array")?
+                {
+                    let name = filter["name"].as_str().ok_or("File filter needs a name")?;
+                    let extensions = filter["extensions"]
+                        .as_array()
+                        .and_then(|values| {
+                            values.iter().map(Value::as_str).collect::<Option<Vec<_>>>()
+                        })
+                        .ok_or("File filter needs extensions")?;
+                    request =
+                        request.filter(nsh_core::file_dialog::FileFilter::new(name, extensions));
+                }
+            }
+            json!(e::pick_files(request)
+                .await
+                .into_iter()
+                .map(picked)
+                .collect::<Vec<_>>())
+        }
+        "AppSettings.available" => json!(nsh_core::mobile::app_settings_available().await),
+        "AppSettings.open" => json!(nsh_core::mobile::open_app_settings()
+            .await
+            .map_err(|error| error.to_string())?),
+        "ColorPicker.canPick" => json!(e::can_pick_screen_color()),
+        "ColorPicker.pick" => json!(e::pick_screen_color().await.map(|color| json!({
+            "h":color.h,"s":color.s,"l":color.l,"a":color.a
+        }))),
+        _ => return Err(format!("Unsupported NSH service '{method}'")),
+    };
+    Ok(value)
+}

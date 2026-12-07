@@ -1,4 +1,4 @@
-use std::{env, process::Command};
+use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
@@ -10,6 +10,35 @@ fn main() {
     }
     let mut build = cc::Build::new();
     build.file("runtime/php_bridge.c");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        build.file("runtime/android_plugins.c");
+    }
+    if matches!(env::var("CARGO_CFG_TARGET_OS").as_deref(), Ok("ios" | "tvos")) {
+        println!("cargo:rerun-if-env-changed=SURFACE_APPLE_PLUGIN_REGISTRY");
+        let registry = if let Some(path) = env::var_os("SURFACE_APPLE_PLUGIN_REGISTRY") {
+            let path = PathBuf::from(path);
+            println!("cargo:rerun-if-changed={}", path.display());
+            path
+        } else {
+            let generator = "platform/apple/plugins/generate-registry.py";
+            println!("cargo:rerun-if-changed={generator}");
+            let generated = Command::new("python3")
+                .arg(generator)
+                .output()
+                .expect("Python 3 is required to generate the empty Apple plugin registry");
+            assert!(generated.status.success(), "Apple plugin registry generation failed");
+            let path = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("apple_plugin_registry.c");
+            fs::write(&path, generated.stdout).expect("Could not write Apple plugin registry");
+            path
+        };
+        build.file(registry);
+        println!("cargo:rerun-if-env-changed=SURFACE_APPLE_PLUGIN_LIB_DIR");
+        if let Some(directory) = env::var_os("SURFACE_APPLE_PLUGIN_LIB_DIR") {
+            let directory = PathBuf::from(directory);
+            println!("cargo:rerun-if-changed={}", directory.join("libsurface_apple_plugins.a").display());
+            println!("cargo:rustc-link-search=native={}", directory.display());
+        }
+    }
     if let Some(includes) = env::var_os("PHP_INCLUDE_DIRS") {
         for path in env::split_paths(&includes) {
             build.include(path);
@@ -54,4 +83,5 @@ fn main() {
     println!("cargo:rerun-if-env-changed=PHP_LINK_NAME");
     println!("cargo:rerun-if-env-changed=PHP_LINK_LIBS");
     println!("cargo:rerun-if-changed=runtime/php_bridge.c");
+    println!("cargo:rerun-if-changed=runtime/android_plugins.c");
 }

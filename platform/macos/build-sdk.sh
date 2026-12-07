@@ -20,31 +20,32 @@ trap 'rm -rf -- "$stage"' EXIT
 bundle="$stage/Surface.app/Contents"
 mkdir -p "$bundle/MacOS" "$bundle/Frameworks" "$bundle/Resources/sdk"
 cd "$root"
-export MACOSX_DEPLOYMENT_TARGET=12.0
+export MACOSX_DEPLOYMENT_TARGET=14.0
 export PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib"
-export MAKEPAD=apple_bundle MAKEPAD_PACKAGE_DIR=.
 cargo rustc --locked --release --target "$target" --bin surface -- \
     -C 'link-arg=-Wl,-rpath,@executable_path/../Frameworks'
-cargo metadata --locked --format-version 1 | python3 -c '
-import json, pathlib, shutil, sys
-destination = pathlib.Path(sys.argv[1])
-for package in json.load(sys.stdin)["packages"]:
-    source = pathlib.Path(package["manifest_path"]).parent / "resources"
-    if package["name"].startswith("makepad-") and source.is_dir():
-        shutil.copytree(source, destination / package["name"].replace("-", "_") / "resources")
-' "$bundle/Resources"
 install -m 755 "target/$target/release/surface" "$bundle/MacOS/surface.bin"
 install -m 755 "$prefix/lib/libphp.dylib" "$bundle/Frameworks/libphp.dylib"
 install -m 755 "$prefix/bin/php" "$bundle/MacOS/php"
 xcrun clang -arch "$arch" "$root/platform/macos/launcher.c" -o "$bundle/MacOS/surface"
-cp "$root/autoload.php" "$bundle/Resources/sdk/"
-cp -R "$root/src" "$bundle/Resources/sdk/"
+python3 "$root/scripts/stage-php-sdk.py" "$root" "$bundle/Resources/sdk"
 mkdir "$bundle/Resources/app"
 cp "$root/templates/app.php" "$bundle/Resources/app/"
 cp -R "$root/templates" "$stage/"
-cp "$root/LICENSE" "$prefix/../PHP-LICENSE" "$stage/"
+cp "$root/LICENSE" "$root/NSH-LICENSE" "$prefix/../PHP-LICENSE" "$stage/"
+cp "$root/NSH-LICENSE" "$bundle/Resources/"
 install -m 755 "$root/platform/macos/surface.sh" "$stage/surface"
 install -m 644 "$root/platform/macos/package.py" "$stage/package.py"
+install -m 644 "$root/scripts/stage-plugins.py" "$stage/stage-plugins.py"
+install -m 644 "$root/scripts/watch-project.py" "$stage/watch-project.py"
+install -m 644 "$root/scripts/update-sdk.py" "$stage/update-sdk.py"
+install -m 644 "$root/scripts/preview-server.py" "$stage/preview-server.py"
+install -m 644 "$root/scripts/preview-worker.php" "$stage/preview-worker.php"
+python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])' > "$stage/sdk-version"
+if [[ -d "$root/.surface/plugins/macos/$arch" ]]; then
+    mkdir -p "$stage/plugins/macos/$arch"
+    cp -R "$root/.surface/plugins/macos/$arch/." "$stage/plugins/macos/$arch/"
+fi
 install -m 644 "$root/platform/macos/Info.plist" "$bundle/Info.plist"
 plutil -lint "$bundle/Info.plist"
 for binary in "$bundle/MacOS/surface" "$bundle/MacOS/surface.bin" \

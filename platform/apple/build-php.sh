@@ -40,7 +40,7 @@ tar -xf "$archive" -C "$src" --strip-components=1
         --prefix="$prefix" --enable-embed=static --disable-all \
         --disable-cli --disable-cgi --disable-phpdbg --without-pear \
         --without-pcre-jit --disable-opcache-jit --disable-huge-code-pages \
-        --enable-ctype --enable-filter --enable-tokenizer
+        --enable-ctype --enable-filter --enable-tokenizer --enable-fileinfo
     make -j"${JOBS:-$(sysctl -n hw.logicalcpu)}"
     make install
 )

@@ -1,10 +1,11 @@
-"""Stage a SurfacePHP mobile app, Makepad resources, and an Apple Info.plist."""
+"""Stage a SurfacePHP mobile app and an Apple Info.plist (NSH backend; no bundled renderer resources)."""
 import json
 import os
 from pathlib import Path
 import plistlib
 import re
 import shutil
+import subprocess
 import sys
 
 root, bundle = map(Path, sys.argv[1:3])
@@ -16,10 +17,7 @@ if not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", identifier) or not lab
     sys.exit("Invalid Apple bundle identifier or display name")
 
 app = bundle / "surface-app"
-shutil.copytree(root / "src", app / "src")
-shutil.copy2(root / "autoload.php", app / "autoload.php")
-(app / "vendor").mkdir()
-(app / "vendor/autoload.php").write_text("<?php\nrequire_once dirname(__DIR__).'/autoload.php';\n")
+subprocess.run([sys.executable, str(root / "scripts/stage-php-sdk.py"), str(root), str(app)], check=True)
 (app / "app").mkdir()
 
 
@@ -58,12 +56,6 @@ chdir(dirname($entry));
 require $entry;
 """)
 
-for package in json.load(sys.stdin)["packages"]:
-    resources = Path(package["manifest_path"]).parent / "resources"
-    if resources.is_dir():
-        name = package["name"].replace("-", "_")
-        shutil.copytree(resources, bundle / "makepad" / name / "resources")
-
 info = {
     "CFBundleIdentifier": identifier,
     "CFBundleDisplayName": label,
@@ -81,6 +73,21 @@ info = {
     "UILaunchScreen": {},
 }
 if platform.startswith("iPhone"):
+    for key, default in {
+        "NSCameraUsageDescription": f"{label} takes photos you choose to capture.",
+        "NSPhotoLibraryUsageDescription": f"{label} lets you select photos from your library.",
+        "NSLocationWhenInUseUsageDescription": f"{label} uses your location while you use the app.",
+        "NSMicrophoneUsageDescription": f"{label} listens when you start speech recognition.",
+        "NSSpeechRecognitionUsageDescription": f"{label} turns your speech into text.",
+    }.items():
+        info[key] = os.environ.get("SURFACE_APPLE_" + key, default)
+    info["UIBackgroundModes"] = ["remote-notification"]
+    info["UIApplicationSupportsMultipleScenes"] = False
+    info["UIApplicationSceneManifest"] = {
+        "UIApplicationSupportsMultipleScenes": False,
+        "UISceneConfigurations": {},
+    }
+    info["CADisableMinimumFrameDurationOnPhone"] = True
     info["UISupportedInterfaceOrientations"] = [
         "UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft",
         "UIInterfaceOrientationLandscapeRight",
@@ -88,5 +95,11 @@ if platform.startswith("iPhone"):
     info["UISupportedInterfaceOrientations~ipad"] = [
         *info["UISupportedInterfaceOrientations"], "UIInterfaceOrientationPortraitUpsideDown",
     ]
+    if project and (project / "vendor/composer/installed.json").is_file():
+        packages = json.loads((project / "vendor/composer/installed.json").read_text())["packages"]
+        if any(item.get("extra", {}).get("surfacephp", {}).get("plugin") == "biometrics" for item in packages):
+            info["NSFaceIDUsageDescription"] = os.environ.get(
+                "SURFACE_APPLE_FACE_ID_REASON", f"{label} uses Face ID to authenticate you."
+            )
 with (bundle / "Info.plist").open("wb") as output:
     plistlib.dump(info, output)

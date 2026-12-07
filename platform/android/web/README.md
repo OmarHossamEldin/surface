@@ -1,6 +1,6 @@
 # Android Web Mode feasibility
 
-Separate `android.app.Activity` using the system WebView; no Makepad view/JNI or remote web service is needed. Keep the existing Makepad activity and embed PHP build unchanged for native mode.
+Separate `android.app.Activity` using the system WebView; no NSH view/JNI or remote web service is needed. Keep the existing NSH activity and embed PHP build unchanged for native mode.
 
 ## Proposed architecture
 

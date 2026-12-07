@@ -1,5 +1,12 @@
+#if defined(PHP_WIN32) && defined(__clang__)
+/* The official MSVC-built PHP DLL does not export Zend's specialized
+ * allocators, even though clang-cl detects __builtin_constant_p. */
+#include <Zend/zend_portability.h>
+#undef HAVE_BUILTIN_CONSTANT_P
+#endif
 #include <sapi/embed/php_embed.h>
 #include <Zend/zend_exceptions.h>
+#include <ext/json/php_json.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -53,8 +60,33 @@ PHP_FUNCTION(surface_native_call) {
     surface_native_result_free(result);
 }
 
+#ifdef PHP_WIN32
+extern char *surface_native_prepare_dispatch(const char *, size_t);
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_surface_native_prepare, 0, 1, IS_STRING, 0)
+    ZEND_ARG_TYPE_INFO(0, plugin, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+PHP_FUNCTION(surface_native_prepare) {
+    char *plugin;
+    size_t plugin_len;
+    ZEND_PARSE_PARAMETERS_START(1, 1)
+        Z_PARAM_STRING(plugin, plugin_len)
+    ZEND_PARSE_PARAMETERS_END();
+    char *result = surface_native_prepare_dispatch(plugin, plugin_len);
+    if (!result) {
+        RETURN_STRING("{\"ok\":false,\"error\":\"Native plugin preparation failed\"}");
+    }
+    RETVAL_STRING(result);
+    surface_native_result_free(result);
+}
+#endif
+
 static const zend_function_entry surface_functions[] = {
     ZEND_FE(surface_native_call, arginfo_surface_native_call)
+#ifdef PHP_WIN32
+    ZEND_FE(surface_native_prepare, arginfo_surface_native_prepare)
+#endif
     ZEND_FE_END
 };
 
@@ -100,11 +132,14 @@ int surface_php_start(const char *path) {
     return ok;
 }
 
-// kind: 0=null, 1=string, 2=false, 3=true, 4=double. A null id requests a snapshot.
-char *surface_php_render(const char *id, size_t id_len, const char *event,
-                         int kind, const char *value, size_t value_len, double number) {
+// kind: 0=null, 1=string, 2=false, 3=true, 4=double, 5=JSON.
+static char *surface_php_invoke(const char *id, size_t id_len, const char *event,
+                         int kind, const char *value, size_t value_len, double number,
+                         int *tick_status) {
+    if (tick_status) *tick_status = -1;
     if (poisoned) return NULL;
-    SURFACE_DIAGNOSTIC("PHP render event=%s kind=%d", id ? (kind == 0 ? "click" : "change") : "snapshot", kind);
+    if (!tick_status)
+        SURFACE_DIAGNOSTIC("PHP render event=%s kind=%d", id ? (kind == 0 ? "click" : "change") : "snapshot", kind);
     char *volatile output = NULL;
     // A host frame lets Zend propagate exceptions to the embedding caller
     // instead of treating a callback exception as an uncaught fatal error.
@@ -113,7 +148,8 @@ char *surface_php_render(const char *id, size_t id_len, const char *event,
     zend_first_try {
         EG(current_execute_data) = &host_frame;
         zval callable, result, args[3];
-        ZVAL_STRING(&callable, id ? "Surface\\App::dispatch" : "Surface\\App::snapshot");
+        ZVAL_STRING(&callable, tick_status ? "Surface\\App::tick" :
+            (id ? "Surface\\App::dispatch" : "Surface\\App::snapshot"));
         ZVAL_UNDEF(&result);
         if (id) {
             ZVAL_STRINGL(&args[0], id, id_len);
@@ -121,29 +157,67 @@ char *surface_php_render(const char *id, size_t id_len, const char *event,
             if (kind == 1) ZVAL_STRINGL(&args[2], value, value_len);
             else if (kind == 2 || kind == 3) ZVAL_BOOL(&args[2], kind == 3);
             else if (kind == 4) ZVAL_DOUBLE(&args[2], number);
+            else if (kind == 5) {
+                ZVAL_NULL(&args[2]);
+                // The PHP JSON scanner expects a terminating NUL even with a
+                // length argument. Rust's UTF-8 string buffer has no sentinel.
+                zend_string *json = zend_string_init(value, value_len, 0);
+                php_json_decode_ex(&args[2], ZSTR_VAL(json), ZSTR_LEN(json),
+                    PHP_JSON_OBJECT_AS_ARRAY | PHP_JSON_THROW_ON_ERROR, 512);
+                zend_string_release(json);
+            }
             else ZVAL_NULL(&args[2]);
         }
-        if (call_user_function(NULL, NULL, &callable, &result, id ? 3 : 0, args) == SUCCESS
-            && !EG(exception) && Z_TYPE(result) == IS_STRING
-            && !memchr(Z_STRVAL(result), '\0', Z_STRLEN(result))) {
-            output = malloc(Z_STRLEN(result) + 1);
-            if (output) memcpy(output, Z_STRVAL(result), Z_STRLEN(result) + 1);
+        if (tick_status && !zend_is_callable(&callable, 0, NULL)) {
+            // Older SDK applications do not implement the optional timer hook.
+            *tick_status = 0;
+        } else if (!EG(exception) && call_user_function(NULL, NULL, &callable, &result, id ? 3 : 0, args) == SUCCESS
+            && !EG(exception)) {
+            if (Z_TYPE(result) == IS_STRING && !memchr(Z_STRVAL(result), '\0', Z_STRLEN(result))) {
+                output = malloc(Z_STRLEN(result) + 1);
+                if (output) {
+                    memcpy(output, Z_STRVAL(result), Z_STRLEN(result) + 1);
+                    if (tick_status) *tick_status = 1;
+                }
+            } else if (tick_status && Z_TYPE(result) == IS_NULL) {
+                *tick_status = 0;
+            }
         }
         zval_ptr_dtor(&callable);
         if (id) for (int i = 0; i < 3; i++) zval_ptr_dtor(&args[i]);
         if (!Z_ISUNDEF(result)) zval_ptr_dtor(&result);
         if (EG(exception)) {
+            if (tick_status) *tick_status = -1;
             SURFACE_DIAGNOSTIC("PHP callback exception type=%s", ZSTR_VAL(EG(exception)->ce->name));
+#ifndef __ANDROID__
+            zval message;
+            zval *detail = zend_read_property(EG(exception)->ce, EG(exception),
+                "message", sizeof("message") - 1, 1, &message);
+            fprintf(stderr, "SurfacePHP callback exception %s: %s\n",
+                ZSTR_VAL(EG(exception)->ce->name),
+                Z_TYPE_P(detail) == IS_STRING ? Z_STRVAL_P(detail) : "");
+#endif
             zend_clear_exception();
         }
     } zend_catch {
         free(output);
         output = NULL;
         poisoned = 1;
+        if (tick_status) *tick_status = -1;
     } zend_end_try();
     EG(current_execute_data) = previous_frame;
-    SURFACE_DIAGNOSTIC("PHP render success=%d", output != NULL);
+    if (!tick_status)
+        SURFACE_DIAGNOSTIC("PHP render success=%d", output != NULL);
     return output;
+}
+
+char *surface_php_render(const char *id, size_t id_len, const char *event,
+                         int kind, const char *value, size_t value_len, double number) {
+    return surface_php_invoke(id, id_len, event, kind, value, value_len, number, NULL);
+}
+
+char *surface_php_tick(int *status) {
+    return surface_php_invoke(NULL, 0, NULL, 0, NULL, 0, 0.0, status);
 }
 
 void surface_php_free(char *value) { free(value); }

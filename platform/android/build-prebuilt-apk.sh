@@ -33,15 +33,31 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/assets/surface-app/app" "$stage/lib"
 cp -a -- "$template/assets/." "$stage/assets/"
 python3 "$template/prepare-app.py" "$sdk_root/sdk" "$stage" "$project" "$template/AndroidManifest.xml"
+if [[ -d "$stage/plugin-java" ]]; then
+    [[ -f "$template/SurfacePlugin.java" ]] || {
+        echo "Java plugins require a newer Android SDK template or a source APK build: bash platform/android/build-apk.sh" >&2
+        exit 1
+    }
+    command -v javac >/dev/null || { echo "Java plugins require JDK javac" >&2; exit 1; }
+    [[ -x "$tools/d8" ]] || { echo "Missing tool: $tools/d8" >&2; exit 1; }
+    mkdir -p "$stage/host-api" "$stage/classes" "$stage/dex"
+    javac --release 8 -classpath "$jar" -d "$stage/host-api" "$template/SurfacePlugin.java"
+    mapfile -d '' plugin_sources < <(find "$stage/plugin-java" -type f -name '*.java' -print0)
+    javac --release 8 -classpath "$jar:$stage/host-api" -d "$stage/classes" "${plugin_sources[@]}"
+    mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)
+    "$tools/d8" --lib "$jar" --classpath "$stage/host-api" --min-api 33 --output "$stage/dex" "${classes[@]}"
+fi
 for abi in arm64-v8a x86_64; do
     mkdir -p "$stage/lib/$abi"
-    for library in libmakepad.so libphp.so; do
+    for library in libnsh.so libphp.so; do
         install -m 644 "$template/lib/$abi/$library" "$stage/lib/$abi/$library"
     done
     python3 "$template/stage-plugins.py" "$project" "android/$abi" "$stage/lib/$abi" "$sdk_root/plugins"
 done
 
-"$tools/aapt" package -f -I "$jar" -S "$template/res" -M "$stage/AndroidManifest.xml" \
+res_args=()
+if [[ -d "$template/res" ]]; then res_args=(-S "$template/res"); fi
+"$tools/aapt" package -f -I "$jar" "${res_args[@]+"${res_args[@]}"}" -M "$stage/AndroidManifest.xml" \
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 python3 - "$stage" "$template" <<'PY'
 import pathlib, sys, zipfile
@@ -51,6 +67,11 @@ with zipfile.ZipFile(stage / "unaligned.apk", "a", compression=zipfile.ZIP_DEFLA
         apk.write(path, path.relative_to(stage))
     for path in template.glob("classes*.dex"):
         apk.write(path, path.name)
+    # Android 33 loads secondary dex files directly. Keep base host classes intact.
+    index = len(list(template.glob("classes*.dex"))) + 1
+    for path in sorted((stage / "dex").glob("classes*.dex")):
+        apk.write(path, f"classes{index}.dex")
+        index += 1
 PY
 
 # Keep the development signing key local and private.
@@ -75,9 +96,9 @@ mkdir -p -- "$(dirname -- "$output")"
     --key-pass pass:android --ks-key-alias androiddebugkey --out "$output" "$stage/aligned.apk"
 "$tools/apksigner" verify --verbose "$output"
 "$tools/zipalign" -c 4 "$output"
-python3 - "$output" "$stage" "$template" <<'PY'
-import pathlib, sys, zipfile
-output, stage, template = map(pathlib.Path, sys.argv[1:])
+python3 - "$output" "$stage" "$template" "$tools/aapt" <<'PY'
+import json, pathlib, re, subprocess, sys, xml.etree.ElementTree as ET, zipfile
+output, stage, template, aapt = map(pathlib.Path, sys.argv[1:])
 with zipfile.ZipFile(output) as apk:
     assert apk.testzip() is None, "Corrupt APK"
     names = set(apk.namelist())
@@ -90,6 +111,21 @@ with zipfile.ZipFile(output) as apk:
                 assert name in names and apk.read(name) == path.read_bytes(), f"Missing or changed: {name}"
     for path in template.glob("classes*.dex"):
         assert apk.read(path.name) == path.read_bytes(), f"Changed: {path.name}"
+    index = len(list(template.glob("classes*.dex"))) + 1
+    for path in sorted((stage / "dex").glob("classes*.dex")):
+        assert apk.read(f"classes{index}.dex") == path.read_bytes(), f"Missing plugin dex: {path.name}"
+        index += 1
+    registry = json.loads(apk.read("assets/surface-plugins.json"))
+    dex = [apk.read(name) for name in names if re.fullmatch(r"classes\d*\.dex", name)]
+    for cls in registry.values():
+        descriptor = ("L" + cls.replace(".", "/") + ";").encode()
+        assert any(descriptor in contents for contents in dex), f"Missing Java plugin class: {cls}"
+    dump = subprocess.check_output([aapt, "dump", "permissions", output], text=True)
+    permissions = set(re.findall(r"uses-permission: name='([^']+)'", dump))
+    manifest = ET.parse(stage / "AndroidManifest.xml")
+    expected = {node.attrib["{http://schemas.android.com/apk/res/android}name"]
+                for node in manifest.findall("uses-permission")}
+    assert permissions == expected, f"Unexpected APK permissions: {permissions ^ expected}"
     print(f"APK payload verified: {len(names)} entries; ABIs arm64-v8a, x86_64")
 PY
 echo "APK: $output"

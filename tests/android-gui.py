@@ -38,26 +38,24 @@ def main():
         ).split())
         # The counter is in the upper-left; crop away Android's navigation
         # bars and large blank space that confuse full-screen OCR.
-        top = height // 16
+        top = height // 24
         cropped = args.artifacts / f"{name}-ocr.png"
         rows = []
-        for crop_width, crop_height in ((width * 10 // 27, height // 8),
-                                        (width // 2, height // 5)):
+        for filters in ([], ["-threshold", "45%", "-negate"]):
             subprocess.run(
-                ["magick", str(path), "-crop", f"{crop_width}x{crop_height}+0+{top}",
-                 "+repage", "-colorspace", "gray", "-threshold", "45%", "-negate",
+                ["magick", str(path), "-crop", f"{width // 2}x{height // 5}+0+{top}",
+                 "+repage", "-colorspace", "gray", *filters,
                  "-alpha", "off", str(cropped)], check=True,
             )
             result = subprocess.run(
-                ["tesseract", str(cropped), "stdout", "--psm", "6", "tsv"],
+                ["tesseract", str(cropped), "stdout", "--psm", "11", "tsv"],
                 capture_output=True, text=True, check=True,
             )
-            rows = [row for row in csv.DictReader(io.StringIO(result.stdout), delimiter="\t")
-                    if row.get("text", "").strip()]
-            for row in rows:
+            detected = [row for row in csv.DictReader(io.StringIO(result.stdout), delimiter="\t")
+                        if row.get("text", "").strip()]
+            for row in detected:
                 row["top"] = str(int(row["top"]) + top)
-            if any(row["text"].casefold() == "increment" for row in rows):
-                break
+            rows.extend(detected)
         return rows
 
     def wait_for_count(count, name, timeout=35):
@@ -91,6 +89,17 @@ def main():
             adb("shell", "input", "keyevent", "KEYCODE_HOME")
             time.sleep(1)
             adb("shell", "am", "start", "-W", "-n", activity)
+            # A retained surface can be visible during the launcher transition
+            # before its window is ready to receive touch input.
+            deadline = time.monotonic() + 15
+            while True:
+                focus = adb("shell", "dumpsys", "window")
+                if any(args.package in line for line in focus.splitlines() if "mCurrentFocus=" in line):
+                    break
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Counter window did not regain focus")
+                time.sleep(0.25)
+            time.sleep(1)
             x, y = wait_for_count(2, "counter-resumed")
             print("ANDROID: background/resume preserved Count: 2")
             adb("shell", "input", "tap", str(x), str(y))
@@ -100,6 +109,7 @@ def main():
     finally:
         (args.artifacts / "logcat.txt").write_text(adb("logcat", "-d", "-t", "1000"))
         (args.artifacts / "crash.txt").write_text(adb("logcat", "-b", "crash", "-d"))
+        (args.artifacts / "surface-logcat.txt").write_text(adb("logcat", "-d", "-s", "SurfacePHP", "AndroidRuntime"))
 
 
 if __name__ == "__main__":

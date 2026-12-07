@@ -1,9 +1,12 @@
 """Stage an Android application and its SDK without requiring Composer."""
 import os
+import importlib.util
+import json
 import pathlib
 import re
 import shutil
 import sys
+import subprocess
 import xml.etree.ElementTree as ET
 
 root, stage = map(pathlib.Path, sys.argv[1:3])
@@ -22,12 +25,63 @@ manifest_path = pathlib.Path(sys.argv[4]) if len(sys.argv) > 4 else root / "plat
 manifest = ET.parse(manifest_path)
 manifest.getroot().set("package", app_id)
 manifest.find("application").set(f"{{{android}}}label", label)
+for provider in manifest.findall("application/provider"):
+    if provider.get(f"{{{android}}}name") == "com.longbridge.nsh.FilesProvider":
+        provider.set(f"{{{android}}}authorities", app_id + ".files")
+
+plugin_script = pathlib.Path(__file__).with_name("stage-plugins.py") if len(sys.argv) > 4 else root / "scripts/stage-plugins.py"
+spec = importlib.util.spec_from_file_location("stage_plugins", plugin_script)
+plugin_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(plugin_module)
+try:
+    plugins = {plugin: metadata for plugin, metadata in plugin_module.discover(project).items()
+               if metadata is not None}
+except (ValueError, OSError, TypeError, AttributeError) as error:
+    sys.exit(f"surface: {error}")
+registry = {}
+permissions = set()
+features = {}
+for plugin, metadata in plugins.items():
+    cls = metadata["class"]
+    if cls in registry.values():
+        sys.exit(f"Duplicate Android plugin class: {cls}")
+    registry[plugin] = cls
+    permissions.update(metadata["permissions"])
+    for name, required in metadata["features"].items():
+        features[name] = features.get(name, False) or required
+    for source in metadata["files"]:
+        target = stage / "plugin-java" / plugin / source.relative_to(metadata["sources"])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+
+if os.environ.get("SURFACE_GO_SCANNER") == "1":
+    if app_id != "dev.surfacephp.go" or project is None:
+        sys.exit("Surface Go scanner can only be included in the Surface Go application")
+    scanner = project / "android/GoQrPlugin.java"
+    if not scanner.is_file():
+        sys.exit("Surface Go scanner sources are missing")
+    registry["go_qr"] = "dev.surfacephp.go.GoQrPlugin"
+    permissions.add("android.permission.CAMERA")
+    features["android.hardware.camera.any"] = False
+    destination = stage / "plugin-java/go_qr/GoQrPlugin.java"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(scanner, destination)
+
+existing_permissions = {
+    item.get(f"{{{android}}}name") for item in manifest.getroot().findall("uses-permission")
+}
+for permission in sorted(permissions - existing_permissions):
+    ET.SubElement(manifest.getroot(), "uses-permission", {f"{{{android}}}name": permission})
+for name, required in sorted(features.items()):
+    ET.SubElement(manifest.getroot(), "uses-feature", {
+        f"{{{android}}}name": name, f"{{{android}}}required": str(required).lower()
+    })
+stage.joinpath("assets", "surface-plugins.json").write_text(json.dumps(registry, sort_keys=True) + "\n")
 manifest.write(stage / "AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
 
-shutil.copytree(root / "src", app / "src")
-shutil.copy2(root / "autoload.php", app / "autoload.php")
-(app / "vendor").mkdir()
-(app / "vendor/autoload.php").write_text("<?php\nrequire_once dirname(__DIR__).'/autoload.php';\n")
+sdk_script = pathlib.Path(__file__).with_name("stage-php-sdk.py") if len(sys.argv) > 4 else root / "scripts/stage-php-sdk.py"
+subprocess.run([sys.executable, str(sdk_script), str(root), str(app),
+                *(["--prebuilt"] if len(sys.argv) > 4 else [])], check=True)
 if project:
     def copy_project(source, destination):
         destination.mkdir()

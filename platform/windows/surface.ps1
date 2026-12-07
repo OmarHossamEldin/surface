@@ -1,11 +1,23 @@
 param(
     [Parameter(Position=0, Mandatory=$true)]
-    [ValidateSet('run', 'check', 'new', 'build')][string]$Command,
+    [ValidateSet('run', 'check', 'new', 'build', 'update', 'upgrade')][string]$Command,
     [Parameter(Position=1)][string]$Project = '.',
-    [Parameter(Position=2)][string]$Output
+    [Parameter(Position=2)][string]$Output,
+    [switch]$NoReload,
+    [switch]$Check,
+    [switch]$Rollback
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+
+if ($Command -in @('update', 'upgrade')) {
+    $options = @('--sdk', $root)
+    if ($Project -ne '.') { $options += $Project }
+    if ($Check) { $options += '--check' }
+    if ($Rollback) { $options += '--rollback' }
+    python "$root/update-sdk.py" @options
+    exit $LASTEXITCODE
+}
 
 if ($Command -eq 'new') {
     if (Test-Path $Project) { throw "Project already exists: $Project" }
@@ -16,6 +28,15 @@ if ($Command -eq 'new') {
 
 $app = (Resolve-Path "$Project/app.php").Path
 $projectDir = Split-Path -Parent $app
+if (Test-Path "$root/app-id") {
+    $env:SURFACE_APP_ID = (Get-Content "$root/app-id" -Raw).Trim()
+} elseif (-not $env:SURFACE_APP_ID) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($projectDir))
+        $env:SURFACE_APP_ID = 'dev.surfacephp.' + ([BitConverter]::ToString($digest).Replace('-', '').ToLowerInvariant().Substring(0, 32))
+    } finally { $sha.Dispose() }
+}
 
 function Stage-NativePlugins($destination) {
     New-Item -ItemType Directory -Force $destination | Out-Null
@@ -39,10 +60,13 @@ if ($Command -eq 'build') {
     $staging = Join-Path $parent ('.surface-build-' + [Guid]::NewGuid())
     try {
         New-Item -ItemType Directory "$staging/app" -Force | Out-Null
-        Copy-Item "$root/surface-native.exe", "$root/php.exe", "$root/*.dll",
-            "$root/ext", "$root/sdk", "$root/makepad-resources", "$root/php.ini", "$root/surface.ps1",
-            "$root/surface.cmd", "$root/LICENSE", "$root/PHP-LICENSE" $staging -Recurse
+        Copy-Item "$root/surface-app.exe" "$staging/app.exe"
+        Copy-Item "$root/php.exe", "$root/*.dll",
+            "$root/ext", "$root/sdk", "$root/php.ini",
+            "$root/LICENSE", "$root/PHP-LICENSE", "$root/NSH-LICENSE" $staging -Recurse
         Stage-NativePlugins "$staging/app-plugins"
+        Set-Content "$staging/app-id" -Encoding ASCII -Value $env:SURFACE_APP_ID
+        Set-Content "$staging/app-name" -Encoding UTF8 -Value (Split-Path -Leaf $projectDir)
         # Windows ships bsdtar; keep installed Composer dependencies but
         # exclude local build state and conventional environment secrets.
         $archive = "$staging/project.tar"
@@ -56,18 +80,17 @@ if ($Command -eq 'build') {
         Remove-Item -LiteralPath $archive
         Set-Content "$staging/run.cmd" -Encoding ASCII -Value @(
             '@echo off',
-            'call "%~dp0surface.cmd" run "%~dp0app"',
+            '"%~dp0app.exe"',
             'exit /b %ERRORLEVEL%'
         )
         Move-Item -LiteralPath $staging -Destination $outputDir
-        Write-Host "Native app installed at $outputDir\run.cmd"
+        Write-Host "Native app installed at $outputDir\app.exe"
     } finally {
         if (Test-Path $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
     }
     exit 0
 }
 $env:SURFACE_AUTOLOAD = "$root/sdk/autoload.php"
-$env:SURFACE_MAKEPAD_PACKAGE_DIR = "$root/makepad-resources"
 # PHP's embed SAPI uses php.ini to enable the DLL extensions.
 $ini = Join-Path $root 'php.ini'
 $env:PHPRC = $ini
@@ -86,6 +109,8 @@ try {
     }
     if ($Command -eq 'check') {
         & "$root/surface-native.exe" --check $app
+    } elseif (!$NoReload) {
+        python "$root/watch-project.py" $projectDir -- "$root/surface-native.exe" $app
     } else {
         & "$root/surface-native.exe" $app
     }

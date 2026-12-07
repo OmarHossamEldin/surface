@@ -9,9 +9,19 @@ use InvalidArgumentException;
 
 final readonly class Button extends Node
 {
-    public function __construct(string $id, private string $text, private Closure $onClick, private bool $disabled = false)
-    {
-        parent::__construct($id);
+    /**
+     * @param Closure(): void $onClick
+     * @param array<string, string|bool|int|float|null> $data
+     */
+    public function __construct(
+        string $id,
+        private string $text,
+        private Closure $onClick,
+        private bool $disabled = false,
+        string $class = '',
+        array $data = [],
+    ) {
+        parent::__construct($id, $class, $data);
     }
 
     public function type(): string
@@ -24,7 +34,7 @@ final readonly class Button extends Node
         return ['text' => $this->text] + ($this->disabled ? ['disabled' => true] : []);
     }
 
-    public function handle(string $event, mixed $value): void
+    public function handle(string $event, array|\stdClass|string|int|float|bool|null $value): void
     {
         if ($event !== 'click' || $value !== null) {
             throw new InvalidArgumentException("Node '{$this->id}' expects a click event without a value.");

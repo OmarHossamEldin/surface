@@ -1,0 +1,65 @@
+# Platform plugins
+
+Optional Composer packages share the PHP request API. Implementation
+availability differs by OS; an unavailable capability fails explicitly
+and never simulates success.
+
+| Plugin | Android | Linux | Windows | macOS | iOS/iPadOS | tvOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Device | Verified | Verified | Verified | Source | Source | Source |
+| Clipboard | Implemented | Wayland/X11 | Read/write verified; RDP clipboard contention observed | NSPasteboard | UIKit | Unavailable |
+| Files | Document picker | Zenity/KDialog | Picker opened and cancellation verified | Open panel | Document picker | Unavailable |
+| Notifications | Local | Desktop service | Local toast accepted by Windows; desktop identity registered | UserNotifications | Local | Unavailable |
+| Network | Implemented | NetworkManager | Verified | SystemConfiguration | Network framework | Network framework |
+| Secure Storage | Keystore | Secret Service | DPAPI round-trip verified | Keychain | Keychain | Keychain |
+| Camera | System thumbnail capture | Unavailable | Availability only | See plugin limitations | Pending | Unavailable |
+| Biometrics | System prompt | Unavailable | Pending | LocalAuthentication | LocalAuthentication | Unavailable |
+| Haptics | Implemented | Unavailable | Built; hardware dependent | Hardware dependent | Hardware dependent | Unavailable |
+| Location | One-shot | Unavailable | Built; permissions dependent | See plugin limitations | Pending | Unavailable |
+| Share | System chooser | Unavailable | Pending | Native sharing | Share sheet | Unavailable |
+| Permissions | Declared permissions | Unavailable | Pending | OS-specific | Pending | Unavailable |
+
+Windows x64 DLLs and embedded PHP 8.5.12 were tested in a Windows 11 LTSC
+VM using WinBoat. The native GUI ran, device/network results and DPAPI
+round-trip succeeded, and the document picker cancellation returned
+normally. Camera availability reported no camera, haptics reported no
+compatible hardware, and location reported unavailable or denied
+permission; those results do not verify physical hardware. A slow
+initial DLL load was reproduced and native requests now prepare DLLs
+off the application thread on Windows. Notification submission returned
+success in both the native test and GUI; delivery visibility was not
+verified. Apple implementations and build scripts require
+Xcode compilation and device tests. Android compilation and the full
+showcase APK were verified; Network was exercised on an emulator and
+the showcase was installed on a physical ARM64 phone.
+
+Linux Clipboard, Notifications, Network and Secret Service round-trip
+were verified. File picker cancellation and file reading were verified
+with a controlled picker test. Linux requires the documented desktop
+tools/services for its supported operations.
+
+## Build
+
+```sh
+bash scripts/build-plugins.sh linux
+```
+
+On macOS:
+
+```sh
+bash platform/macos/build-plugins.sh
+```
+
+On Windows:
+
+```powershell
+.\platform\windows\build-plugins.ps1
+```
+
+iOS and tvOS compile selected installed plugins during
+`platform/apple/build-app.sh`. The SDK must have all appropriate signing
+and platform development dependencies.
+
+Plugin sources live in independent repositories checked out under
+`plugins/<name>/`. The development showcase uses local Composer path
+repositories; only selected plugin code becomes part of an application.

@@ -68,11 +68,7 @@ if [[ "$format" == appimage ]]; then
     [[ ! -e "$staging/result.AppImage" ]] || fail "Destination already exists: $output"
 else
     command -v flatpak >/dev/null || fail "Flatpak is required"
-    if [[ -f "$bundle/app/surface.web.json" ]]; then
-        runtime_family=org.gnome.Platform
-    else
-        runtime_family=org.freedesktop.Platform
-    fi
+    runtime_family=org.gnome.Platform
     runtime="${SURFACE_FLATPAK_RUNTIME:-}"
     if [[ -z "$runtime" ]]; then
         branch="$(flatpak list --runtime --arch="$arch" --columns=application,branch |

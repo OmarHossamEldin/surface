@@ -38,6 +38,8 @@ int main(int argc, char **argv) {
         }
     } else {
         join(project, resources, "app");
+        join(path, macos, "../Frameworks/plugins");
+        if (setenv("SURFACE_PLUGIN_DIR", path, 1) != 0) return 1;
     }
     join(path, project, "surface.web.json");
     if (access(path, F_OK) == 0) {
