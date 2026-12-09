@@ -1,0 +1,82 @@
+name: Android native verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      surface_go:
+        description: Build and test Surface Go (requires private submodule access)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_BUILD_JOBS: 1
+  CARGO_INCREMENTAL: 0
+  JOBS: 2
+  SURFACE_PROFILE: dev
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: ${{ inputs.surface_go && 'recursive' || 'false' }}
+          token: ${{ inputs.surface_go && secrets.SURFACE_REPO_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - name: Install Android build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev autoconf bison re2c libxml2-dev \
+            tesseract-ocr imagemagick
+          if ! command -v magick >/dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            ln -s "$(command -v convert)" "$RUNNER_TEMP/bin/magick"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+          sdkmanager 'ndk;25.2.9519653' 'platforms;android-36' 'build-tools;36.0.0'
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
+      - name: Build embedded PHP for both ABIs
+        run: |
+          mkdir -p .surface/php-8.5.12
+          curl --fail --location --retry 3 \
+            https://www.php.net/distributions/php-8.5.12.tar.xz \
+            -o .surface/php-8.5.12/php.tar.xz
+          bash platform/android/build-php.sh arm64-v8a
+          bash platform/android/build-php.sh x86_64
+      - name: Build counter APK
+        run: bash platform/android/build-apk.sh
+      - name: Build Surface Go
+        if: inputs.surface_go
+        run: |
+          bash scripts/build-plugins.sh arm64-v8a x86_64
+          bash apps/surface-go/build-android.sh
+      - name: Enable KVM and prepare emulator
+        run: |
+          sudo chmod a+rw /dev/kvm
+          bash tests/setup-android-emulator.sh
+      - name: Test Android interaction and lifecycle
+        run: bash tests/run-android-emulator.sh counter dist/surface-android.apk
+      - name: Test Surface Go pairing and reload
+        if: inputs.surface_go
+        run: bash tests/run-android-emulator.sh go dist/surface-go.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-sdk-smoke
+          path: |
+            dist/*.apk
+            .surface/android/gui-test/
+            .surface/android/go-api-test/
+            .surface/android/emulator.log

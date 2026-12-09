@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  CARGO_BUILD_JOBS: 2
+  CARGO_BUILD_JOBS: 1
   JOBS: 2
 
 jobs:
@@ -50,6 +50,15 @@ jobs:
           cp "$result" artifacts/macos-result.json
           python3 -c 'import json; x=json.load(open("artifacts/macos-result.json")); assert x == {"ok": True, "platform": "macos", "classCount": 1, "animation": True}, x'
           screencapture -x artifacts/macos.png || true
+      - name: Package SDK
+        run: |
+          arch="$(uname -m)"
+          case "$arch" in
+            arm64) target=macos-arm64 ;;
+            x86_64) target=macos-x64 ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/package-sdk-release.py "dist/surface-sdk-macos-$arch" "$target" artifacts/release
       - uses: actions/upload-artifact@v4
         if: always()
         with:

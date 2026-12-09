@@ -1,0 +1,115 @@
+name: Native SDK verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'runtime/**'
+      - 'nsh-backend/**'
+      - 'platform/**'
+      - 'scripts/**'
+      - 'installer/**'
+      - 'Cargo.*'
+      - '.github/workflows/native-sdk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-sdk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_BUILD_JOBS: 1
+  CARGO_INCREMENTAL: 0
+  JOBS: 2
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev build-essential pkg-config \
+            autoconf bison re2c libxml2-dev libsqlite3-dev libssl-dev libcurl4-openssl-dev \
+            libsodium-dev libzip-dev libonig-dev libicu-dev zlib1g-dev \
+            libgtk-4-dev libwebkitgtk-6.0-dev libasound2-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good xvfb xauth at-spi2-core mesa-vulkan-drivers
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test backend
+        run: cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target
+      - name: Build embedded SDK
+        run: |
+          bash scripts/build-linux-runtime.sh
+          bash scripts/build-linux-sdk.sh
+      - name: Test CLI and updater
+        run: |
+          bash tests/cli.sh dist/surface-sdk-release/surface
+          python3 tests/update-sdk.py
+      - name: Test native runtime in Xvfb
+        env:
+          GDK_BACKEND: x11
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+        run: |
+          mkdir -p artifacts
+          export SURFACE_DATA_DIR="$RUNNER_TEMP/surface-smoke"
+          mkdir -p "$SURFACE_DATA_DIR"
+          dbus-run-session -- xvfb-run -a bash -c '
+            dist/surface-sdk-release/surface run tests/runtime/apple --no-reload >artifacts/linux.log 2>&1 &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            for attempt in {1..60}; do
+              [[ -s "$SURFACE_DATA_DIR/surface-native-smoke.json" ]] && break
+              kill -0 "$pid" || exit 1
+              sleep 1
+            done
+            cp "$SURFACE_DATA_DIR/surface-native-smoke.json" artifacts/linux-result.json
+          '
+          python3 -c 'import json; x=json.load(open("artifacts/linux-result.json")); assert x == {"ok": True, "platform": "linux", "classCount": 1, "animation": True}, x'
+      - name: Package and test installation
+        run: |
+          python3 scripts/package-sdk-release.py dist/surface-sdk-release linux-x64 artifacts/release
+          SURFACE_RELEASE_BASE="file://$PWD/artifacts/release" \
+            SURFACE_INSTALL_DIR="$RUNNER_TEMP/installed-sdk" sh installer/install.sh
+          bash tests/cli.sh "$RUNNER_TEMP/installed-sdk/surface"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-sdk
+          path: artifacts/
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Build SDK
+        run: ./platform/windows/build-sdk.ps1
+      - name: Test embedded PHP CLI
+        run: |
+          $sdk = "$PWD/dist/surface-sdk-windows-x64-release"
+          & "$sdk/surface.cmd" check templates
+          if ($LASTEXITCODE -ne 0) { throw 'Native CLI check failed' }
+      - name: Package SDK
+        run: python scripts/package-sdk-release.py dist/surface-sdk-windows-x64-release windows-x64 artifacts/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-sdk
+          path: artifacts/
