@@ -4,15 +4,17 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 source_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 work="$root/.surface/android"
-sdk="$work/emulator-sdk"
+sdk="${SURFACE_ANDROID_EMULATOR_SDK:-$work/emulator-sdk}"
 image='system-images;android-35;google_apis;x86_64'
 
 mkdir -p "$sdk" "$work/avd" "$work/user-home"
-for directory in licenses cmdline-tools platform-tools; do
-    if [[ ! -d "$sdk/$directory" ]]; then
-        cp -a "$source_sdk/$directory" "$sdk/"
-    fi
-done
+if [[ "$sdk" != "$source_sdk" ]]; then
+    for directory in licenses cmdline-tools platform-tools; do
+        if [[ ! -d "$sdk/$directory" ]]; then
+            cp -a "$source_sdk/$directory" "$sdk/"
+        fi
+    done
+fi
 
 if [[ ! -x "$sdk/emulator/emulator" || ! -f "$sdk/system-images/android-35/google_apis/x86_64/system.img" ]]; then
     "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" emulator "$image"

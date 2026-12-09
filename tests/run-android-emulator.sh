@@ -3,7 +3,7 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$root/.surface/android"
-sdk="$work/emulator-sdk"
+sdk="${SURFACE_ANDROID_EMULATOR_SDK:-$work/emulator-sdk}"
 port=5038
 serial=emulator-5560
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"

@@ -107,6 +107,7 @@ jobs:
           if [[ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]]; then
             ln -s "$(dirname "$(dirname "$(command -v sdkmanager)")")" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
           fi
+          echo "SURFACE_ANDROID_EMULATOR_SDK=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
           if [[ "${{ inputs.surface_go }}" == true ]]; then composer install --no-interaction --prefer-dist; fi
       - name: Enable KVM and prepare emulator
         run: |
