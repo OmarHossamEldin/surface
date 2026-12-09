@@ -18,7 +18,7 @@ env:
   SURFACE_PROFILE: dev
 
 jobs:
-  android:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -38,20 +38,11 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
-      - name: Install Android build and test dependencies
+      - name: Install Android build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libclang-dev autoconf bison re2c libxml2-dev \
-            tesseract-ocr imagemagick
-          if ! command -v magick >/dev/null; then
-            mkdir -p "$RUNNER_TEMP/bin"
-            ln -s "$(command -v convert)" "$RUNNER_TEMP/bin/magick"
-            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          fi
+          sudo apt-get install -y clang libclang-dev autoconf bison re2c libxml2-dev
           sdkmanager 'ndk;25.2.9519653' 'platforms;android-36' 'build-tools;36.0.0'
-          if [[ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]]; then
-            ln -s "$(dirname "$(dirname "$(command -v sdkmanager)")")" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-          fi
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
       - name: Build embedded PHP for both ABIs
         run: |
@@ -68,6 +59,43 @@ jobs:
         run: |
           bash scripts/build-plugins.sh arm64-v8a x86_64
           bash apps/surface-go/build-android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: dist/*.apk
+          if-no-files-found: error
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apks
+          path: dist
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr imagemagick
+          if ! command -v magick >/dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            ln -s "$(command -v convert)" "$RUNNER_TEMP/bin/magick"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+          if [[ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]]; then
+            ln -s "$(dirname "$(dirname "$(command -v sdkmanager)")")" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          fi
+          if [[ "${{ inputs.surface_go }}" == true ]]; then composer install --no-interaction --prefer-dist; fi
       - name: Enable KVM and prepare emulator
         run: |
           sudo chmod a+rw /dev/kvm
@@ -81,8 +109,8 @@ jobs:
         if: always()
         with:
           name: android-sdk-smoke
+          include-hidden-files: true
           path: |
-            dist/*.apk
             .surface/android/gui-test/
             .surface/android/go-api-test/
             .surface/android/emulator.log
