@@ -22,6 +22,8 @@ concurrency:
 env:
   CARGO_BUILD_JOBS: 1
   CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
   JOBS: 2
 
 jobs:
@@ -38,7 +40,7 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libclang-dev build-essential pkg-config \
+          sudo apt-get install -y clang libclang-dev lld build-essential pkg-config \
             autoconf bison re2c libxml2-dev libsqlite3-dev libssl-dev libcurl4-openssl-dev \
             libsodium-dev libzip-dev libonig-dev libicu-dev zlib1g-dev \
             libgtk-4-dev libwebkitgtk-6.0-dev libasound2-dev libgstreamer1.0-dev \
@@ -46,7 +48,11 @@ jobs:
             gstreamer1.0-plugins-good xvfb xauth at-spi2-core mesa-vulkan-drivers
       - uses: dtolnay/rust-toolchain@stable
       - name: Test backend
-        run: cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target
+        env:
+          RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
+        run: |
+          cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
+          cargo clean --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
       - name: Build embedded SDK
         run: |
           bash scripts/build-linux-runtime.sh
@@ -96,7 +102,10 @@ jobs:
         with:
           php-version: '8.4'
           tools: composer:v2
+          extensions: fileinfo
           coverage: none
+      - name: Verify Composer runtime dependencies
+        run: composer check-platform-reqs --lock --no-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
