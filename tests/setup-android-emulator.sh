@@ -23,5 +23,10 @@ export ANDROID_AVD_HOME="$work/avd" ANDROID_USER_HOME="$work/user-home"
 if [[ ! -f "$ANDROID_AVD_HOME/SurfacePHP_MVP.ini" ]]; then
     printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd \
         -n SurfacePHP_MVP -k "$image" -d pixel_6
+    if [[ -n "${SURFACE_ANDROID_PARTITION_MB:-}" ]]; then
+        config="$ANDROID_AVD_HOME/SurfacePHP_MVP.avd/config.ini"
+        sed -i '/^disk\.dataPartition\.size=/d' "$config"
+        printf '\ndisk.dataPartition.size=%sM\n' "$SURFACE_ANDROID_PARTITION_MB" >> "$config"
+    fi
 fi
 "$sdk/emulator/emulator" -accel-check

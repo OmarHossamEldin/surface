@@ -7,9 +7,14 @@ on:
         description: Build and test Surface Go (requires private submodule access)
         type: boolean
         default: false
+      apk_run_id:
+        description: Optional previous run ID to retry emulator tests using its APK artifacts
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 env:
   CARGO_BUILD_JOBS: 1
@@ -20,6 +25,7 @@ env:
 
 jobs:
   build:
+    if: inputs.apk_run_id == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -68,6 +74,7 @@ jobs:
 
   emulator:
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.apk_run_id != '')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -78,6 +85,8 @@ jobs:
         with:
           name: android-apks
           path: dist
+          run-id: ${{ inputs.apk_run_id || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
@@ -102,7 +111,9 @@ jobs:
       - name: Enable KVM and prepare emulator
         run: |
           sudo chmod a+rw /dev/kvm
+          sudo apt-get clean
           bash tests/setup-android-emulator.sh
+          df -h "$PWD"
       - name: Test Android interaction and lifecycle
         run: bash tests/run-android-emulator.sh counter dist/surface-android.apk
       - name: Test Surface Go pairing and reload
