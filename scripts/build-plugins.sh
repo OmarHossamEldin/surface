@@ -47,7 +47,7 @@ for platform in "$@"; do
             compiler="$llvm/${target}33-clang"
             [[ -x "$compiler" ]] || { echo "Missing Android NDK compiler: $compiler" >&2; exit 1; }
             key="${target//-/_}"
-            env "CC_$key=$compiler" "CARGO_TARGET_${key^^}_LINKER=$compiler" \
+            env "CC_$key=$compiler" "AR_$key=$llvm/llvm-ar" "CARGO_TARGET_${key^^}_LINKER=$compiler" \
                 cargo build --manifest-path "$manifest" --target-dir "$target_dir" \
                 --release --target "$target"
             destination="$cache/android/$platform"

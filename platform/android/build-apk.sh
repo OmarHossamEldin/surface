@@ -108,7 +108,7 @@ for abi in "${abis[@]}"; do
     key="${target//-/_}"
     # Build the SurfacePHP runtime as an NSH Android cdylib. No Makepad patching.
     env PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
-        "CC_$key=$compiler" "CARGO_TARGET_${key^^}_LINKER=$compiler" \
+        "CC_$key=$compiler" "AR_$key=$llvm/llvm-ar" "CARGO_TARGET_${key^^}_LINKER=$compiler" \
         CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}" \
         cargo rustc --locked --manifest-path "$root/Cargo.toml" --lib --profile "$profile" --target "$target" --crate-type cdylib
     built="${CARGO_TARGET_DIR:-$root/target}/$target/$profile_dir/libsurface.so"
