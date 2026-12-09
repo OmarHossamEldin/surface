@@ -20,8 +20,13 @@ if adb -P "$port" devices | grep -q "^$serial[[:space:]]"; then
     exit 1
 fi
 
+partition=()
+if [[ -n "${SURFACE_ANDROID_PARTITION_MB:-}" ]]; then
+    partition=(-partition-size "$SURFACE_ANDROID_PARTITION_MB")
+fi
 "$sdk/emulator/emulator" -avd SurfacePHP_MVP -port 5560 -no-window \
     -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot \
+    "${partition[@]}" -no-metrics \
     > "$work/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
@@ -31,12 +36,15 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-timeout 180s bash -c '
-    adb -P 5038 -s emulator-5560 wait-for-device
+if ! timeout "${SURFACE_ANDROID_BOOT_TIMEOUT:-300}s" bash -c '
     until [[ "$(adb -P 5038 -s emulator-5560 shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do
+        kill -0 "$1" 2>/dev/null || exit 1
         sleep 2
     done
-'
+' bash "$pid"; then
+    tail -80 "$work/emulator.log" >&2
+    exit 1
+fi
 adb -P "$port" -s "$serial" shell wm dismiss-keyguard
 case "${1:-counter}" in
     counter)
