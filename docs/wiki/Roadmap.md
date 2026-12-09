@@ -9,8 +9,8 @@ The SDK already includes Native Mode, Web Mode, Surface Go and the official plug
 | Runtime | Embedded Zend Engine, NSH native renderer, reactive PHP UI, signals and native callbacks |
 | Native API | 121 components, 178 native services and 49 native classes exposed; functional coverage is incomplete |
 | CLI | Native/Web project scaffolding, build, check, live reload, state restoration and versioned update/rollback |
-| Desktop | Linux verified; Windows x64 native smoke test passed; macOS integration awaiting execution |
-| Mobile | Android ARM64 and x86_64 APKs built; emulator UI and lifecycle tested; Apple integration awaiting Xcode testing |
+| Desktop | Linux verified; Windows x64 and macOS ARM64 native smoke tests passed |
+| Mobile | Android ARM64 and x86_64 APKs built; emulator UI and lifecycle tested; iOS ARM64 simulator smoke passed |
 | Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
 | Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
 | Plugins | Twelve independent Composer packages with platform-specific implementations |
@@ -31,7 +31,8 @@ Source is hosted in private repositories. No public SDK release has been publish
 
 ## 0.1.2 — Platform verification
 
-- [ ] Run existing macOS and iOS CI, fix build/runtime failures and validate Apple native samples.
+- [x] Run macOS and iOS CI, fix build failures and validate Apple native samples ([successful run](https://github.com/SurfacePHP/surface/actions/runs/48234215737)).
+- [ ] Validate native applications on physical iOS devices.
 - [ ] Validate Windows installer, packaging, reload and updater on the actual target.
 - [ ] Verify Android ARM64 hardware, including large-file streaming and plugin cancellation.
 - [ ] Verify Apple plugin implementations and document remaining platform limitations.

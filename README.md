@@ -78,8 +78,8 @@ SurfacePHP is currently in developer preview (`0.1.0`).
 | Linux x86_64 | Verified | Verified (PHP, Laravel, Symfony) |
 | Android ARM64 / x86_64 | Both built; x86_64 emulator tested | Plain PHP verified on x86_64 |
 | Windows x64 | Cross-built and runtime smoke-tested | Experimental |
-| macOS | Integration; build and execution pending | Planned |
-| iOS / iPadOS | Integration; Xcode testing pending | Planned |
+| macOS ARM64 | SDK built; native runtime smoke verified | Planned |
+| iOS / iPadOS | ARM64 simulator smoke verified; physical devices pending | Planned |
 | tvOS | Upstream runner unavailable | Planned |
 
 Production release signing, store submission and broader platform validation are pending.
