@@ -68,7 +68,7 @@ cp "$root/NSH-LICENSE" "$bundle/NSH-LICENSE"
 python3 "$root/platform/apple/prepare-app.py" "$root" "$bundle" "$project" "$platform" "$minimum" \
     "$(xcrun --sdk "$sdk" --show-sdk-version)"
 plutil -lint "$bundle/Info.plist"
-xcrun --sdk "$sdk" lipo -verify_arch "$arch" "$bundle/surface"
+xcrun --sdk "$sdk" lipo "$bundle/surface" -verify_arch "$arch"
 xcrun --sdk "$sdk" vtool -show-build "$bundle/surface"
 xcrun --sdk "$sdk" otool -L "$bundle/surface"
 if [[ -n "$suffix" ]]; then

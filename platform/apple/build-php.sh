@@ -54,7 +54,7 @@ read -r -a libs <<< "$("$prefix/bin/php-config" --libs)"
 read -r -a ldflags <<< "$("$prefix/bin/php-config" --ldflags)"
 xcrun --sdk "$sdk" clang -target "$clang_target" -isysroot "$SDKROOT" \
     "${includes[@]}" "$root/platform/apple/smoke.c" "$prefix/lib/libphp.a" \
-    "${ldflags[@]}" "${libs[@]}" -o "$prefix/embed-smoke"
-xcrun --sdk "$sdk" lipo -verify_arch "$arch" "$prefix/embed-smoke"
+    ${ldflags[@]+"${ldflags[@]}"} ${libs[@]+"${libs[@]}"} -o "$prefix/embed-smoke"
+xcrun --sdk "$sdk" lipo "$prefix/embed-smoke" -verify_arch "$arch"
 printf '%s\n' "$prefix" > "$work/install-path"
 echo "PHP static build and link smoke completed: $prefix"

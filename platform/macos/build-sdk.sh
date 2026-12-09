@@ -50,7 +50,7 @@ install -m 644 "$root/platform/macos/Info.plist" "$bundle/Info.plist"
 plutil -lint "$bundle/Info.plist"
 for binary in "$bundle/MacOS/surface" "$bundle/MacOS/surface.bin" \
     "$bundle/MacOS/php" "$bundle/Frameworks/libphp.dylib"; do
-    xcrun lipo -verify_arch "$arch" "$binary"
+    xcrun lipo "$binary" -verify_arch "$arch"
     # Minimal PHP must not accidentally pick up Homebrew/host libraries.
     if otool -L "$binary" | tail -n +2 | awk '{print $1}' |
         grep -Ev '^(/usr/lib/|/System/Library/|@rpath/libphp\.dylib$)' ; then
