@@ -36,6 +36,8 @@ jobs:
         with:
           targets: aarch64-linux-android,x86_64-linux-android
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Install Android build and test dependencies
         run: |
           sudo apt-get update
@@ -47,6 +49,9 @@ jobs:
             echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           fi
           sdkmanager 'ndk;25.2.9519653' 'platforms;android-36' 'build-tools;36.0.0'
+          if [[ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]]; then
+            ln -s "$(dirname "$(dirname "$(command -v sdkmanager)")")" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          fi
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
       - name: Build embedded PHP for both ABIs
         run: |
