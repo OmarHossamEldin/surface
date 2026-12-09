@@ -1243,14 +1243,14 @@ dependencies = [
 
 [[package]]
 name = "getrandom"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
+checksum = "5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f"
 dependencies = [
  "cfg-if",
  "js-sys",
  "libc",
- "r-efi 6.0.0",
+ "r-efi 7.2.0",
  "rand_core 0.10.1",
  "wasm-bindgen",
 ]
@@ -1792,7 +1792,7 @@ version = "0.1.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
 dependencies = [
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "libc",
 ]
 
@@ -2078,8 +2078,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-base"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "chrono",
  "html5ever",
@@ -2089,6 +2089,8 @@ dependencies = [
  "markup5ever_rcdom",
  "nsh-core",
  "regex",
+ "regex-cursor",
+ "regex-syntax",
  "ropey",
  "rustc-hash 2.1.4",
  "serde",
@@ -2103,8 +2105,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-core"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "cap-std",
  "crc32fast",
@@ -2129,7 +2131,6 @@ dependencies = [
  "sha2",
  "simplecss",
  "skrifa",
- "slab",
  "taffy",
  "tokio",
  "tokio-tungstenite",
@@ -2143,8 +2144,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-engine"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "crossbeam-channel",
  "env_filter",
@@ -2166,8 +2167,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-extra"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "block2",
  "dispatch2",
@@ -2194,15 +2195,15 @@ dependencies = [
 
 [[package]]
 name = "nsh-i18n"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 
 [[package]]
 name = "nsh-js"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "libc",
  "log",
  "nsh-core",
@@ -2220,8 +2221,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-macros"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "imagesize",
  "proc-macro2",
@@ -2233,8 +2234,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-package"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -2247,8 +2248,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-android"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "jni 0.21.1",
  "libc",
@@ -2265,8 +2266,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-apple"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "block2",
  "cc",
@@ -2290,8 +2291,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-ios"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "block2",
  "dispatch2",
@@ -2318,8 +2319,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-macos"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "block2",
  "crossbeam-channel",
@@ -2347,8 +2348,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-testing"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "crossbeam-channel",
  "log",
@@ -2361,8 +2362,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-updater"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0#24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -3065,9 +3066,9 @@ checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
 
 [[package]]
 name = "r-efi"
-version = "6.0.0"
+version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
+checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "rand"
@@ -3095,7 +3096,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
 dependencies = [
  "chacha20",
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "rand_core 0.10.1",
 ]
 
@@ -3191,6 +3192,19 @@ dependencies = [
  "aho-corasick",
  "memchr",
  "regex-syntax",
+]
+
+[[package]]
+name = "regex-cursor"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0497c781d2f982ae8284d2932aee6a877e58a4541daa5e8fadc18cc75c23a61d"
+dependencies = [
+ "log",
+ "memchr",
+ "regex-automata",
+ "regex-syntax",
+ "ropey",
 ]
 
 [[package]]
@@ -5049,7 +5063,7 @@ dependencies = [
  "constant_time_eq",
  "crc32fast",
  "flate2",
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "indexmap",
  "libc",
  "memchr",

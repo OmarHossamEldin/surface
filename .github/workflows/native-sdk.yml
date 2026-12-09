@@ -51,7 +51,7 @@ jobs:
         env:
           RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
         run: |
-          cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
+          cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests -- --test-threads=1
           cargo clean --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
       - name: Build embedded SDK
         run: |

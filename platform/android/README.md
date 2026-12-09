@@ -103,7 +103,7 @@ excluding `.git`, `.env`, `.env.*`, and top-level `dist`, `build`, `target` and
 
 The script uses the pinned NSH revision (`nsh-platform-android`,
 `com.longbridge.nsh`, `libnsh.so`); it clones NSH (not Makepad) into
-`.surface/nsh-98b97b1` or accepts an existing checkout via `NSH_SOURCE`.
+`.surface/nsh-24aaed6` or accepts an existing checkout via `NSH_SOURCE`.
 It compiles the Rust library with the correct NDK target linker and PHP
 headers for each ABI. No Makepad checkout, patch, resource tree or
 `dev.makepad.android` Java is used, and neither the desktop `Cargo.lock`

@@ -24,7 +24,10 @@ fn nsh_view_text_core_primitives() {
 #[test]
 fn component_names_includes_primitives_and_plot() {
     let n = component_names();
-    for name in ["View","Text","Input","Scroll","Svg","WebView","Video","Image","Screen","Stack","Modal","Overlay","Window","Plot","Line","Bar","Pie","Treemap","EmojiPicker"] {
+    for name in ["View","Text","Input","Scroll","Svg","WebView","Video","Image","NavPage","NavStack","Dialog","Overlay","Window","Plot","Line","Bar","Pie","Treemap","EmojiPicker"] {
         assert!(n.contains(&name), "missing {name}");
+    }
+    for name in ["Screen", "Stack", "Modal", "VirtualList"] {
+        assert!(!n.contains(&name), "obsolete component {name}");
     }
 }

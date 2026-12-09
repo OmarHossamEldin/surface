@@ -1,4 +1,3 @@
-use nsh_core::prelude::*;
 use nsh_engine::EngineConfig;
 
 #[test]

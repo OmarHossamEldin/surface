@@ -51,5 +51,9 @@ case "${1:-help}" in
         exec python3 "$root/preview-server.py" "$@"
         ;;
     --version) echo "SurfacePHP $(cat "$root/sdk-version" 2>/dev/null || echo '0.1.0')" ;;
+    --nsh-api|--nsh-components)
+        [[ $# -eq 1 ]] || exit 2
+        exec "$root/Surface.app/Contents/MacOS/surface.bin" "$1"
+        ;;
     *) echo "Usage: surface {new|run|check|build} [project] [output.app]; run --no-reload disables live reload" ;;
 esac

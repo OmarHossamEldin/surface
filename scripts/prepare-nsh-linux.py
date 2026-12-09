@@ -12,7 +12,7 @@ import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REVISION = "98b97b1cca7ee1a316e22747458d11c112b44c47"
+REVISION = "24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 REPOSITORY = "https://github.com/longbridge/nsh"
 PATCH = ROOT / "platform/linux/nsh-gpu-window-clock.patch"
 

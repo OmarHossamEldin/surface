@@ -27,9 +27,17 @@ regular `Node`s; handlers receive the event JSON value. The runtime's
 events. See `docs/architecture.md` for the remaining restrictions on
 native handles and component-specific imperative methods.
 
-The runtime registers 121 components and 178 native service methods,
-plus 117 component-specific methods exposed through component references.
-The catalog also enumerates 49 native classes (210 members) and 35 modules
+SurfacePHP targets NSH 0.9.0. Native navigation uses `NavStack`, `NavPage`
+and `Dialog`; virtualized collections use `List`. NSH Tailwind
+container queries, design-token arbitrary values and font smoothing
+are available through native classes.
+
+Use `sharedElement` or `sharedBounds` on native `View` nodes to identify
+matching views across commits. `Dialog` supports the `autoFocus` attribute.
+
+The runtime registers 118 components and 178 native service methods,
+plus 120 component-specific methods exposed through component references.
+The catalog also enumerates 50 native classes (212 members) and 35 modules
 (211 functions). All 39 Base render callback properties
 accept PHP closures. Use `surface --nsh-api` to inspect the API catalog.
 Services are asynchronous:

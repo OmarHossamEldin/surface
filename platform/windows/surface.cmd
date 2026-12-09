@@ -2,8 +2,14 @@
 if /I "%~1"=="update" goto update
 if /I "%~1"=="upgrade" goto update
 if /I "%~1"=="--version" goto version
+if /I "%~1"=="--nsh-api" goto catalog
+if /I "%~1"=="--nsh-components" goto catalog
 if /I "%~1"=="go" goto go
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" %*
+exit /b %ERRORLEVEL%
+
+:catalog
+"%~dp0surface-native.exe" %*
 exit /b %ERRORLEVEL%
 
 :update

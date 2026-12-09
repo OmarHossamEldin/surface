@@ -208,10 +208,10 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         }
         "Component.call" => return crate::refs::component_call(
             &string(args, 0)?, &string(args, 1)?, &args[2..]),
-        "Clipboard.readText" => json!(e::clipboard_string().await),
-        "Clipboard.writeText" => return native(e::set_clipboard(string(args, 0)?).await),
+        "Clipboard.readText" => json!(e::clipboard_text().await),
+        "Clipboard.writeText" => return native(e::set_clipboard_text(string(args, 0)?).await),
         "Clipboard.write" => return native(e::set_clipboard_item(decoded(args, 0)?).await),
-        "Clipboard.hasText" => json!(e::clipboard_has_string().await),
+        "Clipboard.hasText" => json!(e::clipboard_has_text().await),
         "Clipboard.readImage" => return native(e::clipboard_image().await),
         "Clipboard.writeImage" => {
             e::set_clipboard_image(string(args, 0)?);

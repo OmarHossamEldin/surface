@@ -70,7 +70,7 @@ and a `releases` array; each release contains a `version` and an
 indexes and artifacts use HTTPS. The public release channel is not yet
 configured.
 
-Linux builds use a small overlay for NSH 0.8.1's GPU frame-clock bug:
+Linux builds use a small overlay for NSH 0.9.0's GPU frame-clock bug:
 `scripts/cargo-linux.sh` applies the version-pinned patch in a generated
 `.surface` directory and keeps `Cargo.lock` and Cargo's upstream checkout
 unchanged. Run `bash tests/run-gpu.sh` after building embedded PHP to verify

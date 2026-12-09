@@ -32,7 +32,7 @@ pub(crate) fn render(sig: ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     let flag = |name: &str, default| attrs.get(name).and_then(|v| v.as_bool()).unwrap_or(default);
     let rows = sig;
     let row_sink = sink.clone();
-    let mut list = e::virtual_list(
+    let mut list = e::list(
         move || rows.with(|node| node.children.iter().filter(|row| slot(row).is_none()).count()),
         move |position| {
             let row_sink = row_sink.clone();

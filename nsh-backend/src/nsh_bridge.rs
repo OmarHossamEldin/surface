@@ -14,7 +14,7 @@
 //! The [`JsonHost`] JSON adapter here is adapted from upstream NSH
 //! `nsh-core/src/element/json_host.rs` (Apache-2.0, Copyright the NSH
 //! authors / Longbridge). Full upstream license text: `NSH-LICENSE`
-//! (repository root). Pinned NSH commit `98b97b1cca7ee1a316e22747458d11c112b44c47`.
+//! (repository root). Pinned NSH commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -925,7 +925,7 @@ fn data_string(node: &Node, key: &str) -> Option<String> {
 /// Core host primitive names handled outside the `Component` registry.
 pub const CORE_PRIMITIVES: &[&str] = &[
     "View", "Text", "Input", "Scroll", "Svg", "WebView", "Video", "Image",
-    "Screen", "Stack", "Modal", "Dialog", "Overlay", "Window", "NavStack",
+    "Dialog", "Overlay", "Window", "NavStack",
     "NavPage", "GpuView", "ShaderView", "Native", "InputAccessoryView", "List", "Canvas",
 ];
 
@@ -940,7 +940,7 @@ fn primitive_events(component: &str) -> Vec<&'static str> {
         "Video" => vec!["loadStart", "load", "progress", "end", "buffer", "error"],
         "Image" => vec!["loadStart", "load", "loadEnd", "error", "progress"],
         "Native" | "GpuView" => vec!["native"],
-        "Modal" | "Dialog" => vec!["cancel"],
+        "Dialog" => vec!["cancel"],
         "Window" => return vec![],
         _ => vec![],
     };
@@ -952,14 +952,15 @@ const COMMON_PRIMITIVE_PROPS: &[&str] = &["style", "testID", "disabled", "focusa
 
 fn primitive_props(component: &str) -> &'static [&'static str] {
     match component {
+        "View" => &["sharedElement", "sharedBounds"],
         "Text" => &["text", "value"],
         "Input" => &["value", "placeholder", "masked", "multiline", "readonly", "autoFocus", "selectTextOnFocus", "caret", "autoCapitalize", "autoCorrect", "autoFill", "keyboardType", "returnKeyType", "submitBehavior"],
         "Scroll" => &["horizontal", "scrollbar", "zoom", "zoomable", "centerContent", "bouncesZoom"],
         "Svg" | "Image" => &["src", "path"],
         "WebView" => &["url", "src", "html", "baseUrl", "javaScriptEnabled", "scrollable", "userAgent", "allowOrigin", "allowNavigation", "injectedJavaScript", "injectedJavaScriptBeforeContent", "incognito", "zoomable"],
         "Video" => &["url", "src", "poster", "paused", "muted", "volume", "rate", "repeat", "controls", "progressInterval", "audioSession"],
-        "Screen" | "NavPage" => &["title", "headerVisible", "headerLargeTitle", "headerTransparent"],
-        "Modal" | "Dialog" => &["open", "animation", "presentation", "closeOnEscape", "closeOnBackdropPress"],
+        "NavPage" => &["title", "headerVisible", "headerLargeTitle", "headerTransparent"],
+        "Dialog" => &["open", "animation", "presentation", "closeOnEscape", "closeOnBackdropPress", "autoFocus"],
         "Window" => &["title", "id", "open", "width", "height"],
         "GpuView" => &["renderer", "name", "rendererName", "props"],
         "ShaderView" => &["source", "shader", "uniforms", "paused"],
@@ -1057,6 +1058,12 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
     match component {
         "View" => {
             let mut el = e::view();
+            if let Some(key) = attrs.get("sharedElement").and_then(|value| value.as_str()) {
+                el = el.shared_element(Some(std::sync::Arc::<str>::from(key)));
+            }
+            if let Some(key) = attrs.get("sharedBounds").and_then(|value| value.as_str()) {
+                el = el.shared_bounds(Some(std::sync::Arc::<str>::from(key)));
+            }
             el = apply_primitive_common(el, &ctx);
             Some(el.children(kids).into_element())
         }
@@ -1165,17 +1172,18 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             if event_allowed("error") { let sink = sink.clone(); let id = id.clone(); el = el.on_error(move |m: &str| sink(SurfaceEvent { id: id.clone(), name: "error", value: Some(serde_json::Value::String(m.to_owned())) })); }
             Some(el.into_element())
         }
-        "Screen" | "NavPage" => {
-            let mut el = e::screen();
+        "NavPage" => {
+            let mut el = nsh_base::nav_page();
             if let Some(title) = attrs.get("title").and_then(|v| v.as_str()) { el = el.title(SharedString::from(title.to_owned())); }
             el = el.header_visible(get_bool("headerVisible", true)).header_large_title(get_bool("headerLargeTitle", false)).header_transparent(get_bool("headerTransparent", false));
             Some(apply_primitive_common(el, &ctx).children(kids).into_element())
         }
-        "Stack" | "NavStack" => { let mut el = e::stack(); el = apply_primitive_common(el, &ctx); Some(el.children(kids).into_element()) }
-        "Modal" | "Dialog" => {
+        "NavStack" => { let mut el = nsh_base::nav_stack(); el = apply_primitive_common(el, &ctx); Some(el.children(kids).into_element()) }
+        "Dialog" => {
             if !get_bool("open", true) { return Some(e::view().into_element()); }
-            let mut el = e::modal().close_on_escape(get_bool("closeOnEscape", true))
-                .close_on_backdrop_press(get_bool("closeOnBackdropPress", true));
+            let mut el = nsh_base::dialog().close_on_escape(get_bool("closeOnEscape", true))
+                .close_on_backdrop_press(get_bool("closeOnBackdropPress", true))
+                .auto_focus(get_bool("autoFocus", true));
             enum_prop!(el, "animation", animation, nsh_core::ModalAnimation);
             enum_prop!(el, "presentation", presentation, nsh_core::ModalPresentation);
             if event_allowed("cancel") { let sink = sink.clone(); let id = id.clone(); el = el.on_cancel(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "cancel", value: None })); }

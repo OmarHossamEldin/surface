@@ -1,7 +1,7 @@
 # nsh-backend
 
-SurfacePHP → native [NSH 0.8.1](https://github.com/longbridge/nsh) rendering, pinned
-to upstream commit `98b97b1cca7ee1a316e22747458d11c112b44c47` (`rev`; no JS).
+SurfacePHP → native [NSH 0.9.0](https://github.com/longbridge/nsh) rendering, pinned
+to upstream commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0` (`rev`; no JS).
 
 ## Public interface (unchanged)
 
@@ -124,7 +124,7 @@ clock instead of the visible application window.
   services, including theme changes.
 - Native `data-*` not emitted; `testID` only (`data.testid`).
 - Canvas exposes declarative drawing commands. `ShaderView` accepts shader
-  source and uniforms; `GpuView` requires a registered renderer. NSH 0.8.1
+  source and uniforms; `GpuView` requires a registered renderer. NSH 0.9.0
   currently ignores `MountItem::GpuView` on Android and Windows.
 - Generic leaf components retain their mounted owner across prop updates.
   Generic components with children or slots and core primitives still use

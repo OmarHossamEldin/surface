@@ -39,7 +39,7 @@ through NSH, and package applications with an embedded PHP runtime.
 
 ## Features
 
-- **Native UI:** 121 NSH components, themes, animation, Canvas and native events.
+- **Native UI:** 118 NSH 0.9 components, themes, animation, Canvas and native events.
 - **Embedded PHP:** packaged applications do not require system PHP.
 - **Reactive state:** Signals, keyed rendering and state-preserving desktop live reload.
 - **Surface Go:** preview native PHP applications on Android without rebuilding the APK.

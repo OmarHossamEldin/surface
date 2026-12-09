@@ -45,8 +45,8 @@ case "$profile" in
 esac
 
 # NSH (not Makepad). Pinned to the same revision SurfacePHP builds against.
-nsh="${NSH_SOURCE:-$root/.surface/nsh-98b97b1}"
-nsh_rev=98b97b1cca7ee1a316e22747458d11c112b44c47
+nsh="${NSH_SOURCE:-$root/.surface/nsh-24aaed6}"
+nsh_rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0
 if [[ ! -d "$nsh" ]]; then
     git clone --depth 1 --no-checkout https://github.com/longbridge/nsh.git "$nsh"
     git -C "$nsh" fetch --depth 1 origin "$nsh_rev"

@@ -1,8 +1,8 @@
 # NSH migration report — platform packaging (platform/ + scripts/)
 
 Historical report for the initial migration to the 0.8.0 development
-revision. The current dependency pin is the official v0.8.1 release
-(`98b97b1cca7ee1a316e22747458d11c112b44c47`).
+revision. The current dependency pin is the official v0.9.0 release
+(`24aaed6cad66d4456cbaae5145694dd9c1aafae0`).
 
 Scope: packaging/build scripts only. **No edits** to root `Cargo.toml`, `Cargo.lock`,
 `runtime/`, or `nsh-backend/`. Runtime API coordination is in §4.

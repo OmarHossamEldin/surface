@@ -171,6 +171,7 @@ usage() {
     Uses the installed Android template, or the source build as a fallback.
     Set SURFACE_ANDROID_FORCE_SOURCE=1 to force the source build.
   surface --version
+  surface --nsh-api                        Inspect the native NSH API catalog
   surface update [version] [--check|--rollback]
                                            Update SDK or restore previous version
   surface go [project] [--host IP] [--port PORT]
@@ -181,6 +182,11 @@ EOF
 case "${1:-help}" in
     --version)
         echo "SurfacePHP $(cat "$root/sdk-version" 2>/dev/null || echo '0.1.0')"
+        ;;
+    --nsh-api|--nsh-components)
+        [[ $# -eq 1 ]] || fail "Unexpected catalog arguments"
+        export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        exec "$root/surface.bin" "$1"
         ;;
     update|upgrade)
         shift
