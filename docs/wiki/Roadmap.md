@@ -33,6 +33,7 @@ Source is hosted in private repositories. No public SDK release has been publish
 ## 0.1.2 — Platform verification
 
 - [x] Run macOS and iOS CI, fix build failures and validate Apple native samples ([successful run](https://github.com/SurfacePHP/surface/actions/runs/48234215737)).
+- [x] Build Android ARM64/x86_64 APK on GitHub Actions and verify emulator touch and background/resume behavior ([build](https://github.com/SurfacePHP/surface/actions/runs/48243081257), [successful emulator retry](https://github.com/SurfacePHP/surface/actions/runs/48256113778)).
 - [ ] Validate native applications on physical iOS devices.
 - [ ] Validate Windows installer, packaging, reload and updater on the actual target.
 - [ ] Verify Android ARM64 hardware, including large-file streaming and plugin cancellation.
