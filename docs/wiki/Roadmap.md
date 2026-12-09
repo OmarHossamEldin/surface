@@ -22,6 +22,7 @@ Source is hosted in private repositories. No public SDK release has been publish
 ## 0.1.1 — First installable preview
 
 - [ ] Publish private Linux SDK archive, installer manifest and release index.
+- [x] Build private Linux, Windows and macOS SDK artifacts with installer manifests in GitHub Actions ([desktop CI](https://github.com/SurfacePHP/surface/actions/runs/48238711730), [Apple CI](https://github.com/SurfacePHP/surface/actions/runs/48234215737)).
 - [ ] Validate installation and rollback against hosted artifacts on a clean machine.
 - [ ] Publish signed development APK and document installation of Surface Go.
 - [ ] Tag compatible SDK, Go and plugin versions; document private Composer installation.

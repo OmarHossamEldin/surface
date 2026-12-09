@@ -65,6 +65,10 @@ optional Surface Go job, configure `SURFACE_REPO_READ_TOKEN` with read-only
 Contents access to the SDK, Go and twelve plugin repositories. The standard
 native jobs do not require cross-repository credentials.
 
+Android emulator-only retries can reuse APK artifacts from an earlier
+successful build job by providing its run ID as `apk_run_id`. Leave it empty
+for a fresh build and test run.
+
 ```sh
 composer test
 bash tests/cli.sh dist/surface-sdk-release/surface
