@@ -61,14 +61,20 @@ def main():
     def wait_for_count(count, name, timeout=35):
         deadline = time.monotonic() + timeout
         last_words = []
+        previous = None
         while time.monotonic() < deadline:
             rows = capture(name)
             last_words = [row["text"] for row in rows]
+            center = None
             if re.search(rf"\bcount\s*:\s*{count}\b", " ".join(last_words), re.IGNORECASE):
                 button = next((row for row in rows if row["text"].casefold() == "increment"), None)
                 if button:
-                    return (int(button["left"]) + int(button["width"]) // 2,
-                            int(button["top"]) + int(button["height"]) // 2)
+                    center = (int(button["left"]) + int(button["width"]) // 2,
+                              int(button["top"]) + int(button["height"]) // 2)
+                    # System bar insets can move the button after the first frame.
+                    if center == previous:
+                        return center
+            previous = center
             time.sleep(0.5)
         raise RuntimeError(f"Count {count} not visible; last OCR: {last_words}")
 
