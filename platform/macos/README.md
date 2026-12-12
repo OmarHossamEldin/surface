@@ -24,11 +24,11 @@ prefix for each host architecture. It enables the Embed shared SAPI plus PHP
 CLI with minimal built-in modules (including JSON, ctype and session). This
 does not provide the full Linux SDK extension set (e.g. PDO/SQLite, curl, XML,
 OpenSSL, mbstring, intl). It intentionally uses no Homebrew dependencies.
-NSH and Rust dependencies come from the locked Cargo dependency graph; no Makepad.
+NSH and Rust dependencies come from the locked Cargo dependency graph.
 
 The SDK is created at `dist/surface-sdk-macos-arm64` or
 `dist/surface-sdk-macos-x86_64`. The template includes a native `.app`, PHP
-CLI, `libphp.dylib`, SDK source and project template (NSH renders from embedded resources; no Makepad resources).
+CLI, `libphp.dylib`, SDK source and project template.
 The linker uses `@rpath/libphp.dylib` and
 `@executable_path/../Frameworks`; the SDK builder checks the native architecture,
 rejects non-system dylib dependencies and ad-hoc signs the native binaries
@@ -83,7 +83,7 @@ implemented by this SDK.
 - PHP's [Embed SAPI configure](https://github.com/php/php-src/blob/php-8.5.12/sapi/embed/config.m4)
   and [Makefile.global](https://github.com/php/php-src/blob/php-8.5.12/build/Makefile.global)
   define the Darwin `libphp.dylib` target and install name.
-- NSH `nsh-platform-macos` `run_app` is called on the main thread; no `MAKEPAD=apple_bundle`, no Makepad resource bundle, no Makepad `NSBundle.resourcePath` assets.
+- NSH `nsh-platform-macos` `run_app` is called on the main thread.
 - Apple documentation:
   [Placing content in a bundle](https://developer.apple.com/documentation/xcode/placing-content-in-a-bundle),
   [run-path dependent libraries](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/DynamicLibraries/100-Articles/RunpathDependentLibraries.html),

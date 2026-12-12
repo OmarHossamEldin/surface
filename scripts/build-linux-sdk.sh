@@ -3,6 +3,7 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 prefix="${SURFACE_PHP_PREFIX:-$root/.surface/runtime}"
 profile="${SURFACE_PROFILE:-release}"
+[[ "$profile" =~ ^[[:alnum:]_-]+$ ]] || { echo "Invalid SDK profile" >&2; exit 1; }
 destination="$root/dist/surface-sdk-$profile"
 cache="$(realpath -m -- "${SURFACE_PLUGIN_CACHE:-$root/.surface/plugins}")"
 
@@ -19,6 +20,10 @@ if [[ "$profile" == dev ]]; then
     binary="$root/target/debug/surface"
 fi
 
+mkdir -p "$root/dist"
+output="$destination"
+destination="$(mktemp -d "$root/dist/.sdk.XXXXXXXX")"
+trap 'rm -rf -- "$destination"' EXIT
 mkdir -p "$destination/lib" "$destination/sdk"
 install -m 755 "$binary" "$destination/surface.bin"
 install -m 755 "$(dirname "$binary")/surface-web" "$destination/surface-web.bin"
@@ -31,11 +36,6 @@ if [[ "$profile" == release ]]; then
     strip --strip-debug "$destination/php.bin"
 fi
 python3 "$root/scripts/stage-php-sdk.py" "$root" "$destination/sdk"
-# These files were emitted by older SDK builds; do not expose the removed
-# APIs when updating an existing generated SDK directory.
-rm -f -- "$destination/sdk/src/StyleResolver.php" "$destination/sdk/src/ColorSchemeProvider.php" \
-    "$destination/sdk/src/LiveWidget.php" "$destination/sdk/src/Shader.php"
-rm -rf -- "$destination/makepad-resources"
 install -m 644 "$root/runtime/web-router.php" "$destination/sdk/web-router.php"
 cp -a "$root/templates" "$destination/"
 install -m 755 "$root/scripts/surface-cli.sh" "$destination/surface"
@@ -61,4 +61,8 @@ php_license="${SURFACE_PHP_LICENSE:-$root/.surface/php-8.5.12/source/LICENSE}"
 if [[ -f "$php_license" ]]; then
     install -m 644 "$php_license" "$destination/PHP-LICENSE"
 fi
-echo "SDK installed at $destination/surface"
+chmod 755 "$destination"
+rm -rf -- "$output"
+mv -- "$destination" "$output"
+trap - EXIT
+echo "SDK installed at $output/surface"

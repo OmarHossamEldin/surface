@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Android packaging on the NSH backend. No Makepad.
+# Android packaging on the NSH backend.
 #
-# Native runtime requirements (see platform/NSH-MIGRATION-REPORT.md):
+# Native runtime requirements:
 #   * SurfacePHP runtime built as a cdylib that links nsh-platform-android.
 #   * libnsh.so per ABI providing NSH's com.longbridge.nsh.Native JNI AND
 #     SurfacePHP's own JNI:
@@ -44,7 +44,7 @@ case "$profile" in
     *) echo "Unsupported Android build profile: $profile" >&2; exit 1 ;;
 esac
 
-# NSH (not Makepad). Pinned to the same revision SurfacePHP builds against.
+# Pinned to the same NSH revision SurfacePHP builds against.
 nsh="${NSH_SOURCE:-$root/.surface/nsh-24aaed6}"
 nsh_rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0
 if [[ ! -d "$nsh" ]]; then
@@ -83,7 +83,6 @@ for license in "$root"/.surface/android/php-8.5.12/*/source.*/LICENSE; do
         break
     fi
 done
-# NSH Android ships no Makepad-style resource tree; fonts/assets are embedded.
 # Carry NSH's license if present.
 if [[ -f "$nsh/LICENSE-APACHE" ]]; then cp "$nsh/LICENSE-APACHE" "$stage/assets/NSH-LICENSE"; fi
 
@@ -106,7 +105,7 @@ for abi in "${abis[@]}"; do
     ANDROID_NDK_HOME="$ndk" python3 "$root/platform/android/verify-php-symbols.py" "$abi" "$prefix/lib/libphp.so"
     compiler="$llvm/${target}33-clang"
     key="${target//-/_}"
-    # Build the SurfacePHP runtime as an NSH Android cdylib. No Makepad patching.
+    # Build the SurfacePHP runtime as an NSH Android cdylib.
     env PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
         "CC_$key=$compiler" "AR_$key=$llvm/llvm-ar" "CARGO_TARGET_${key^^}_LINKER=$compiler" \
         CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}" \
@@ -126,7 +125,7 @@ for abi in "${abis[@]}"; do
         JNI_OnLoad; do
         if ! grep -q "$symbol" <<<"$info"; then
             echo "libnsh.so ($abi) is missing required JNI symbol: $symbol" >&2
-            echo "SurfacePHP runtime must link nsh-platform-android and export SurfacePHP NSH JNI; see platform/NSH-MIGRATION-REPORT.md" >&2
+            echo "SurfacePHP runtime must link nsh-platform-android and export SurfacePHP NSH JNI" >&2
             exit 1
         fi
     done
@@ -135,7 +134,7 @@ for abi in "${abis[@]}"; do
     fi
 done
 
-# NSH Android has no resource tree; package without -S. Generate no Makepad R.java.
+# NSH embeds its assets; package without -S.
 plugin_sources=()
 if [[ -d "$stage/plugin-java" ]]; then
     mapfile -d '' plugin_sources < <(find "$stage/plugin-java" -type f -name '*.java' -print0)

@@ -12,4 +12,3 @@ License; see [Liberation-LICENSE.txt](Liberation-LICENSE.txt) and the
 [upstream project](https://github.com/liberation-fonts/liberation-fonts).
 
 Static instances and subsets were generated using FontTools 4.69.1.
-Makepad's existing CJK and emoji resources supply glyph fallbacks.

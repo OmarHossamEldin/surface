@@ -50,7 +50,7 @@ SurfacePHP.app/
     ...
 ```
 
-NSH renders from its own embedded resources; no Makepad `makepad/.../resources` tree is staged.
+NSH renders from its own embedded resources.
 
 Simulator bundles are ad-hoc signed. Select and boot a simulator first:
 
@@ -66,11 +66,11 @@ Test that the counter renders, increments twice, resumes after backgrounding, an
 
 ## Lifecycle and sandbox
 
-Mobile startup runs SurfacePHP on NSH: `nsh_platform_ios::run_app(AppSource::Rust, ...)` is called on the main thread with no desktop arguments; it drives UIKit's `UIApplicationMain`. No Makepad `gui::app_main()`. Surface loads the PHP entry beside the executable. The bundle is read-only; applications should use `SURFACE_DATA_DIR` for writes (`~/Library/Application Support/SurfacePHP` on iOS; `~/Library/Caches/SurfacePHP` on tvOS, where the OS can purge files). Backgrounding is not a guaranteed shutdown notification. PHP state is in-memory during a process lifetime and applications must persist important data explicitly. No runtime JIT, downloaded executable PHP code, arbitrary child processes, or standalone dynamically loaded plugin libraries are supported by this recipe. App Store distribution requires separate review of the bundled interpreted code, entitlements, privacy manifests, icons, launch assets and platform interaction.
+Mobile startup runs SurfacePHP on NSH: `nsh_platform_ios::run_app(AppSource::Rust, ...)` is called on the main thread with no desktop arguments; it drives UIKit's `UIApplicationMain`. Surface loads the PHP entry beside the executable. The bundle is read-only; applications should use `SURFACE_DATA_DIR` for writes (`~/Library/Application Support/SurfacePHP` on iOS; `~/Library/Caches/SurfacePHP` on tvOS, where the OS can purge files). Backgrounding is not a guaranteed shutdown notification. PHP state is in-memory during a process lifetime and applications must persist important data explicitly. No runtime JIT, downloaded executable PHP code, arbitrary child processes, or standalone dynamically loaded plugin libraries are supported by this recipe. App Store distribution requires separate review of the bundled interpreted code, entitlements, privacy manifests, icons, launch assets and platform interaction.
 
 ## Primary references
 
-- NSH [nsh-platform-ios] is the UIKit backend: `nsh_platform_ios::run_app`, main-thread launch, no Makepad resource tree. See platform/NSH-MIGRATION-REPORT.md.
+- `nsh-platform-ios` is the UIKit backend.
 - PHP [8.5.12 embed SAPI configuration](https://github.com/php/php-src/blob/php-8.5.12/sapi/embed/config.m4), [configure checks including Mach-O fibers](https://github.com/php/php-src/blob/php-8.5.12/configure.ac), and [release source](https://www.php.net/distributions/php-8.5.12.tar.xz).
 - Rust [iOS support](https://doc.rust-lang.org/rustc/platform-support/apple-ios.html) and [tvOS support](https://doc.rust-lang.org/rustc/platform-support/apple-tvos.html).
 - Apple [bundle structures](https://developer.apple.com/library/archive/documentation/CoreFoundation/Conceptual/CFBundles/BundleTypes/BundleTypes.html), [app lifecycle](https://developer.apple.com/documentation/uikit/managing-your-app-s-life-cycle), [tvOS storage](https://developer.apple.com/library/archive/documentation/General/Conceptual/AppleTV_PG/), and [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).

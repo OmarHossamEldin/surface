@@ -3,7 +3,7 @@
 SurfacePHP has an experimental Android APK build for arm64-v8a and x86_64.
 The APK is built, statically verified and interactively tested on Android 15
 x86_64 and a physical Android 16 ARM64 phone.
-The Android runtime uses the same PHP bridge as desktop, rendered by the NSH Android backend (`nsh-platform-android`, `libnsh.so`, `com.longbridge.nsh`); no Makepad.
+The Android runtime uses the same PHP bridge as desktop, rendered by the NSH Android backend (`nsh-platform-android`, `libnsh.so`, `com.longbridge.nsh`).
 
 ## Build embedded PHP
 
@@ -102,11 +102,10 @@ excluding `.git`, `.env`, `.env.*`, and top-level `dist`, `build`, `target` and
 `.surface` outputs. Symlinks are rejected. Empty directories are not packaged.
 
 The script uses the pinned NSH revision (`nsh-platform-android`,
-`com.longbridge.nsh`, `libnsh.so`); it clones NSH (not Makepad) into
+`com.longbridge.nsh`, `libnsh.so`); it clones NSH into
 `.surface/nsh-24aaed6` or accepts an existing checkout via `NSH_SOURCE`.
 It compiles the Rust library with the correct NDK target linker and PHP
-headers for each ABI. No Makepad checkout, patch, resource tree or
-`dev.makepad.android` Java is used, and neither the desktop `Cargo.lock`
+headers for each ABI. Neither the desktop `Cargo.lock`
 nor the global Cargo registry is modified.
 
 The APK includes native `libnsh.so` (SurfacePHP plus the NSH Android
@@ -115,7 +114,7 @@ application PHP/SDK files. `SurfaceActivity` extracts the PHP files to the
 private cache directory before PHP/NSH starts its native render thread, then
 hands NSH the live `NshView` handle and staged `app.php` entry; the Android
 startup handler then opens that extracted file. Desktop CLI startup remains
-unchanged. Required JNI symbols are verified; see platform/NSH-MIGRATION-REPORT.md. The bootstrap sets `SURFACE_AUTOLOAD` to the bundled SDK loader and
+unchanged. Required JNI symbols are verified. The bootstrap sets `SURFACE_AUTOLOAD` to the bundled SDK loader and
 changes the working directory to the application directory. Cache contents are
 not durable application storage. Use `getenv('SURFACE_DATA_DIR')` for the
 application's private persistent Android files directory. The activity uses

@@ -29,8 +29,7 @@ projects. `build` creates a portable application folder with `run.cmd`,
 the required runtime libraries and the project source and dependencies.
 Projects with Composer-installed native plugins require Python 3 on the
 SDK machine to stage their Windows DLLs from the `windows/x64` cache.
-NSH renders from embedded resources; no Makepad `makepad-resources` or
-`SURFACE_MAKEPAD_PACKAGE_DIR` is shipped, so the target machine does not need Rust or
+NSH renders from embedded resources. The target machine does not need Rust or
 the original Cargo registry.
 
 ## PHP evidence
@@ -58,7 +57,7 @@ $ llvm-nm php8embed.lib | grep ' [TD] php_embed_'
 
 The development ZIP contains the corresponding `sapi/embed/php_embed.h`
 and `php8.lib`; the build links `php8embed.lib` from the runtime ZIP.
-NSH `nsh-platform-windows` provides the Win32 / Direct3D backend; no Makepad. The SDK builds only
+NSH `nsh-platform-windows` provides the Win32 / Direct3D backend. The SDK builds only
 the Native runtime; the Web backend requires a separate WebView2
 implementation.
 

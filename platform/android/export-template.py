@@ -13,7 +13,7 @@ manifest = pathlib.Path(sys.argv[4] if len(sys.argv) > 4 else sys.argv[-1])
 core = {
     f"lib/{abi}/{library}"
     for abi in ("arm64-v8a", "x86_64")
-    for library in ("libnsh.so", "libphp.so")  # NSH Android backend (no Makepad)
+    for library in ("libnsh.so", "libphp.so")
 }
 licenses = {
     "assets/SurfacePHP-LICENSE",

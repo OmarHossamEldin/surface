@@ -73,7 +73,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk, tempfile.TemporaryDirectory() as direc
             if library == "libnsh.so":
                 assert "libphp.so" in needed, f"{entry} does not link libphp.so"
                 assert "JNI_OnLoad" in info, f"{entry} missing JNI_OnLoad"
-                # NSH Android backend + SurfacePHP NSH JNI (see platform/NSH-MIGRATION-REPORT.md).
+                # NSH Android backend + SurfacePHP NSH JNI.
                 assert "Java_com_longbridge_nsh_Native_create" in info, f"{entry} missing NSH Native.create JNI"
                 assert "Java_dev_surfacephp_app_SurfaceActivity_nativeInstallPluginHost" in info, f"{entry} missing SurfacePHP nativeInstallPluginHost JNI"
                 assert "Java_dev_surfacephp_app_SurfaceActivity_startSurface" in info, f"{entry} missing SurfacePHP startSurface JNI"

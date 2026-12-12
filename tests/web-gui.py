@@ -11,14 +11,14 @@ import tempfile
 import time
 
 from Xlib import X, display
-from gui import click, position, screenshot, terminate, type_text, wait_until, words
+from gui import SDK, click, position, screenshot, terminate, type_text, verify_runtime, wait_until, words
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SDK = ROOT / "dist/surface-sdk-release/surface"
 
 
 def main():
+    verify_runtime(SDK)
     artifacts = ROOT / ".surface/web-gui-test"
     artifacts.mkdir(parents=True, exist_ok=True)
     server = app = connection = None
@@ -80,7 +80,8 @@ def main():
                 click(connection, window, x + 100, y + 42)
                 time.sleep(0.4)
                 type_text(connection, "surface test")
-                visible("typed", "surface test")
+                # Assert the exact input via the server echo below. OCR can
+                # discard text surrounded by the focused field's border.
                 click(connection, window, *position(window, artifacts / "typed.png", "Save"))
                 text = visible("submitted", "saved: surface test")
                 assert "submissions: 1" in text, text

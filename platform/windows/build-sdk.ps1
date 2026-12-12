@@ -40,6 +40,9 @@ try {
     Pop-Location
 }
 
+if (Test-Path -LiteralPath $destination) {
+    Remove-Item -LiteralPath $destination -Recurse -Force
+}
 New-Item -ItemType Directory -Force "$destination/sdk", "$destination/ext" | Out-Null
 Copy-Item "$root/target/$target/$buildProfile/surface.exe" "$destination/surface-native.exe" -Force
 Copy-Item "$root/target/$target/$buildProfile/surface-app.exe" "$destination/surface-app.exe" -Force
@@ -51,10 +54,6 @@ foreach ($extension in $extensions) {
 }
 python "$root/scripts/stage-php-sdk.py" "$root" "$destination/sdk"
 if ($LASTEXITCODE -ne 0) { throw 'Could not stage PHP SDK dependencies.' }
-foreach ($legacy in @('StyleResolver.php', 'ColorSchemeProvider.php', 'LiveWidget.php', 'Shader.php')) {
-    Remove-Item -LiteralPath "$destination/sdk/src/$legacy" -Force -ErrorAction SilentlyContinue
-}
-Remove-Item -LiteralPath "$destination/makepad-resources" -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item "$root/templates" $destination -Recurse -Force
 Copy-Item "$root/scripts/stage-plugins.py" $destination -Force
 Copy-Item "$root/scripts/watch-project.py" $destination -Force

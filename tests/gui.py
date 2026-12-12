@@ -18,7 +18,15 @@ from Xlib.ext import xtest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SDK = ROOT / "dist/surface-sdk-release/surface"
+SDK = Path(os.environ.get("SURFACE_SDK", ROOT / "dist/surface-sdk-release/surface")).resolve()
+
+
+def verify_runtime(binary):
+    catalog = json.loads(subprocess.check_output([binary, "--nsh-api"], timeout=15))
+    names = {component["name"] for component in catalog["components"]}
+    if not {"NavStack", "NavPage", "Dialog", "List"} <= names:
+        raise RuntimeError(f"Expected an NSH 0.9 runtime: {binary}")
+    print(f"NSH runtime: {binary} ({len(names)} components)")
 
 
 def wait_until(predicate, timeout=8):
@@ -176,6 +184,7 @@ def main():
         environment = {**os.environ, "DISPLAY": name, "XAUTHORITY": str(authority),
                        "GDK_BACKEND": "x11", "XDG_DATA_HOME": str(private / "data")}
         runtime = os.environ.get("SURFACE_RUNTIME")
+        verify_runtime(SDK if os.environ.get("SURFACE_RELOAD_ONLY") == "1" else runtime or SDK)
 
         def launch(entry):
             command = [runtime, str(entry)] if runtime else [str(SDK), "run", str(entry.parent)]
@@ -218,8 +227,7 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
 ], padding: 24), 'Surface Reload', 480, 320);
 """
                 entry.write_text(source)
-                sdk = Path(os.environ.get("SURFACE_SDK", str(SDK)))
-                app = subprocess.Popen([str(sdk), "run", str(project)], env=environment,
+                app = subprocess.Popen([str(SDK), "run", str(project)], env=environment,
                                        stdout=app_log, stderr=subprocess.STDOUT)
                 def contains(text, artifact):
                     window = find_window("Surface Reload")

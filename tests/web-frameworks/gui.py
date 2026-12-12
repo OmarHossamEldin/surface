@@ -14,13 +14,13 @@ from Xlib import X, display
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
-from gui import click, position, screenshot, terminate, wait_until, words
+from gui import SDK, click, position, screenshot, terminate, verify_runtime, wait_until, words
 
-SDK = ROOT / "dist/surface-sdk-release/surface"
 FIXTURES = ROOT / ".surface/web-framework-fixtures"
 
 
 def main():
+    verify_runtime(SDK)
     artifacts = ROOT / ".surface/web-framework-gui"
     artifacts.mkdir(parents=True, exist_ok=True)
     server = app = connection = None
