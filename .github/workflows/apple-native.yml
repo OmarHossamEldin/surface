@@ -2,6 +2,26 @@ name: Apple native SDK smoke
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Cargo.*'
+      - 'build.rs'
+      - 'composer.*'
+      - 'autoload.php'
+      - 'runtime/**'
+      - 'src/**'
+      - 'nsh-backend/**'
+      - 'platform/apple/**'
+      - 'platform/macos/**'
+      - 'scripts/**'
+      - 'templates/**'
+      - 'tests/runtime/**'
+      - 'tests/sdk-release.py'
+      - '.github/workflows/apple-native.yml'
+
+concurrency:
+  group: apple-native-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -59,6 +79,7 @@ jobs:
             *) exit 1 ;;
           esac
           python3 scripts/package-sdk-release.py "dist/surface-sdk-macos-$arch" "$target" artifacts/release
+          python3 tests/sdk-release.py "dist/surface-sdk-macos-$arch" artifacts/release
       - uses: actions/upload-artifact@v4
         if: always()
         with:

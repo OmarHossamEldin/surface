@@ -73,6 +73,15 @@ Source is hosted in private repositories. No public SDK release has been publish
 
 **Gate:** developers can use the same PHP preview workflow on supported Android and iOS devices, without rebuilding the client for ordinary PHP edits.
 
+## 0.8.0 — Private beta
+
+- [ ] Invite developers to install versioned SDK, Go and plugin builds without a source checkout.
+- [ ] Verify upgrade and rollback between two hosted versions on each supported desktop.
+- [ ] Run native, Web Mode and plugin acceptance scenarios against the proposed support matrix, including physical phones.
+- [ ] Record known limitations, triage beta feedback and assign release blockers.
+
+**Gate:** invited developers can build, preview, package and update a sample app using the documented workflow.
+
 ## 0.9.0 — Public beta
 
 - [ ] Publish repositories, documentation, SDK downloads and versioned Composer packages.

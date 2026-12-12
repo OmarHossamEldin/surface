@@ -50,15 +50,17 @@ can run without an installed PHP interpreter or Rust toolchain.
 ## Verification
 
 GitHub Actions runs the PHP checks on pushes and pull requests. Native SDK
-verification can also be started manually from the Actions tab:
+verification runs on relevant pull requests or manually from the Actions tab:
 
 | Workflow | Checks and artifacts |
 | --- | --- |
 | PHP tests | PHP 8.4/8.5, PHPUnit, Mago |
-| Native SDK verification | Linux Rust tests, embedded SDK, Xvfb native smoke, installer/updater and CLI; Windows SDK and embedded CLI |
+| Native SDK verification | Linux Rust tests, Xvfb, installer and standalone Web Mode bundle; Linux and Windows native windows, CLI and SDK archives |
 | Apple native SDK smoke | macOS native window and iOS simulator smoke; macOS SDK archive |
 | Android native verification | Both Android ABIs, emulator touch and lifecycle tests; optional Surface Go pairing and reload |
 
+Each desktop job upgrades a disposable SDK with a simulated older version
+from the generated ZIP, checks its native catalog and template, then rolls back.
 SDK archives include a SHA-256 installer manifest and a target-specific release
 index. They are private Actions artifacts, not published releases. To test the
 optional Surface Go job, configure `SURFACE_REPO_READ_TOKEN` with read-only

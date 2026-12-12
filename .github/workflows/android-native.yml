@@ -1,6 +1,20 @@
 name: Android native verification
 
 on:
+  pull_request:
+    paths:
+      - 'Cargo.*'
+      - 'build.rs'
+      - 'composer.*'
+      - 'autoload.php'
+      - 'runtime/**'
+      - 'src/**'
+      - 'nsh-backend/**'
+      - 'platform/android/**'
+      - 'scripts/**'
+      - 'templates/**'
+      - 'tests/*android*'
+      - '.github/workflows/android-native.yml'
   workflow_dispatch:
     inputs:
       surface_go:
@@ -11,6 +25,10 @@ on:
         description: Optional previous run ID to retry emulator tests using its APK artifacts
         type: string
         default: ''
+
+concurrency:
+  group: android-native-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'src/**'
+      - 'autoload.php'
+      - 'composer.*'
+      - 'templates/**'
+      - 'tests/**'
+      - 'build.rs'
       - 'runtime/**'
       - 'nsh-backend/**'
       - 'platform/**'
@@ -84,9 +90,11 @@ jobs:
       - name: Package and test installation
         run: |
           python3 scripts/package-sdk-release.py dist/surface-sdk-release linux-x64 artifacts/release
+          python3 tests/sdk-release.py dist/surface-sdk-release artifacts/release
           SURFACE_RELEASE_BASE="file://$PWD/artifacts/release" \
             SURFACE_INSTALL_DIR="$RUNNER_TEMP/installed-sdk" sh installer/install.sh
           bash tests/cli.sh "$RUNNER_TEMP/installed-sdk/surface"
+          bash tests/web-cli.sh "$RUNNER_TEMP/installed-sdk/surface"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -116,9 +124,34 @@ jobs:
           $sdk = "$PWD/dist/surface-sdk-windows-x64-release"
           & "$sdk/surface.cmd" check templates
           if ($LASTEXITCODE -ne 0) { throw 'Native CLI check failed' }
-      - name: Package SDK
-        run: python scripts/package-sdk-release.py dist/surface-sdk-windows-x64-release windows-x64 artifacts/release
+      - name: Package SDK and verify ZIP update and rollback
+        run: |
+          python scripts/package-sdk-release.py dist/surface-sdk-windows-x64-release windows-x64 artifacts/release
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+          python tests/sdk-release.py dist/surface-sdk-windows-x64-release artifacts/release
+      - name: Test native classes and animation in a Windows window
+        run: |
+          $env:SURFACE_DATA_DIR = "$env:RUNNER_TEMP/surface-smoke"
+          New-Item -ItemType Directory $env:SURFACE_DATA_DIR | Out-Null
+          $result = "$env:SURFACE_DATA_DIR/surface-native-smoke.json"
+          $app = Start-Process powershell.exe -PassThru -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+            'dist/surface-sdk-windows-x64-release/surface.ps1', 'run', 'tests/runtime/apple', '-NoReload'
+          ) -RedirectStandardOutput artifacts/windows.log -RedirectStandardError artifacts/windows-error.log
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              if ((Test-Path $result) -and (Get-Item $result).Length) { break }
+              if ($app.HasExited) { throw 'Application exited before smoke test completion' }
+              Start-Sleep 1
+            }
+            Copy-Item $result artifacts/windows-result.json -ErrorAction Stop
+            python -c 'import json; x=json.load(open("artifacts/windows-result.json")); assert x == {"ok": True, "platform": "windows", "classCount": 1, "animation": True}, x'
+            if ($LASTEXITCODE -ne 0) { throw 'Windows smoke result mismatch' }
+          } finally {
+            if (!$app.HasExited) { $app.Kill($true) }
+          }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: windows-sdk
           path: artifacts/
