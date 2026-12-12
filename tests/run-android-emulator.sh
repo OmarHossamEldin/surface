@@ -24,6 +24,11 @@ partition=()
 if [[ -n "${SURFACE_ANDROID_PARTITION_MB:-}" ]]; then
     partition=(-partition-size "$SURFACE_ANDROID_PARTITION_MB")
 fi
+data=""
+if [[ "${SURFACE_ANDROID_EPHEMERAL:-0}" == 1 ]]; then
+    data="$(mktemp -d "$work/emulator-data.XXXXXXXX")"
+    partition+=(-data "$data/userdata-qemu.img" -cache "$data/cache.img")
+fi
 "$sdk/emulator/emulator" -avd SurfacePHP_MVP -port 5560 -no-window \
     -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot \
     "${partition[@]}" -no-metrics \
@@ -33,6 +38,9 @@ cleanup() {
     if kill -0 "$pid" 2>/dev/null; then
         adb -P "$port" -s "$serial" emu kill >/dev/null 2>&1 || kill "$pid" 2>/dev/null || true
         wait "$pid" || true
+    fi
+    if [[ -n "${data:-}" && "$data" == "$work"/emulator-data.???????? ]]; then
+        rm -rf -- "$data"
     fi
 }
 trap cleanup EXIT

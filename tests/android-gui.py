@@ -25,10 +25,13 @@ def main():
     args.artifacts.mkdir(parents=True, exist_ok=True)
 
     def adb(*command, binary=False):
-        return subprocess.run(
+        result = subprocess.run(
             ["adb", "-P", str(args.port), "-s", args.serial, *command],
-            capture_output=True, text=not binary, check=True,
-        ).stdout
+            capture_output=True, text=not binary,
+        )
+        if result.returncode:
+            raise RuntimeError(f"ADB {command[0]} failed: {result.stderr or result.stdout}")
+        return result.stdout
 
     def capture(name):
         path = args.artifacts / f"{name}.png"
