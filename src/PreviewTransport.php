@@ -46,6 +46,7 @@ final readonly class PreviewTransport
                     $this->endpoint,
                     [
                         'Content-Type' => 'application/json',
+                        'Surface-Preview-Protocol' => '1',
                         'Authorization' => 'Bearer ' . $this->token,
                     ],
                     json_encode($payload, JSON_THROW_ON_ERROR),
@@ -57,6 +58,16 @@ final readonly class PreviewTransport
         $stream = $response->getBody();
         $body = '';
         try {
+            if ($response->getStatusCode() === 401) {
+                throw new RuntimeException('Pairing expired or invalid. Get a new token from surface go.');
+            }
+            if (
+                $response->getStatusCode() === 426
+                || $response->hasHeader('Surface-Preview-Protocol')
+                && $response->getHeaderLine('Surface-Preview-Protocol') !== '1'
+            ) {
+                throw new RuntimeException('Incompatible preview protocol. Update Surface Go and the SDK.');
+            }
             if ($response->getStatusCode() !== 200) {
                 throw new RuntimeException('Cannot reach the Surface Go preview server.');
             }
@@ -87,7 +98,7 @@ final readonly class PreviewTransport
         if ($result->snapshot === null) {
             return null;
         }
-        if (!$result->snapshot instanceof \stdClass) {
+        if (!$result->snapshot instanceof \stdClass || ($result->snapshot->version ?? 1) !== 1) {
             throw new RuntimeException('Invalid preview snapshot.');
         }
         return $result->snapshot;

@@ -8,10 +8,11 @@ use Psr\Http\Client\ClientInterface;
 use UnexpectedValueException;
 
 /** @internal Present a paired application and an optional local Home toolbar. */
-final readonly class PreviewSession
+final class PreviewSession
 {
-    private PreviewConnection $connection;
-    private ?string $homeId;
+    private readonly PreviewConnection $connection;
+    private readonly ?string $homeId;
+    private ?string $shownFailure = null;
 
     public function __construct(
         string $url,
@@ -45,6 +46,20 @@ final readonly class PreviewSession
     public function tick(): ?string
     {
         $snapshot = $this->connection->tick();
+        $error = $this->connection->failure();
+        if ($this->homeId !== null && $error !== null && $error !== $this->shownFailure) {
+            $this->shownFailure = $error;
+            $nodes = [];
+            $message = new Text($this->homeId . '-error', 'Reconnecting... ' . $error, class: 'p-4 text-destructive');
+            return $this->wrap(json_encode([
+                'version' => 1,
+                'window' => ['title' => 'Surface Go', 'width' => 420, 'height' => 800],
+                'root' => NodeSnapshot::serialize($message, $nodes),
+            ], JSON_THROW_ON_ERROR));
+        }
+        if ($snapshot !== null) {
+            $this->shownFailure = null;
+        }
         return $snapshot === null ? null : $this->wrap($snapshot);
     }
 

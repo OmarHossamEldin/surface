@@ -15,7 +15,12 @@ final class PreviewConnection
     private readonly PreviewPlugins $plugins;
     private float $nextTick = 0;
     private ?string $pluginSnapshot = null;
-    private bool $connectionFailed = false;
+    private ?string $failure = null;
+
+    public function failure(): ?string
+    {
+        return $this->failure;
+    }
 
     public function __construct(string $url, #[\SensitiveParameter] string $token, ?ClientInterface $http = null)
     {
@@ -62,14 +67,15 @@ final class PreviewConnection
         }
         $this->nextTick = $now + 0.2;
         try {
-            $snapshot = $this->request(['action' => 'tick']);
-            $this->connectionFailed = false;
+            // A response lost during reload may have contained the only fresh tree.
+            $snapshot = $this->failure === null ? $this->request(['action' => 'tick']) : $this->snapshot();
+            $this->failure = null;
             return $snapshot;
         } catch (RuntimeException|\JsonException $error) {
-            if (!$this->connectionFailed) {
+            if ($this->failure === null) {
                 App::logger()->warning('Surface Go preview connection interrupted.');
-                $this->connectionFailed = true;
             }
+            $this->failure = $error->getMessage();
             $this->nextTick = microtime(true) + 1;
             return null;
         }

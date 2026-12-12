@@ -100,6 +100,39 @@ def position(window, artifact, text):
     raise RuntimeError(f"Cannot locate {text!r}; OCR: {[row['text'] for row in rows]}")
 
 
+def sizing_probe(connection, window, artifacts):
+    def measure(label):
+        path = artifacts / f"sizing-{label}.png"
+        screenshot(window, path)
+        pixels = subprocess.check_output(["magick", str(path), "-depth", "8", "rgb:-"])
+        width = window.get_geometry().width
+        boxes = []
+        for color in ("fb2c36", "2b7fff", "00c950"):
+            rgb = bytes.fromhex(color)
+            points = [i // 3 for i in range(0, len(pixels), 3) if pixels[i:i+3] == rgb]
+            if not points:
+                return None
+            xs = [p % width for p in points]
+            boxes.append((min(xs), min(points) // width, max(xs) - min(xs) + 1,
+                          (max(points) - min(points)) // width + 1))
+        return boxes
+
+    button, field, fill = wait_until(lambda: measure("before"))
+    assert button[2:] == (96, 48) and field[2:] == (160, 48), (button, field)
+    click(connection, window, button[0] + 48, button[1] + 24)
+    time.sleep(0.4)
+    wider, moved, smaller = measure("after")
+    assert wider[2:] == (192, 48), wider
+    assert moved == (field[0] + 96, *field[1:]), moved
+    assert smaller == (fill[0] + 96, fill[1], fill[2] - 96, fill[3]), smaller
+    click(connection, window, moved[0] + 30, moved[1] + 24)
+    type_text(connection, "surface")
+    wait_until(lambda: any(row["text"].lower() == "surface" and int(row["top"]) > moved[1] + 48
+                           for row in words_after_screenshot(window, artifacts / "sizing-input.png")))
+    assert measure("typed") == [wider, moved, smaller]
+    print("NSH button resize, fixed input, flex layout and keyboard interaction passed")
+
+
 def gpu_probe(connection, window, artifacts):
     def colors(artifact):
         path = artifacts / artifact
@@ -208,6 +241,14 @@ def main():
                             return window
                 return None
 
+            if os.environ.get("SURFACE_SIZING_ONLY") == "1":
+                app = launch(ROOT / "tests/runtime/control-sizing/app.php")
+                window = wait_until(lambda: find_window("Control sizing"))
+                window.configure(x=0, y=0)
+                window.set_input_focus(X.RevertToParent, X.CurrentTime)
+                connection.sync()
+                sizing_probe(connection, window, artifacts)
+                return
             if os.environ.get("SURFACE_GPU_ONLY") == "1":
                 app = launch(ROOT / "tests/runtime/gpu/app.php")
                 window = wait_until(lambda: find_window("Surface GPU Probe"), timeout=30)

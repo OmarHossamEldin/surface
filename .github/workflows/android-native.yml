@@ -126,7 +126,17 @@ jobs:
             ln -s "$(dirname "$(dirname "$(command -v sdkmanager)")")" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
           fi
           echo "SURFACE_ANDROID_EMULATOR_SDK=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
-          if [[ "${{ inputs.surface_go }}" == true ]]; then composer install --no-interaction --prefer-dist; fi
+      - name: Stage the preview server with the runner PHP CLI
+        if: inputs.surface_go
+        run: |
+          composer install --no-interaction --prefer-dist
+          sdk="$RUNNER_TEMP/preview-sdk"
+          mkdir -p "$sdk"
+          ln -s "$PWD" "$sdk/sdk"
+          ln -s "$(command -v php)" "$sdk/php.bin"
+          cp scripts/{preview-server.py,preview-worker.php,watch-project.py} "$sdk/"
+          install -m755 scripts/surface-cli.sh "$sdk/surface"
+          echo "SURFACE_SDK=$sdk/surface" >> "$GITHUB_ENV"
       - name: Enable KVM and prepare emulator
         run: |
           sudo chmod a+rw /dev/kvm

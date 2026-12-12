@@ -137,8 +137,11 @@ def main():
                     self.send_error(404)
                     return
                 supplied = self.headers.get("Authorization", "")
-                if not secrets.compare_digest(supplied, "Bearer " + token):
+                if not supplied.isascii() or not secrets.compare_digest(supplied, "Bearer " + token):
                     self.send_error(401)
+                    return
+                if self.headers.get("Surface-Preview-Protocol", "1") != "1":
+                    self.send_error(426, "Unsupported Surface Go protocol")
                     return
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
@@ -156,6 +159,7 @@ def main():
                     log("ERROR", result.get("error", "Unknown preview error"))
                 encoded = json.dumps(result, ensure_ascii=False).encode()
                 self.send_response(200)
+                self.send_header("Surface-Preview-Protocol", "1")
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(encoded)))

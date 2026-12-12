@@ -67,6 +67,26 @@ optional Surface Go job, configure `SURFACE_REPO_READ_TOKEN` with read-only
 Contents access to the SDK, Go and twelve plugin repositories. The standard
 native jobs do not require cross-repository credentials.
 
+### Private preview installation
+
+With `gh` authenticated to the private repository, download the baseline
+to an empty directory (Linux x64 example):
+
+```sh
+gh release download v0.1.0 -R SurfacePHP/surface -D preview-010 \
+  -p install.sh -p '*linux-x64*' -p release-index.json
+SURFACE_RELEASE_BASE="file://$PWD/preview-010" sh preview-010/install.sh
+export PATH="$HOME/.surfacephp/sdk:$PATH"
+surface new hello
+surface check hello
+```
+
+For macOS ARM64 use `*macos-arm64*`. For Windows x64 use Git Bash,
+`*windows-x64*` and `surface.cmd`. Download the next release to another
+directory, then set `SURFACE_RELEASE_INDEX` to that directory's absolute
+`file://` URL ending in `/release-index.json` before `surface update`.
+Use `surface update --rollback` to restore the previous installation.
+
 Android emulator-only retries can reuse APK artifacts from an earlier
 successful build job by providing its run ID as `apk_run_id`. Leave it empty
 for a fresh build and test run.

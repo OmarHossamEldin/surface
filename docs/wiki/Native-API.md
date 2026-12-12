@@ -2,6 +2,10 @@
 
 ## NSH components
 
+Use explicit width, height and flex utilities for native controls. NSH 0.9
+ignores `appearance-none` and `appearance-auto`. Browser `field-sizing`
+and CSS resize handles are not supported by the native renderer.
+
 Styling is NSH Tailwind classes on the standard `class` node property; there is
 no style-resolver layer. Use `Surface\Nsh` to render NSH components without
 a dedicated SurfacePHP wrapper:

@@ -32,11 +32,43 @@ final class PreviewConnectionTest extends TestCase
         );
         self::assertCount(2, $history);
         $request = $history[1]['request'];
+        self::assertSame('1', $request->getHeaderLine('Surface-Preview-Protocol'));
         self::assertSame('Bearer ' . $token, $request->getHeaderLine('Authorization'));
         self::assertSame(
             ['action' => 'event', 'id' => 'button', 'event' => 'click', 'value' => null],
             json_decode((string) $request->getBody(), associative: true),
         );
+    }
+
+    public function testIncompatibleServerIsRejectedBeforeRendering(): void
+    {
+        $client = new Client(['handler' => new MockHandler([
+            new Response(200, ['Surface-Preview-Protocol' => '2'], '{"ok":true,"snapshot":{}}'),
+        ])]);
+        $this->expectExceptionMessage('Incompatible preview protocol');
+        new PreviewConnection('http://127.0.0.1:8765', str_repeat('a', times: 43), $client);
+    }
+
+    public function testReconnectRequestsFullSnapshotInsteadOfReplayingEvents(): void
+    {
+        $history = [];
+        $handler = HandlerStack::create(new MockHandler([
+            new Response(200, [], '{"ok":true,"snapshot":{"root":{"id":"before"}}}'),
+            new Response(503),
+            new Response(200, [], '{"ok":true,"snapshot":{"root":{"id":"after"}}}'),
+        ]));
+        $handler->push(Middleware::history($history));
+        $session = new Surface\PreviewSession('http://localhost:8765', str_repeat('a', times: 43), true, new Client([
+            'handler' => $handler,
+        ]));
+        self::assertStringContainsString('before', $session->snapshot());
+        $offline = json_decode($session->tick())->root->children[1]->children[0];
+        self::assertStringContainsString('Reconnecting', $offline->props->text);
+        self::assertSame([], $offline->children);
+        self::assertNull($session->tick());
+        usleep(1_050_000);
+        self::assertStringContainsString('after', $session->tick());
+        self::assertSame('snapshot', json_decode((string) $history[2]['request']->getBody())->action);
     }
 
     public function testOversizedResponsesAreRejected(): void

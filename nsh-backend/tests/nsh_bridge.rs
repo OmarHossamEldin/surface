@@ -2,6 +2,33 @@ use nsh_engine::EngineConfig;
 use surface_nsh_backend::{Node, component_names, root_from_node};
 
 #[test]
+fn catalog_components_mount_in_headless_engine() {
+    assert_eq!(component_names().len(), 118);
+    for name in component_names() {
+        let attributes = match name {
+            "AccordionItem" => serde_json::json!({"value":"one"}),
+            "CarouselPaginationItem" => serde_json::json!({"index":0}),
+            "GpuView" => serde_json::json!({"renderer":"surface/gpu-probe"}),
+            "OtpInput" => serde_json::json!({"length":6}),
+            "Pagination" => serde_json::json!({"page":1,"totalPages":2}),
+            "Plot" => serde_json::json!({"data":[]}),
+            "Sankey" => serde_json::json!({"links":[]}),
+            _ => serde_json::json!({}),
+        };
+        let node = Node::from_json(&serde_json::json!({
+            "id":"root","type":"column","children":[
+                {"id":"component","type":"nsh","props":{"component":name,"attributes":attributes}},
+                {"id":"marker","type":"text","props":{"text":"Mount complete"}}
+            ]
+        })).unwrap();
+        let mut app = nsh_testing::Headless::start(EngineConfig::new(root_from_node(node))).unwrap();
+        app.wait_for("Mount complete").unwrap_or_else(|err| panic!("{name}: {err}"));
+        let texts = app.screen().texts();
+        assert!(!texts.iter().any(|text| text.starts_with("nsh:")), "{name}: {texts:?}");
+    }
+}
+
+#[test]
 fn nsh_unknown_component_errors_visibly() {
     let node = Node::from_json(&serde_json::json!({
         "id": "x", "type": "nsh",

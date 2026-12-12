@@ -24,6 +24,13 @@ ET.register_namespace("android", android)
 manifest_path = pathlib.Path(sys.argv[4]) if len(sys.argv) > 4 else root / "platform/android/AndroidManifest.xml"
 manifest = ET.parse(manifest_path)
 manifest.getroot().set("package", app_id)
+if "SURFACE_ANDROID_VERSION_NAME" in os.environ:
+    manifest.getroot().set(f"{{{android}}}versionName", os.environ["SURFACE_ANDROID_VERSION_NAME"])
+if "SURFACE_ANDROID_VERSION_CODE" in os.environ:
+    code = int(os.environ["SURFACE_ANDROID_VERSION_CODE"])
+    if not 1 <= code <= 2100000000:
+        sys.exit("Invalid Android version code")
+    manifest.getroot().set(f"{{{android}}}versionCode", str(code))
 manifest.find("application").set(f"{{{android}}}label", label)
 for provider in manifest.findall("application/provider"):
     if provider.get(f"{{{android}}}name") == "com.longbridge.nsh.FilesProvider":

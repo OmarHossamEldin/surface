@@ -66,7 +66,8 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
 ], padding: 24, spacing: 12));
 """
         entry.write_text(source)
-        sdk = Path(os.environ.get("SURFACE_SDK", ROOT / "dist/surface-sdk-dev/surface"))
+        sdk = Path(os.environ.get("SURFACE_SDK", ROOT / "dist/surface-sdk-dev/surface")).resolve()
+        pid = ""
         server = subprocess.Popen([str(sdk), "go", directory], stdout=subprocess.PIPE, text=True)
         try:
             address = server.stdout.readline().strip()
@@ -76,6 +77,7 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             adb("install", "-r", str(args.apk.resolve()))
             adb("shell", "am", "force-stop", "dev.surfacephp.go")
             adb("shell", "am", "start", "-W", "-n", "dev.surfacephp.go/dev.surfacephp.app.SurfaceActivity")
+            pid = adb("shell", "pidof", "dev.surfacephp.go").strip()
             wait_text("Surface Go", "pairing")
             wait_text("Settings", "settings-navigation", "Settings")
             wait_text("Appearance", "settings")
@@ -91,14 +93,23 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             entry.write_text(source.replace("Remote counter", "Updated counter"))
             wait_text("Updated counter", "reloaded")
             wait_text("Count: 1", "preserved")
+            adb("reverse", "--remove", "tcp:8765")
+            try:
+                wait_text("Reconnecting", "offline")
+                entry.write_text(source.replace("Remote counter", "Recovered counter"))
+            finally:
+                adb("reverse", "tcp:8765", "tcp:8765")
+            wait_text("Recovered counter", "reconnected")
+            wait_text("Count: 1", "recovered-state")
             wait_text("Home", "return-navigation", "Home")
             wait_text("Recently opened", "returned")
-            print("Surface Go: pairing, native UI events and state-preserving reload passed")
+            print("Surface Go: pairing, native events, reload and reconnect with preserved state passed")
         finally:
             adb("reverse", "--remove", "tcp:8765")
             server.terminate()
             server.wait(timeout=10)
-            (args.artifacts / "logcat.txt").write_text(adb("logcat", "-d", "-t", "500"))
+            if pid.isdigit():
+                (args.artifacts / "logcat.txt").write_text(adb("logcat", "-d", "--pid", pid))
 
 
 if __name__ == "__main__":

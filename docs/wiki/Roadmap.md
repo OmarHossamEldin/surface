@@ -14,14 +14,14 @@ The SDK already includes Native Mode, Web Mode, Surface Go and the official plug
 | Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
 | Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
 | Plugins | Twelve independent Composer packages with platform-specific implementations |
-| Distribution | Installer and updater implemented and locally tested; hosted SDK releases pending |
-| Quality | 34 PHPUnit tests, 378 assertions, zero Mago errors or warnings |
+| Distribution | [Private 0.1.0 SDK baseline](https://github.com/SurfacePHP/surface/releases/tag/v0.1.0) for Linux x64, Windows x64 and macOS ARM64 |
+| Quality | 36 PHPUnit tests; NSH headless mount checks for 118 components |
 
 Source is hosted in private repositories. No public SDK release has been published.
 
 ## 0.1.1 — First installable preview
 
-- [ ] Publish private Linux SDK archive, installer manifest and release index.
+- [x] Publish private Linux SDK archive, installer manifest and release index.
 - [x] Build private Linux, Windows and macOS SDK artifacts with installer manifests in GitHub Actions ([desktop CI](https://github.com/SurfacePHP/surface/actions/runs/48238711730), [Apple CI](https://github.com/SurfacePHP/surface/actions/runs/48234215737)).
 - [ ] Validate installation and rollback against hosted artifacts on a clean machine.
 - [ ] Publish signed development APK and document installation of Surface Go.

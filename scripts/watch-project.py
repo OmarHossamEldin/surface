@@ -29,6 +29,7 @@ def snapshot(project):
         for directory, folders, names in os.walk(root):
             path = Path(directory)
             folders[:] = [name for name in folders if name not in IGNORED
+                          and not (path == root / "var" and name in {"cache", "log", "sessions"})
                           and not (path == root / "bootstrap" and name == "cache")]
             for name in names:
                 file = path / name
