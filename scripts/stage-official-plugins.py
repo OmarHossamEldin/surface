@@ -66,7 +66,10 @@ def stage(sdk, target):
             if data["name"] != name or not (manifest.parent / "LICENSE").is_file():
                 raise ValueError(f"Invalid package identity or license: {name}")
             plugin = data["extra"]["surfacephp"].get("plugin")
-            if plugin and (slug == "device" or (path / "native" / platform).is_dir()):
+            # Windows also has documentation-only directories for unsupported plugins.
+            native_path = path / "native" / platform
+            implemented = (native_path / "Cargo.toml").is_file() if platform == "windows" else native_path.is_dir()
+            if plugin and (slug == "device" or implemented):
                 library = sdk / "plugins" / cache / f"{prefix}{plugin}{suffix}"
                 if not library.is_file():
                     raise ValueError(f"Build native plugins before packaging: missing {library}")

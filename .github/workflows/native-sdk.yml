@@ -185,6 +185,15 @@ jobs:
         run: ./platform/windows/build-plugins.ps1
       - name: Build SDK
         run: ./platform/windows/build-sdk.ps1
+      - name: Preserve compiled SDK before packaging
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unpackaged
+          path: dist/surface-sdk-windows-x64-release/
+          include-hidden-files: true
+          retention-days: 3
+          compression-level: 1
+          if-no-files-found: error
       - name: Stage offline packages
         if: inputs.private_plugins
         run: python scripts/stage-official-plugins.py dist/surface-sdk-windows-x64-release windows-x64
