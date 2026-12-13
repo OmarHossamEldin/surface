@@ -13,7 +13,9 @@ separate share recipient. Physical vibration and launcher behavior need a device
 The fixture also runs the NFC plugin's NDEF encoder and decoder against Android
 framework records (UTF-8, UTF-16, empty, read-only and capacity limits) and
 captures Native Maps intents for display, search and directions. These checks
-do not exercise NFC radio I/O or render a map.
+do not exercise NFC radio I/O. The separate in-app map test opens the native
+dialog, drags, zooms, recenters and closes it. Set `SURFACE_TEST_LIVE_MAP=1`
+to require completed OpenStreetMap tile loads at both zoom levels.
 
 Optional Composer packages share the PHP request API. Implementation
 availability differs by OS; an unavailable capability fails explicitly

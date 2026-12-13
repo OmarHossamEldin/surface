@@ -74,7 +74,7 @@ Source is hosted in private repositories. No public SDK release has been publish
 
 - [ ] Bring the existing Surface Go preview workflow to iOS.
 - [x] Recover Surface Go after a temporary network interruption and restore the snapshot.
-- [ ] Verify recovery after worker restarts.
+- [x] Verify Android Go recovery after PHP worker termination, including restored signals, plugin dispatch and new input.
 - [ ] Add SDK/client protocol negotiation and compatibility messages.
 - [ ] Expand preview diagnostics and plugin error feedback.
 - [ ] Validate signed client distribution and preview sessions on physical devices.
@@ -82,6 +82,8 @@ Source is hosted in private repositories. No public SDK release has been publish
 **Gate:** developers can use the same PHP preview workflow on supported Android and iOS devices, without rebuilding the client for ordinary PHP edits.
 
 ## 0.8.0 — Private beta
+
+[Local acceptance record and open checks for all 33 plugins](../private-beta-audit.md)
 
 - [ ] Verify offline Composer installation from the same candidate ZIP on Linux, Windows and macOS.
 - [ ] Check each of the 33 packages against its documented support matrix: real result, failure, cancellation where applicable, and absence from an unselected app.

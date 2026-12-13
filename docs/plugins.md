@@ -36,7 +36,12 @@ bash scripts/build-linux-sdk.sh
 python3 scripts/stage-official-plugins.py dist/surface-sdk-release linux-x64
 python3 scripts/package-sdk-release.py dist/surface-sdk-release linux-x64 dist/private
 python3 tests/sdk-release.py dist/surface-sdk-release dist/private
+SURFACE_ANDROID_OUTPUT="$PWD/dist/surface-go.apk" bash apps/surface-go/build-android.sh x86_64 arm64-v8a
+python3 tests/private-artifacts.py dist/private/surface-sdk-linux-x64.zip dist/surface-go.apk
 ```
+
+See the [private beta acceptance record](private-beta-audit.md) for per-package
+evidence and outstanding hardware checks.
 
 ## Shared plugin skeleton
 

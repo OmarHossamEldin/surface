@@ -5,6 +5,7 @@ import argparse
 import csv
 import io
 import os
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -58,6 +59,8 @@ def main():
         entry = Path(directory) / "app.php"
         source = """<?php
 require getenv('SURFACE_AUTOLOAD');
+file_put_contents(__DIR__.'/worker.tmp', (string) getmypid());
+$restarted = is_file(__DIR__.'/restart.tmp');
 $count = new Surface\\Signal(0);
 $version = new Surface\\Signal('Checking', key: false);
 Surface\\Native::request('force_update', 'check', ['minimum' => 1])->then(
@@ -70,6 +73,7 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
     new Surface\\Text('count', 'Count: '.$count->get()),
     new Surface\\Button('increment', 'Increment', fn () => $count->value++),
     new Surface\\Text('version', $version->get()),
+    new Surface\\Text('worker', $restarted ? 'Worker restarted' : 'Worker ready'),
 ], padding: 24, spacing: 12));
 """
         entry.write_text(source)
@@ -98,8 +102,10 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             wait_text("Enter server manually", "manual-navigation", "manually")
             wait_text("Pairing token", "manual", ("token", 100))
             time.sleep(0.5)  # Let the IME finish opening before injecting key events.
-            for offset in range(0, len(token), 8):
-                adb("shell", "input", "text", token[offset:offset + 8])
+            # Avoid dropping characters when Android batches shifted key events.
+            for character in token:
+                adb("shell", "input", "text", character)
+                time.sleep(0.05)
             adb("shell", "input", "keyevent", "4")
             time.sleep(0.8)
             wait_text("Back to Home", "token", ("Back", -125))
@@ -117,9 +123,19 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
                 adb("reverse", "tcp:8765", "tcp:8765")
             wait_text("Recovered counter", "reconnected")
             wait_text("Count: 1", "recovered-state")
+            wait_text("Worker ready", "worker-ready")
+            worker = Path(directory) / "worker.tmp"
+            original = int(worker.read_text())
+            (Path(directory) / "restart.tmp").touch()
+            os.kill(original, signal.SIGTERM)
+            wait_text("Worker restarted", "worker-restarted")
+            assert int(worker.read_text()) != original
+            wait_text("Build verified", "worker-plugin")
+            wait_text("Count: 1", "worker-state", 0.217)
+            wait_text("Count: 2", "worker-interactive")
             wait_text("Home", "return-navigation", "Home")
             wait_text("Recently opened", "returned")
-            print("Surface Go: scanner open/cancel, pairing, native events, reload and reconnect passed")
+            print("Surface Go: scanner, pairing, native events, reload, reconnect and worker restart passed")
         finally:
             adb("reverse", "--remove", "tcp:8765")
             server.terminate()
