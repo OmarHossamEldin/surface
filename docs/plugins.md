@@ -14,12 +14,16 @@ From a recursive SDK checkout, use the pinned
 ```sh
 composer plugin:new -- example-device --android
 composer plugin:new -- example-widget --feature editor
+composer plugin:adopt -- plugins/*
 composer plugin:check
 composer plugin:sync -- plugins/* --sdk '^1.0'
 ```
 
 Creation refuses existing directories. Adapt the generated PHP API to your
 component or service. The Android example includes a working ping operation.
+`plugin:adopt` previews shared defaults for existing packages. Add `--write`
+to fill missing or wildcard PHP and SDK requirements and add missing ignore
+rules. Repeating the command on migrated packages makes no changes.
 `plugin:check` validates all checked-out packages or the paths you pass.
 `plugin:sync` previews an SDK requirement change; add `--write` to apply it.
 It does not regenerate implementations. Update the skeleton submodule once

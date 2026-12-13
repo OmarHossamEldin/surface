@@ -25,6 +25,7 @@
     },
     "scripts": {
         "plugin:new": "python3 tools/plugin-skeleton/plugin.py new",
+        "plugin:adopt": "python3 tools/plugin-skeleton/plugin.py adopt",
         "plugin:check": "python3 tools/plugin-skeleton/plugin.py check",
         "plugin:sync": "python3 tools/plugin-skeleton/plugin.py sync",
         "test": "phpunit",

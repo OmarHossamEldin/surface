@@ -12,11 +12,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/biometrics",
-                "reference": "ceebaf88c4af88c32a8fd50f5152011ae4002bcd"
+                "reference": "d282c46697d9709a45ba4a4202b388416e9a03cc"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -56,11 +56,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/camera",
-                "reference": "d891bf8b58184818f3c2b668d65157f97f384aad"
+                "reference": "9e049266940de72dd3b0179dfb2a6fafb30c0aca"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -104,11 +104,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/clipboard",
-                "reference": "46eded2c04fdbccba1d5e00ab98f4f83c1729088"
+                "reference": "073a43552d1765fe31cc76549e9ed2af04df5a4d"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -141,11 +141,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/files",
-                "reference": "32f497fbd74e41abc8f2c0861f67781b3b2cc37c"
+                "reference": "cccf5220b9b261ac5d5fda91282ce0b91ee371ea"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -178,11 +178,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/haptics",
-                "reference": "96fdfd1e5b31a63a7d6c987bcbbd545a85437397"
+                "reference": "4847d7d733e20bcdd8546cfb5e3616d2e1792555"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -217,11 +217,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/location",
-                "reference": "7070d565ed21bee449d72f044a82ef42e932018d"
+                "reference": "6eb84607e2b9d62b777b79348b89c2d42adbc471"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -257,11 +257,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/network",
-                "reference": "62f68f06daa20635dee1aae1c9aea64af763a8f5"
+                "reference": "502f84b72b26b20ff11730de74e5ca59f09a9d8f"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -296,11 +296,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/notifications",
-                "reference": "48bc775612e20a5347ab85aef46a0de74928a33c"
+                "reference": "2c25f3db431004f31a9367b44dfaad2ca70415c0"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -335,11 +335,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/permissions",
-                "reference": "7d93a6a65842a0d7c64c5c23dd829f0a01d510a9"
+                "reference": "98ac0b89f8d7a638af5c2fd44378a8d42aede412"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -372,11 +372,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/secure-storage",
-                "reference": "89d31365e94d2e0ba90a976878ec40d0b9ff29f6"
+                "reference": "31ccf41db43fc8cba5b96e1a28273a539bb01b2d"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
@@ -409,11 +409,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/share",
-                "reference": "4b9e6cf3fd29bdcbe29ec1873e90d9d3c95dc7db"
+                "reference": "3a95112f7c5f332480a5ebb08e95481afa50341d"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {

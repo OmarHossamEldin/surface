@@ -12,11 +12,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../plugins/device",
-                "reference": "0971a9a4e8d774d9a3dd9981135756661ea06d0b"
+                "reference": "8f0a9c61bf1a56a1fd433d37b1fd362680c26e34"
             },
             "require": {
                 "php": "^8.4",
-                "surfacephp/surface": "*"
+                "surfacephp/surface": ">=0.1.0 <2.0"
             },
             "type": "library",
             "extra": {
