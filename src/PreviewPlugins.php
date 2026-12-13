@@ -27,6 +27,17 @@ final class PreviewPlugins
         'location' => ['current'],
         'share' => ['text'],
         'permissions' => ['status', 'request'],
+        'qr_scanner' => ['scan'],
+        'background_tasks' => ['schedule', 'cancel', 'drain'],
+        'ble' => ['available', 'authorize', 'scan', 'connect', 'state', 'disconnect'],
+        'calendar' => ['add', 'show'],
+        'contacts' => ['pick', 'add'],
+        'force_update' => ['check', 'openStore'],
+        'native_maps' => ['show', 'directions', 'search'],
+        'nfc' => ['available', 'read', 'write', 'cancel'],
+        'screenshots' => ['protect', 'isProtected', 'capture'],
+        'shortcuts' => ['set', 'remove', 'ids', 'take'],
+        'text_to_speech' => ['speak', 'stop', 'isSpeaking'],
     ];
 
     public function process(\stdClass $snapshot, Closure $deliver): void

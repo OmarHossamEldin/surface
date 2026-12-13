@@ -20,6 +20,25 @@ and never simulates success.
 | Share | System chooser | Unavailable | Pending | Native sharing | Share sheet | Unavailable |
 | Permissions | Declared permissions | Unavailable | Pending | OS-specific | Pending | Unavailable |
 
+Additional Android-only packages (API 33+, development builds):
+
+| Package under `surfacephp/` | Scope |
+| --- | --- |
+| `text-to-speech` | System voice, locale, speed and stop; requires an installed engine |
+| `contacts` | Pick one phone number or open the new contact editor |
+| `calendar` | Open event editor or view date; Unix seconds |
+| `nfc` | Read or replace text on formatted NDEF tags in the foreground |
+| `force-update` | Compare installed versionCode with a supplied minimum; open Play Store |
+| `shortcuts` | Dynamic launcher actions; consume the ID on launch or resume |
+| `screenshots` | Capture the app window to private PNG cache or protect it with FLAG_SECURE |
+| `background-tasks` | JobScheduler completion IDs and optional notifications, no background PHP |
+| `native-maps` | Open a marker, search or directions in an external app |
+| `ble` | Request nearby device access, scan and track one GATT connection; no characteristic I/O |
+
+In Surface Go, shortcuts, build numbers, jobs and captures belong to the client.
+Install the PHP package on the development machine too. A successful handoff
+to another app does not confirm that the user saved a record or completed a route.
+
 Windows x64 DLLs and embedded PHP 8.5.12 were tested in a Windows 11 LTSC
 VM using WinBoat. The native GUI ran, device/network results and DPAPI
 round-trip succeeded, and the document picker cancellation returned
@@ -40,6 +59,14 @@ with a controlled picker test. Linux requires the documented desktop
 tools/services for its supported operations.
 
 ## Build
+
+To run the Android plugin probe, copy `tests/runtime/android-plugins/app.php`
+and the installed `apps/surface-go/{composer.json,vendor}` into a temporary
+project. Build it with the application ID `dev.surfacephp.pluginsprobe` and
+run `bash tests/run-android-emulator.sh device /path/to/probe.apk dev.surfacephp.pluginsprobe`.
+The fixture displays the Device result only after checking the version,
+hardware availability, shortcut lifecycle, job scheduling and cancellation,
+PNG capture and window protection.
 
 ```sh
 bash scripts/build-plugins.sh linux

@@ -1,6 +1,6 @@
 # SurfacePHP plugins
 
-Official plugins are optional, MIT-licensed Composer packages. The 13 native
+Official plugins are optional, MIT-licensed Composer packages. The 23 native
 plugins ship their own platform implementations. Another 10 packages expose
 typed PHP APIs and select native NSH features at build time: `push`, `speech`,
 `photos`, `editor`, `rich-editor`, `terminal`, `charts`, `emoji-picker`,

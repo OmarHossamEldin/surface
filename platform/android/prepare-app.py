@@ -67,7 +67,14 @@ if runtime.intersection({"notifications", "push"}):
     permissions.add("android.permission.POST_NOTIFICATIONS")
 if "speech" in runtime:
     permissions.add("android.permission.RECORD_AUDIO")
-for capability, action in (("camera", "android.media.action.IMAGE_CAPTURE"),
+if "background_tasks" in plugins:
+    ET.SubElement(manifest.find("application"), "service", {
+        f"{{{android}}}name": "dev.surfacephp.plugins.background_tasks.DeferredJob",
+        f"{{{android}}}permission": "android.permission.BIND_JOB_SERVICE",
+        f"{{{android}}}exported": "true",
+    })
+for capability, action in (("text_to_speech", "android.intent.action.TTS_SERVICE"),
+                           ("camera", "android.media.action.IMAGE_CAPTURE"),
                            ("speech", "android.speech.RecognitionService")):
     if capability in runtime or capability in plugins:
         intent = ET.SubElement(manifest.find("queries"), "intent")
@@ -110,7 +117,9 @@ existing_permissions = {
     item.get(f"{{{android}}}name") for item in manifest.getroot().findall("uses-permission")
 }
 for permission in sorted(permissions - existing_permissions):
-    ET.SubElement(manifest.getroot(), "uses-permission", {f"{{{android}}}name": permission})
+    entry = ET.SubElement(manifest.getroot(), "uses-permission", {f"{{{android}}}name": permission})
+    if permission == "android.permission.BLUETOOTH_SCAN" and "ble" in plugins:
+        entry.set(f"{{{android}}}usesPermissionFlags", "neverForLocation")
 for name, required in sorted(features.items()):
     ET.SubElement(manifest.getroot(), "uses-feature", {
         f"{{{android}}}name": name, f"{{{android}}}required": str(required).lower()

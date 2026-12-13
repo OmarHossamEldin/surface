@@ -73,3 +73,33 @@
 [submodule "plugins/syntax-highlight"]
 	path = plugins/syntax-highlight
 	url = https://github.com/SurfacePHP/syntax-highlight.git
+[submodule "plugins/text-to-speech"]
+	path = plugins/text-to-speech
+	url = https://github.com/SurfacePHP/text-to-speech.git
+[submodule "plugins/contacts"]
+	path = plugins/contacts
+	url = https://github.com/SurfacePHP/contacts.git
+[submodule "plugins/calendar"]
+	path = plugins/calendar
+	url = https://github.com/SurfacePHP/calendar.git
+[submodule "plugins/nfc"]
+	path = plugins/nfc
+	url = https://github.com/SurfacePHP/nfc.git
+[submodule "plugins/force-update"]
+	path = plugins/force-update
+	url = https://github.com/SurfacePHP/force-update.git
+[submodule "plugins/shortcuts"]
+	path = plugins/shortcuts
+	url = https://github.com/SurfacePHP/shortcuts.git
+[submodule "plugins/screenshots"]
+	path = plugins/screenshots
+	url = https://github.com/SurfacePHP/screenshots.git
+[submodule "plugins/background-tasks"]
+	path = plugins/background-tasks
+	url = https://github.com/SurfacePHP/background-tasks.git
+[submodule "plugins/native-maps"]
+	path = plugins/native-maps
+	url = https://github.com/SurfacePHP/native-maps.git
+[submodule "plugins/ble"]
+	path = plugins/ble
+	url = https://github.com/SurfacePHP/ble.git

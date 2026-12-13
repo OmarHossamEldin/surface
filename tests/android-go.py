@@ -59,10 +59,17 @@ def main():
         source = """<?php
 require getenv('SURFACE_AUTOLOAD');
 $count = new Surface\\Signal(0);
+$version = new Surface\\Signal('Checking', key: false);
+Surface\\Native::request('force_update', 'check', ['minimum' => 1])->then(
+    static function ($result) use ($version): void {
+        if ($result['installed'] >= 1 && !$result['required']) $version->value = 'Build verified';
+    },
+);
 Surface\\App::run(fn () => new Surface\\Column('root', [
     new Surface\\Text('title', 'Remote counter'),
     new Surface\\Text('count', 'Count: '.$count->get()),
     new Surface\\Button('increment', 'Increment', fn () => $count->value++),
+    new Surface\\Text('version', $version->get()),
 ], padding: 24, spacing: 12));
 """
         entry.write_text(source)
@@ -98,6 +105,7 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             wait_text("Back to Home", "token", ("Back", -125))
             wait_text("Count: 0", "connected", 0.217)
             wait_text("Count: 1", "incremented")
+            wait_text("Build verified", "plugin")
             entry.write_text(source.replace("Remote counter", "Updated counter"))
             wait_text("Updated counter", "reloaded")
             wait_text("Count: 1", "preserved")

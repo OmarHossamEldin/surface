@@ -13,7 +13,9 @@ features = runpy.run_path(str(root / "scripts/native-features.py"))["resolve"](g
 assert features == {"speech", "photos", "push", "editor", "rich-editor", "terminal",
                     "math", "highlight", "charts", "emoji-picker"}, features
 plugins = runpy.run_path(str(root / "scripts/stage-plugins.py"))["discover"](go)
-assert len(plugins) == 13, plugins.keys()
+assert len(plugins) == 23, plugins.keys()
+assert {"background_tasks", "ble", "calendar", "contacts", "force_update", "native_maps",
+        "nfc", "screenshots", "shortcuts", "text_to_speech"} <= plugins.keys()
 catalog = json.loads(subprocess.check_output([sdk, "--nsh-api"]))
 components = {c["name"]: c for c in catalog["components"]}
 result = json.loads(subprocess.check_output(["php"], cwd=root, input=r"""<?php
@@ -70,4 +72,4 @@ for call in calls:
         assert node["componentRef"] and method in {m["name"] for m in components[node["component"]]["methods"]}
 assert calls[2]["arguments"] == [{"lang": "en-US", "interim": False}]
 assert calls[3]["method"] == "Photos.loadPicked"
-print("13 native plugins and 10 NSH feature packages: selection, bindings and dispatch passed")
+print("23 native plugins and 10 NSH feature packages: selection, bindings and dispatch passed")

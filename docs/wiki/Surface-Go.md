@@ -18,7 +18,7 @@ and sends UI events back to the persistent PHP worker on the computer.
 Source changes reload the PHP worker and preserve compatible Signal values
 without rebuilding or reinstalling the preview APK.
 
-Surface Go includes recent projects, theme settings and 13 Android
+Surface Go includes recent projects, theme settings and 23 Android
 plugins, including `surfacephp/qr-scanner`, and 10 NSH feature packages.
 Install any PHP APIs you use in the project on the development computer.
 PHP workers execute on the development

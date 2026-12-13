@@ -91,7 +91,7 @@ development server using a QR code, preview native UI on your phone, and see
 PHP changes instantly while retaining compatible application state.
 
 The development build includes recent projects, appearance settings,
-13 native plugins and 10 NSH feature packages. Additional native plugins
+23 native plugins and 10 NSH feature packages. Additional native plugins
 require a new client build.
 
 [Learn more about Surface Go →](docs/wiki/Surface-Go.md)
