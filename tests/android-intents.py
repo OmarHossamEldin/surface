@@ -83,7 +83,7 @@ adb("shell", "input", "tap", str(point % 1080), str(point // 1080))
 wait("Verified")
 assert "64x32" in " ".join(r["text"] for r in screen("dimensions"))
 print("Image cancellation, selection, scaling and decoded length verified", flush=True)
-for index, label in ((0, "Picker"), (1, "Contact"), (2, "Setup"), (3, "Agenda"), (2, "Event")):
+for index, label in ((0, "Picker"), (1, "Contact"), (3, "Setup"), (3, "Agenda"), (2, "Event")):
     adb("shell", "am", "start", "-S", "-W", "-n", package + "/dev.surfacephp.app.SurfaceActivity")
     wait("Ready")
     # Wait for Android to apply the status bar inset before tapping.
@@ -105,6 +105,10 @@ for index, label in ((0, "Picker"), (1, "Contact"), (2, "Setup"), (3, "Agenda"),
     print(label, focus, text, flush=True)
     if package in focus:
         raise AssertionError(f"{label} did not open a handler: {text}")
+    if label == "Event" and "com.google.android.gms.auth.uiflows.addaccount." in focus:
+        print("Google Calendar requires account setup; persistence is tested in providers mode")
+        adb("shell", "input", "keyevent", "4")
+        continue
     assert ("contacts" if label in ("Picker", "Contact") else "calendar") in focus.lower() or (
         label == "Picker" and "Choose a contact" in text), focus
     if label == "Picker":
@@ -115,7 +119,7 @@ for index, label in ((0, "Picker"), (1, "Contact"), (2, "Setup"), (3, "Agenda"),
         assert "Surface" in text and "Probe" in text and "5550100" in text.replace("-", "")
         if "ContactsEditorlite" in focus:
             adb("shell", "input", "tap", "975", "1236")
-            time.sleep(2)
+            wait("Saved")
             adb("shell", "am", "start", "-S", "-W", "-n", package + "/dev.surfacephp.app.SurfaceActivity")
             wait("Ready")
             time.sleep(1)
@@ -127,10 +131,13 @@ for index, label in ((0, "Picker"), (1, "Contact"), (2, "Setup"), (3, "Agenda"),
             print("Selected:", selected, flush=True)
             assert "Surface Probe" in selected and "5550100" in selected.replace("-", "")
     elif label == "Setup" and "WhatsNewFullScreen" in focus:
-        for x, y in (("1005", "2250"), ("540", "2175")):
-            adb("shell", "input", "tap", x, y)
-            time.sleep(1.5)
-            print("Calendar:", " ".join(r["text"] for r in screen(label + x)), flush=True)
+        adb("shell", "input", "tap", "1005", "2250")
+        wait("Schedule")
+        for _ in range(3):
+            adb("shell", "input", "tap", "540", "2175")
+            time.sleep(2)
+            if "Schedule View" not in " ".join(r["text"] for r in screen("intro")):
+                break
     elif label == "Agenda":
         assert "Jun" in text and "2030" in text, text
     elif label == "Event":

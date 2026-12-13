@@ -29,7 +29,8 @@ public final class LocalCalendar extends Activity {
             save.setAllCaps(false);
             save.setText("Save " + event.getAsString(Events.TITLE));
             save.setOnClickListener(view -> {
-                getContentResolver().insert(Events.CONTENT_URI, event);
+                Uri saved = getContentResolver().insert(Events.CONTENT_URI, event);
+                if (saved != null) setResult(RESULT_OK, new Intent().setData(saved));
                 finish();
             });
             setContentView(save);

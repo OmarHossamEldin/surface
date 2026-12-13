@@ -23,7 +23,9 @@ $run = static function (NativeRequest $request) use ($status): void {
     $request->then(static function ($value) use ($status): void {
         $status->value = match ($value) {
             null => 'Cancelled',
-            true => 'Opened',
+            true => 'Calendar opened',
+            'saved' => 'Saved',
+            'unconfirmed' => 'Editor closed. Save not confirmed.',
             default => $value['name'] . ' ' . $value['phone'],
         };
     }, static function (Throwable $error) use ($status): void {
@@ -42,7 +44,7 @@ Push::available($report('Push', 'no provider configured'));
 Speech::available($report('Speech', 'no recognition service'));
 $event = static function () use ($run): void {
     $start = time() + 3600;
-    $run(Calendar::add('Surface Meeting', $start, $start + 1800));
+    $run(Calendar::add('Surface Meeting', $start, $start + 1800, waitForResult: true));
 };
 $pick = static function () use ($status): void {
     Photos::pick(static function ($images, $error) use ($status): void {
@@ -123,7 +125,7 @@ App::run(
             new Button(
                 'add',
                 'New contact',
-                fn() => $run(Contacts::add('Surface Probe', '5550100')),
+                fn() => $run(Contacts::add('Surface Probe', '5550100', waitForResult: true)),
                 disabled: $active->value !== null,
             ),
             new Button('event', 'New event', $event, disabled: $active->value !== null),

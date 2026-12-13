@@ -38,6 +38,9 @@ Additional Android-only packages (API 33+, development builds):
 In Surface Go, shortcuts, build numbers, jobs and captures belong to the client.
 Install the PHP package on the development machine too. A successful handoff
 to another app does not confirm that the user saved a record or completed a route.
+`Contacts::add()` and `Calendar::add()` accept `waitForResult: true` to return
+`saved` on Android `RESULT_OK` or `unconfirmed` when the editor closes without
+confirming. Some editors do not distinguish a save from cancellation.
 
 ### Package probes
 
@@ -86,7 +89,7 @@ This probe targets the English 1080×2400 API 35 emulator with Google Contacts,
 Calendar and a speech service. It uses Tesseract and ImageMagick. It creates a
 disposable contact and image, checks microphone denial, photo and contact
 cancellation, selection, and a jump to June 2030. Without a synchronized
-calendar, the event test checks the system's missing-calendar notice only.
+calendar, the event test checks the missing-calendar notice or account setup prompt only.
 
 The separate `providers` run always creates disposable emulator data. It
 installs a test APK with an Android RecognitionService returning deterministic
