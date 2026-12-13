@@ -222,8 +222,9 @@ App::run(static function () use ($groups, $devices, $page, $status, $busy, $run,
                 'tab-' . $id,
                 $label,
                 static fn() => $page->value = $id,
-                disabled: $busy->value || $page->value === $id,
-                class: 'flex-1',
+                disabled: $busy->value,
+                class: 'flex-1 h-11 rounded-md items-center justify-center '
+                . ($page->value === $id ? 'bg-blue-600 text-white' : 'bg-slate-200 text-black'),
             );
         }
         $nodes[] = new Row('tabs-' . $i, $buttons, spacing: 8);
