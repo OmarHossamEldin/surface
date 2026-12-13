@@ -3,6 +3,10 @@ name: Apple native SDK smoke
 on:
   workflow_dispatch:
     inputs:
+      ios_only:
+        description: Run just the iOS simulator build and smoke test
+        type: boolean
+        default: false
       private_plugins:
         description: Build a macOS SDK with the pinned offline plugin catalog
         type: boolean
@@ -25,7 +29,7 @@ on:
       - '.github/workflows/apple-native.yml'
 
 concurrency:
-  group: apple-native-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ inputs.ios_only && 'ios-only' || 'apple-native' }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -37,6 +41,7 @@ env:
 
 jobs:
   macos:
+    if: ${{ !inputs.ios_only }}
     runs-on: macos-15
     timeout-minutes: 90
     steps:

@@ -320,6 +320,7 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
 #[cfg(target_os = "ios")]
 fn run_app(path: &Path) -> Result<ExitCode, String> {
     nsh_backend::install_native_modules();
+    #[cfg(any(feature = "photos", feature = "full"))]
     nsh_platform_ios::set_components(nsh_backend::register_ios_components);
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let assets = path

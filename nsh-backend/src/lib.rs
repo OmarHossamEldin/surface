@@ -41,7 +41,7 @@ pub fn install_native_modules() {
     extra_events::install();
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(all(target_os = "ios", feature = "photos"))]
 pub use nsh_extra::__nsh_native_components_ios as register_ios_components;
 
 /// A SurfacePHP snapshot node.
