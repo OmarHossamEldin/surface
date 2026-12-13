@@ -3,6 +3,11 @@ name: Native SDK verification
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: Desktop targets to verify
+        type: choice
+        options: [both, linux, windows]
+        default: both
       private_plugins:
         description: Build SDKs with the pinned offline plugin catalog
         type: boolean
@@ -28,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-sdk-${{ github.event.pull_request.number || github.ref }}
+  group: native-sdk-${{ github.event.pull_request.number || github.ref }}-${{ inputs.platform || 'both' }}
   cancel-in-progress: true
 
 env:
@@ -40,6 +45,7 @@ env:
 
 jobs:
   linux:
+    if: inputs.platform != 'windows'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -142,6 +148,9 @@ jobs:
           path: artifacts/
 
   windows:
+    if: inputs.platform != 'linux'
+    env:
+      PYTHONUTF8: '1'
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -167,6 +176,8 @@ jobs:
           php-paths: |
             .surface/windows/php-8.5.12/runtime
             .surface/windows/php-8.5.12/devel
+      - name: Validate Core metadata before compiling the full SDK
+        run: python scripts/prepare-nsh.py --features=
       - name: Build plugins
         if: inputs.private_plugins
         run: ./platform/windows/build-plugins.ps1

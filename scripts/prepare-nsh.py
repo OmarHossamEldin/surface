@@ -21,8 +21,8 @@ PATCHES = [ROOT / "platform/linux" / name for name in (
 
 
 def standalone_manifest(source):
-    workspace = tomllib.loads((source.parent.parent / "Cargo.toml").read_text())["workspace"]
-    text = (source / "Cargo.toml").read_text()
+    workspace = tomllib.loads((source.parent.parent / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]
+    text = (source / "Cargo.toml").read_text(encoding="utf-8")
     text = re.sub(
         r"^([\w-]+)\.workspace = true$",
         lambda match: f"{match[1]} = {json.dumps(workspace['package'][match[1]])}"
@@ -73,7 +73,7 @@ def overlay(package_name, excluded=()):
         ).splitlines() if line.startswith("host: "))
         metadata = json.loads(subprocess.check_output(
             ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", host],
-            cwd=ROOT, text=True,
+            cwd=ROOT, encoding="utf-8",
         ))
         package = next(
             package for package in metadata["packages"]
@@ -88,7 +88,7 @@ def overlay(package_name, excluded=()):
         with tempfile.TemporaryDirectory(prefix=package_name + "-", dir=destination.parent) as temporary:
             stage = Path(temporary) / "crate"
             shutil.copytree(source, stage)
-            (stage / "Cargo.toml").write_text(standalone_manifest(source))
+            (stage / "Cargo.toml").write_text(standalone_manifest(source), encoding="utf-8")
             if linux:
                 for patch in PATCHES:
                     subprocess.run(["patch", "--batch", "-p1", "-i", str(patch)],
@@ -97,13 +97,13 @@ def overlay(package_name, excluded=()):
                 # NSH 0.9 registers these Rust modules without feature flags.
                 # Drop only their scripting adapters, not UI platform primitives.
                 registry = stage / "src/runtime/mod.rs"
-                text = registry.read_text()
+                text = registry.read_text(encoding="utf-8")
                 for module in excluded:
                     for line in (f"mod {module};", f"            .module::<{module}::{module.title()}>()"):
                         if text.splitlines().count(line) != 1:
                             raise RuntimeError(f"Unexpected NSH registry for {module}")
                         text = text.replace(line + "\n", "")
-                registry.write_text(text)
+                registry.write_text(text, encoding="utf-8")
             (stage / ".ready").touch()
             try:
                 stage.rename(destination)
