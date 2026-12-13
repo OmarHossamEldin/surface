@@ -27,6 +27,11 @@ fi
 
 partition=()
 radio=()
+camera=()
+if [[ "${1:-}" == go || -n "${SURFACE_GO_TEST_APK:-}" ]]; then
+    # Keep the scanner fixture independent of the runner's virtual scene and GPU.
+    camera=(-camera-back emulated)
+fi
 if [[ "${1:-counter}" == ble ]]; then
     export NETSIM_HCI_PORT=17307
     radio=(-netsim-args --no-test-beacons)
@@ -41,7 +46,7 @@ if [[ "${SURFACE_ANDROID_EPHEMERAL:-0}" == 1 ]]; then
 fi
 "$sdk/emulator/emulator" -avd SurfacePHP_MVP -port 5560 -no-window \
     -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot \
-    "${partition[@]}" -no-metrics "${radio[@]}" \
+    "${partition[@]}" -no-metrics "${radio[@]}" "${camera[@]}" \
     > "$work/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
