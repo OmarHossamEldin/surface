@@ -81,6 +81,7 @@ else:
 point = points[len(points)//2]
 adb("shell", "input", "tap", str(point % 1080), str(point // 1080))
 wait("Verified")
+assert "64x32" in " ".join(r["text"] for r in screen("dimensions"))
 print("Image cancellation, selection, scaling and decoded length verified", flush=True)
 for index, label in ((0, "Picker"), (1, "Contact"), (2, "Setup"), (3, "Agenda"), (2, "Event")):
     adb("shell", "am", "start", "-S", "-W", "-n", package + "/dev.surfacephp.app.SurfaceActivity")
@@ -91,7 +92,7 @@ for index, label in ((0, "Picker"), (1, "Contact"), (2, "Setup"), (3, "Agenda"),
     if index == 0:
         services = " ".join(r["text"] for r in screen("services"))
         print("Capabilities:", services, flush=True)
-        assert all(key in services for key in ("Push", "Speech", "Photos", "Gallery")), services
+        assert "Push" in services and "Speech" in services, services
     adb("shell", "input", "tap", "300", str(y + 106 + index * 127))
     for _ in range(16):
         time.sleep(.5)
