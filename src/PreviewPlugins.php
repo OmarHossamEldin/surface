@@ -29,7 +29,7 @@ final class PreviewPlugins
         'permissions' => ['status', 'request'],
         'qr_scanner' => ['scan'],
         'background_tasks' => ['schedule', 'cancel', 'drain'],
-        'ble' => ['available', 'authorize', 'requestEnable', 'scan', 'connect', 'state', 'disconnect'],
+        'ble' => ['available', 'authorize', 'requestEnable', 'scan', 'connect', 'connectedName', 'state', 'disconnect'],
         'calendar' => ['add', 'show'],
         'contacts' => ['pick', 'add'],
         'force_update' => ['check', 'openStore'],

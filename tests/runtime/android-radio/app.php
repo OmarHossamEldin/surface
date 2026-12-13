@@ -100,16 +100,56 @@ App::run(static function () use ($voice, $nfc, $ble, $devices, $speak, $read, $s
     ];
     $pages = array_chunk($devices->value, length: 4, preserve_keys: true);
     foreach ($pages[$page->value] ?? [] as $index => $device) {
-        $label = $device['name'] ?? 'Unnamed #' . ($index + 1);
+        $hint = match ($device['companyId'] ?? null) {
+            6 => 'Microsoft',
+            76 => 'Apple',
+            117 => 'Samsung',
+            224 => 'Google',
+            343 => 'Xiaomi',
+            637 => 'Huawei',
+            null => match (substr($device['service'] ?? '', 0, 8)) {
+                '0000180d' => 'Heart rate',
+                '00001812' => 'Input device',
+                '0000181d' => 'Scale',
+                '0000fe2c' => 'Fast Pair',
+                '0000fe95' => 'MiBeacon',
+                default => 'BLE',
+            },
+            default => 'Company ' . $device['companyId'],
+        };
+        $label = $device['name'] ?? $hint . ' #' . ($index + 1);
         $nodes[] = new Button(
             'device-' . $index,
             $label . ' · ' . $device['rssi'] . ' dBm',
-            static function () use ($ble, $device, $label, $failure): void {
+            static function () use ($ble, $devices, $index, $device, $label, $failure): void {
                 $ble->value = 'Connecting: ' . $label;
-                Ble::connect($device['address'], wait: true)->then(
-                    static fn() => $ble->value = 'Connected: ' . $label,
-                    $failure($ble),
-                );
+                Ble::connect($device['address'], wait: true)->then(static function () use (
+                    $ble,
+                    $devices,
+                    $index,
+                    $device,
+                    $label,
+                    $failure,
+                ): void {
+                    $ble->value = 'Connected: ' . $label;
+                    if ($device['name'] !== null) {
+                        return;
+                    }
+                    Ble::connectedName()->then(static function (?string $name) use (
+                        $ble,
+                        $devices,
+                        $index,
+                        $device,
+                    ): void {
+                        $rows = $devices->value;
+                        if ($name === null || ($rows[$index]['address'] ?? null) !== $device['address']) {
+                            return;
+                        }
+                        $rows[$index]['name'] = $name;
+                        $devices->value = $rows;
+                        $ble->value = 'Connected: ' . $name;
+                    }, $failure($ble));
+                }, $failure($ble));
             },
             disabled: !$device['connectable'],
         );
