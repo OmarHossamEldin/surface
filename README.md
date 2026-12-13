@@ -18,6 +18,7 @@
   <a href="#installation">Installation</a> ·
   <a href="docs/wiki/Getting-Started.md">Quick start</a> ·
   <a href="#surface-go">Surface Go</a> ·
+  <a href="#sponsors">Sponsors</a> ·
   <a href="docs/wiki/Home.md">Wiki</a> ·
   <a href="docs/wiki/Roadmap.md">Roadmap</a>
 </p>
@@ -48,4 +49,17 @@ curl -fsSL https://github.com/SurfacePHP/surface/releases/latest/download/instal
 
 ## Sponsors
 
-**Fully funded by Layeron.** · [Open Collective](https://opencollective.com/surfacephp) · [Become a sponsor](https://github.com/SurfacePHP/surface/issues/new?title=Sponsorship%20inquiry&body=I%27d%20like%20to%20sponsor%20SurfacePHP.%20How%20can%20we%20get%20started%3F)
+<p align="center">
+  <a href="https://layeron.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="resources/branding/layeron-white.svg">
+      <img src="resources/branding/layeron-black.svg" width="96" alt="Layeron">
+    </picture>
+  </a><br>
+  <strong>Fully funded by <a href="https://layeron.dev">Layeron</a>.</strong>
+</p>
+
+<p align="center">
+  <a href="https://opencollective.com/surfacephp">Open Collective</a> ·
+  <a href="https://github.com/SurfacePHP/surface/issues/new?title=Sponsorship%20inquiry&amp;body=I%27d%20like%20to%20sponsor%20SurfacePHP.%20How%20can%20we%20get%20started%3F">Become a sponsor</a>
+</p>
