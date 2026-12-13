@@ -161,5 +161,24 @@ App::run(static function () use ($voice, $nfc, $ble, $devices, $speak, $read, $s
             static fn() => $page->value = ($page->value + 1) % count($pages),
         );
     }
+    if ($ble->value === 'Connected: SurfaceProbe') {
+        $nodes[] = new Button('roundtrip', 'Test fixture only', static function () use ($ble, $failure): void {
+            $service = '2c65e2f0-4a0f-4f87-93c5-7c4178812b1a';
+            $field = '2c65e2f1-4a0f-4f87-93c5-7c4178812b1a';
+            $bytes = [0, 127, 128, 255];
+            $fail = $failure($ble);
+            Ble::write($service, $field, $bytes)->then(static function (bool $ok) use (
+                $ble,
+                $service,
+                $field,
+                $bytes,
+                $fail,
+            ): void {
+                Ble::read($service, $field)->then(static function (array $value) use ($ble, $ok, $bytes): void {
+                    $ble->value = $ok && $value === $bytes ? 'Verified' : 'Mismatch';
+                }, $fail);
+            }, $fail);
+        });
+    }
     return new Column('hardware', $nodes, spacing: 8, padding: 22);
 });

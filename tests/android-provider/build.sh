@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/classes"
 javac --release 11 -classpath "$jar" -d "$work/classes" ./*.java \
     ../../platform/android/SurfacePlugin.java ../../plugins/nfc/android/Nfc.java \
-    ../../plugins/native-maps/android/NativeMaps.java
+    ../../plugins/native-maps/android/*.java
 mapfile -d '' classes < <(find "$work/classes" -name '*.class' -print0)
 "$tools/d8" --lib "$jar" --min-api 33 --output "$work" "${classes[@]}"
 "$tools/aapt" package -M AndroidManifest.xml -I "$jar" -F "$work/app.apk"

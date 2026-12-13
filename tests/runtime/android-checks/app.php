@@ -83,6 +83,9 @@ function checkAction(string $id, Signal $devices, Signal $page, Signal $photos):
             }
             $photos->value = [];
             return 'Снимки этой сессии удалены';
+        case 'embedded':
+            yield NativeMaps::open(48.858_37, 2.294_48, 'Tour Eiffel');
+            return 'Карта открыта в приложении';
         case 'map':
             yield NativeMaps::show(48.858_37, 2.294_48, 'Tour Eiffel');
             return 'Открыта карта Парижа';
@@ -196,6 +199,7 @@ $groups = [
         'map' => 'Открыть карту',
         'version' => 'Проверить версию',
         'store' => 'Открыть магазин',
+        'embedded' => 'Встроенная карта',
     ],
     'system' => [
         'set' => 'Добавить в меню иконки',

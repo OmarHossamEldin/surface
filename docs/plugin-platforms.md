@@ -44,11 +44,11 @@ Additional Android-only packages (API 33+, development builds):
 | `calendar` | Open event editor or view date; Unix seconds |
 | `nfc` | Read or replace text on formatted NDEF tags in the foreground |
 | `force-update` | Compare installed versionCode with a supplied minimum; open Play Store |
-| `shortcuts` | Dynamic launcher actions; consume the ID on launch or resume |
+| `shortcuts` | Dynamic actions and user-pinned icons; consume the ID on launch or resume |
 | `screenshots` | Capture the app window to private PNG cache or protect it with FLAG_SECURE |
 | `background-tasks` | JobScheduler completion IDs and optional notifications, no background PHP |
-| `native-maps` | Open a marker, search or directions in an external app |
-| `ble` | Request nearby device access, scan and track one GATT connection; no characteristic I/O |
+| `native-maps` | Native Android map dialog with an OSM marker, pan and zoom; external search and directions |
+| `ble` | Nearby device access, scan, one GATT connection, binary reads and acknowledged writes |
 
 In Surface Go, shortcuts, build numbers, jobs and captures belong to the client.
 Install the PHP package on the development machine too. A successful handoff
@@ -117,7 +117,7 @@ account or microphone input. The test APK is not part of Surface Go or the SDK.
 On a Redmi Note 15 Pro 5G running Android 17, Russian speech playback, BLE
 discovery and NFC tag inspection (IsoDep/NfcA, no NDEF) were verified.
 The Android 35 emulator connected to a virtual peripheral advertising no
-name, read its GAP Device Name and disconnected. Physical GATT connections
+name, read its GAP Device Name, wrote and read unsigned bytes and disconnected. Physical GATT connections
 and NDEF text transfers still need separate verification.
 
 Windows x64 DLLs and embedded PHP 8.5.12 were tested in a Windows 11 LTSC

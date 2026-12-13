@@ -9,6 +9,7 @@ import time
 
 from bumble import hci
 from bumble.device import Device
+from bumble.gatt import Characteristic, Service
 from bumble.transport import open_transport
 
 
@@ -64,16 +65,23 @@ async def main():
     async with await open_transport("tcp-client:127.0.0.1:17307") as transport:
         device = Device.with_hci("SurfaceProbe", hci.Address("F0:12:34:56:78:90"),
                                  transport.source, transport.sink)
+        field = Characteristic("2c65e2f1-4a0f-4f87-93c5-7c4178812b1a",
+                               Characteristic.Properties.READ | Characteristic.Properties.WRITE,
+                               Characteristic.Permissions.READABLE | Characteristic.Permissions.WRITEABLE,
+                               b"initial")
+        device.add_service(Service("2c65e2f0-4a0f-4f87-93c5-7c4178812b1a", [field]))
         await device.power_on()
         # Flags and a test company ID, deliberately no local name in either packet.
         await device.start_advertising(advertising_data=bytes.fromhex("02010604ffffff01"),
                                        scan_response_data=b"")
         await asyncio.to_thread(wait_text, "BLE: Ready", 2)
         await asyncio.to_thread(wait_text, "BLE: Found 1", 5)
-        await asyncio.to_thread(wait_text, "Connected: SurfaceProbe")
+        await asyncio.to_thread(wait_text, "Connected: SurfaceProbe", 6)
+        await asyncio.to_thread(wait_text, "BLE: Verified")
+        assert field.value == bytes([0, 127, 128, 255])
         await asyncio.to_thread(tap_button, 4)
         await asyncio.to_thread(wait_text, "BLE: disconnected")
-        print("Android BLE: unnamed advertisement, GATT connection, GAP name and disconnect passed")
+        print("Android BLE: discovery, GATT connection, GAP name, binary write/read and disconnect passed")
 
 
 asyncio.run(asyncio.wait_for(main(), timeout=100))

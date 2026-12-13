@@ -88,7 +88,30 @@ time.sleep(15)
 adb("shell", "am", "start", "-W", "-n", component)
 action(4)
 find("выполнена")
+
+
+def map_status(zoom):
+    adb("shell", "uiautomator", "dump", "/sdcard/map.xml")
+    nodes = ET.fromstring(adb("shell", "cat", "/sdcard/map.xml"))
+    labels = [n.get("text", "") for n in nodes.iter("node")]
+    assert "Tour Eiffel" in labels and any(f"OpenStreetMap contributors · z{zoom}" in s for s in labels), labels
+    assert all(n.get("package") == app for n in nodes.iter("node") if n.get("text") == "Tour Eiffel")
+    if os.getenv("SURFACE_TEST_LIVE_MAP") == "1":
+        assert f"© OpenStreetMap contributors · z{zoom}" in labels, labels
+    print("Embedded map:", next(s for s in labels if "OpenStreetMap" in s), flush=True)
+    (out / f"map-{zoom}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+
+
 click("Отправка")
+action(6)
+time.sleep(4)
+map_status(14)
+adb("shell", "input", "swipe", "550", "950", "850", "950", "400")
+system_button("+")
+system_button("CENTER", "Center")
+time.sleep(3)
+map_status(15)
+adb("shell", "input", "keyevent", "BACK")
 action(4)
 find("обновление")
 click("Телефон")
