@@ -41,9 +41,30 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_PROFILE_TEST_DEBUG: 0
-  JOBS: 2
+  JOBS: 4
 
 jobs:
+  backend:
+    if: inputs.platform != 'windows'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: nsh-backend
+          cache-bin: 'false'
+          cache-on-failure: 'true'
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld libclang-dev
+      - name: Test backend
+        run: cargo test --locked --manifest-path nsh-backend/Cargo.toml -- --test-threads=1
+
   linux:
     if: inputs.platform != 'windows'
     runs-on: ubuntu-24.04
@@ -75,26 +96,6 @@ jobs:
           php-paths: |
             .surface/runtime
             .surface/php-8.5.12/source/LICENSE
-      - name: Identify backend compiler
-        id: compiler
-        run: echo "version=$(rustc -V | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - name: Restore backend test dependencies
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        id: backend
-        with:
-          path: target/backend-tests/debug
-          key: backend-ubuntu24-${{ runner.arch }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('nsh-backend/Cargo.*') }}
-      - name: Test backend
-        env:
-          RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
-        run: cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests -- --test-threads=1
-      - name: Save backend dependencies before freeing runner disk
-        if: steps.backend.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: target/backend-tests/debug
-          key: ${{ steps.backend.outputs.cache-primary-key }}
-      - run: cargo clean --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
       - name: Build and validate plugins
         if: inputs.private_plugins
         run: |
@@ -145,6 +146,7 @@ jobs:
         if: always()
         with:
           name: linux-sdk
+          compression-level: 0
           path: artifacts/
 
   windows:
@@ -221,4 +223,5 @@ jobs:
         if: always()
         with:
           name: windows-sdk
+          compression-level: 0
           path: artifacts/

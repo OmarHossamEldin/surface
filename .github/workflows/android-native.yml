@@ -39,7 +39,7 @@ env:
   CARGO_BUILD_JOBS: 1
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
-  JOBS: 2
+  JOBS: 4
   SURFACE_PROFILE: ${{ inputs.surface_go && 'release' || 'dev' }}
 
 jobs:
@@ -86,6 +86,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-apks
+          compression-level: 0
           path: dist/*.apk
           if-no-files-found: error
 

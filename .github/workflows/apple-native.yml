@@ -38,7 +38,7 @@ permissions:
 
 env:
   CARGO_BUILD_JOBS: 1
-  JOBS: 2
+  JOBS: 3
 
 jobs:
   macos:
@@ -111,6 +111,7 @@ jobs:
         if: always()
         with:
           name: macos-native-smoke
+          compression-level: 0
           path: artifacts/
 
   ios:
