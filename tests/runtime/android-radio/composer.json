@@ -1,0 +1,29 @@
+{
+    "name": "surfacephp/android-radio-probe",
+    "description": "SurfacePHP Android BLE, NFC and speech hardware checks",
+    "type": "project",
+    "license": "MIT",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../../plugins/*",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "surfacephp/ble": "0.1.0",
+                    "surfacephp/nfc": "0.1.0",
+                    "surfacephp/text-to-speech": "0.1.0"
+                }
+            }
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "surfacephp/ble": "0.1.0",
+        "surfacephp/nfc": "0.1.0",
+        "surfacephp/text-to-speech": "0.1.0"
+    },
+    "provide": {
+        "surfacephp/surface": "0.1.0"
+    }
+}

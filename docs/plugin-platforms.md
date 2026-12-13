@@ -39,6 +39,12 @@ In Surface Go, shortcuts, build numbers, jobs and captures belong to the client.
 Install the PHP package on the development machine too. A successful handoff
 to another app does not confirm that the user saved a record or completed a route.
 
+On a Redmi Note 15 Pro 5G running Android 17, Russian speech playback, BLE
+discovery and NFC tag inspection (IsoDep/NfcA, no NDEF) were verified.
+The Android 35 emulator connected to a virtual peripheral advertising no
+name, read its GAP Device Name and disconnected. Physical GATT connections
+and NDEF text transfers still need separate verification.
+
 Windows x64 DLLs and embedded PHP 8.5.12 were tested in a Windows 11 LTSC
 VM using WinBoat. The native GUI ran, device/network results and DPAPI
 round-trip succeeded, and the document picker cancellation returned
@@ -67,6 +73,22 @@ run `bash tests/run-android-emulator.sh device /path/to/probe.apk dev.surfacephp
 The fixture displays the Device result only after checking the version,
 hardware availability, shortcut lifecycle, job scheduling and cancellation,
 PNG capture and window protection.
+
+The radio fixture includes only BLE, NFC and system speech. Build it using
+the Android source toolchain or a current SDK Android template. The BLE test
+uses `uv` and Bumble with the emulator's virtual Bluetooth controller. It
+does not connect to physical devices. Use the APK on a phone for NFC and
+speech checks.
+
+```sh
+composer install --working-dir=tests/runtime/android-radio
+SURFACE_ANDROID_PROJECT="$PWD/tests/runtime/android-radio" \
+SURFACE_ANDROID_APP_ID=dev.surfacephp.pluginsprobe \
+SURFACE_ANDROID_LABEL="Surface Hardware" \
+SURFACE_ANDROID_OUTPUT="$PWD/dist/surface-radio.apk" \
+CARGO_BUILD_JOBS=1 bash platform/android/build-apk.sh
+SURFACE_ANDROID_EPHEMERAL=1 bash tests/run-android-emulator.sh ble dist/surface-radio.apk
+```
 
 ```sh
 bash scripts/build-plugins.sh linux

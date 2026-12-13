@@ -1,0 +1,143 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "258116961d4b88a3b74ed79b2d3d4dd2",
+    "packages": [
+        {
+            "name": "surfacephp/ble",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/ble",
+                "reference": "112c8d0a8c9c2d660c1661a49bac960ec11fc9a5"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "ble",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.ble.Ble",
+                        "sources": "android",
+                        "permissions": [
+                            "android.permission.BLUETOOTH_SCAN",
+                            "android.permission.BLUETOOTH_CONNECT"
+                        ],
+                        "features": [
+                            "android.hardware.bluetooth_le"
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Ble\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Foreground Bluetooth LE discovery and GATT connection state for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/nfc",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/nfc",
+                "reference": "5e08cc5ec89eab9ae6bf7784059db46a31a62d04"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "nfc",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.nfc.Nfc",
+                        "sources": "android",
+                        "permissions": [
+                            "android.permission.NFC"
+                        ],
+                        "features": [
+                            "android.hardware.nfc"
+                        ]
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Nfc\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Foreground NFC text reader and writer for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/text-to-speech",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/text-to-speech",
+                "reference": "1951b3f01095187b317935f4263a23733384bffd"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "text_to_speech",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.text_to_speech.TextToSpeech",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\TextToSpeech\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "System speech synthesis for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {
+        "php": "^8.4"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
+}

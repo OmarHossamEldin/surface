@@ -21,6 +21,11 @@ if adb -P "$port" devices | grep -q "^$serial[[:space:]]"; then
 fi
 
 partition=()
+radio=()
+if [[ "${1:-counter}" == ble ]]; then
+    export NETSIM_HCI_PORT=17307
+    radio=(-netsim-args --no-test-beacons)
+fi
 if [[ -n "${SURFACE_ANDROID_PARTITION_MB:-}" ]]; then
     partition=(-partition-size "$SURFACE_ANDROID_PARTITION_MB")
 fi
@@ -31,7 +36,7 @@ if [[ "${SURFACE_ANDROID_EPHEMERAL:-0}" == 1 ]]; then
 fi
 "$sdk/emulator/emulator" -avd SurfacePHP_MVP -port 5560 -no-window \
     -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot \
-    "${partition[@]}" -no-metrics \
+    "${partition[@]}" -no-metrics "${radio[@]}" \
     > "$work/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
@@ -55,6 +60,10 @@ if ! timeout "${SURFACE_ANDROID_BOOT_TIMEOUT:-300}s" bash -c '
 fi
 adb -P "$port" -s "$serial" shell wm dismiss-keyguard
 case "${1:-counter}" in
+    ble)
+        uv run --no-project --with bumble==0.0.236 "$root/tests/android-ble.py" \
+            "$serial" "$port" "${2:?Pass the Android radio probe APK}"
+        ;;
     counter)
         python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
             --apk "${2:-$root/dist/surface-android.apk}" --package "${3:-dev.surfacephp.app}"
