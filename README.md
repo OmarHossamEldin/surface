@@ -48,4 +48,4 @@ curl -fsSL https://github.com/SurfacePHP/surface/releases/latest/download/instal
 
 ## Sponsors
 
-**Fully funded by Layeron.** · [Become a sponsor](https://github.com/SurfacePHP/surface/issues/new?title=Sponsorship%20inquiry&body=I%27d%20like%20to%20sponsor%20SurfacePHP.%20How%20can%20we%20get%20started%3F)
+**Fully funded by Layeron.** · [Open Collective](https://opencollective.com/surfacephp) · [Become a sponsor](https://github.com/SurfacePHP/surface/issues/new?title=Sponsorship%20inquiry&body=I%27d%20like%20to%20sponsor%20SurfacePHP.%20How%20can%20we%20get%20started%3F)
