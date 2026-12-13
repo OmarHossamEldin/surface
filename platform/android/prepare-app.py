@@ -101,9 +101,14 @@ if any("zxing-core" in metadata["libraries"] for metadata in plugins.values()):
     if not jar.is_file():
         with tempfile.TemporaryDirectory(dir=cache) as temp:
             download = pathlib.Path(temp) / jar.name
-            subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(download),
-                            "https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"],
-                           check=True)
+            artifact = "com/google/zxing/core/3.5.3/core-3.5.3.jar"
+            for host in ("repo.maven.apache.org", "maven-central.storage-download.googleapis.com"):
+                result = subprocess.run(["curl", "-fsSL", "--retry", "2", "--max-time", "45",
+                                         "-o", str(download), f"https://{host}/maven2/{artifact}"])
+                if result.returncode == 0:
+                    break
+            else:
+                sys.exit("ZXing Core download failed on Maven Central and its Google mirror")
             if hashlib.sha256(download.read_bytes()).hexdigest() != digest:
                 sys.exit("ZXing Core download failed SHA-256 verification")
             download.replace(jar)
