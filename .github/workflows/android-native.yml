@@ -39,7 +39,7 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   JOBS: 2
-  SURFACE_PROFILE: dev
+  SURFACE_PROFILE: ${{ inputs.surface_go && 'release' || 'dev' }}
 
 jobs:
   build:
@@ -142,11 +142,10 @@ jobs:
           sudo apt-get clean
           bash tests/setup-android-emulator.sh
           df -h "$PWD"
-      - name: Test Android interaction and lifecycle
+      - name: Test Android lifecycle and optional Go pairing on one emulator
+        env:
+          SURFACE_GO_TEST_APK: ${{ inputs.surface_go && 'dist/surface-go.apk' || '' }}
         run: bash tests/run-android-emulator.sh counter dist/surface-android.apk
-      - name: Test Surface Go pairing and reload
-        if: inputs.surface_go
-        run: bash tests/run-android-emulator.sh go dist/surface-go.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

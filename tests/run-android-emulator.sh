@@ -82,6 +82,10 @@ case "${1:-counter}" in
     counter)
         python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
             --apk "${2:-$root/dist/surface-android.apk}" --package "${3:-dev.surfacephp.app}"
+        if [[ -n "${SURFACE_GO_TEST_APK:-}" ]]; then
+            python "$root/tests/android-go.py" --serial "$serial" --port "$port" \
+                --apk "$SURFACE_GO_TEST_APK" --artifacts "$work/go-api-test"
+        fi
         ;;
     todo)
         [[ $# -ge 2 ]] || { echo "Usage: $0 todo <apk> [package]" >&2; exit 2; }
