@@ -61,6 +61,16 @@ system image chooser on Android, even when `Photos::access()` is unavailable.
 Android push registration needs a provider binding; notification permission
 alone cannot provide a device token.
 
+```sh
+CARGO_BUILD_JOBS=1 cargo test --locked --manifest-path nsh-backend/Cargo.toml \
+  --test push_provider -- --test-threads=1
+```
+
+This headless test registers a process-local NSH provider and checks token
+delivery, a structured foreground notification, token rotation and a
+registration error through the native service dispatcher. It does not use
+FCM or APNs.
+
 For Android, build the test application with the selected native features:
 
 ```sh
@@ -69,6 +79,7 @@ CARGO_BUILD_JOBS=1 SURFACE_ANDROID_PROJECT="$PWD/tests/runtime/android-intents" 
   SURFACE_ANDROID_APP_ID=dev.surfacephp.intents SURFACE_ANDROID_LABEL="Surface Intents" \
   SURFACE_ANDROID_OUTPUT="$PWD/dist/intents-services.apk" bash platform/android/build-apk.sh
 SURFACE_ANDROID_EPHEMERAL=1 bash tests/run-android-emulator.sh intents dist/intents-services.apk
+bash tests/run-android-emulator.sh providers dist/intents-services.apk
 ```
 
 This probe targets the English 1080×2400 API 35 emulator with Google Contacts,
@@ -76,6 +87,14 @@ Calendar and a speech service. It uses Tesseract and ImageMagick. It creates a
 disposable contact and image, checks microphone denial, photo and contact
 cancellation, selection, and a jump to June 2030. Without a synchronized
 calendar, the event test checks the system's missing-calendar notice only.
+
+The separate `providers` run always creates disposable emulator data. It
+installs a test APK with an Android RecognitionService returning deterministic
+partial and final transcripts, and a small calendar editor for local accounts.
+The runner checks the final transcript in PHP, saves the event through the
+editor, then queries Android CalendarProvider for its title, start and duration.
+This exercises framework callbacks and real calendar storage without a Google
+account or microphone input. The test APK is not part of Surface Go or the SDK.
 
 On a Redmi Note 15 Pro 5G running Android 17, Russian speech playback, BLE
 discovery and NFC tag inspection (IsoDep/NfcA, no NDEF) were verified.

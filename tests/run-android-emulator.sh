@@ -3,6 +3,11 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$root/.surface/android"
+if [[ "${1:-}" == providers ]]; then
+    export SURFACE_ANDROID_EPHEMERAL=1
+    mkdir -p "$work"
+    bash "$root/tests/android-provider/build.sh" "$work/fixture.apk"
+fi
 sdk="${SURFACE_ANDROID_EMULATOR_SDK:-$work/emulator-sdk}"
 port=5038
 serial=emulator-5560
@@ -60,6 +65,9 @@ if ! timeout "${SURFACE_ANDROID_BOOT_TIMEOUT:-300}s" bash -c '
 fi
 adb -P "$port" -s "$serial" shell wm dismiss-keyguard
 case "${1:-counter}" in
+    providers)
+        python3 "$root/tests/android-providers.py" "${2:?Pass the intents APK}" "$work/fixture.apk"
+        ;;
     intents)
         [[ -n "$data" ]] || { echo "Use SURFACE_ANDROID_EPHEMERAL=1 for the contacts fixture" >&2; exit 1; }
         python3 "$root/tests/android-intents.py" "$serial" "$port" "${2:?Pass the intents probe APK}"
