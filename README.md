@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/SurfacePHP/surface/releases"><img alt="Preview builds" src="https://img.shields.io/badge/releases-preview-444950?style=flat-square&amp;logo=github"></a>
+  <a href="https://packagist.org/packages/surfacephp/surface"><img alt="Packagist downloads" src="https://img.shields.io/packagist/dt/surfacephp/surface?style=flat-square&amp;logo=packagist"></a>
   <img alt="PHP 8.4.1+" src="https://img.shields.io/badge/PHP-8.4.1%2B-777BB4?style=flat-square&amp;logo=php&amp;logoColor=white">
   <a href="docs/plugins.md"><img alt="33 official plugins" src="https://img.shields.io/badge/plugins-33-14765e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-444950?style=flat-square"></a>
