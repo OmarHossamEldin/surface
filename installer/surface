@@ -10,7 +10,7 @@ esac
 if [[ ! -f "$sdk/$launcher" ]]; then
     installer="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/install.sh"
     options=()
-    if [[ -z "${SURFACE_RELEASE_BASE:-}" ]]; then
+    if [[ "${SURFACE_PRIVATE:-0}" == 1 ]]; then
         options+=(--private)
     fi
     # Composer owns the PATH entry. Keep first-run output out of CLI stdout.

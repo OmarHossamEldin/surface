@@ -24,25 +24,19 @@
 
 ## Installation
 
-Private preview · Run `gh auth login` with repository access. Use Git Bash on Windows.
-
-**Composer global** · PHP 8.4.1+ · SDK installs on first use
+Public installation (coming soon):
 
 ```sh
-gh auth setup-git
-composer global config repositories.surfacephp git https://github.com/SurfacePHP/surface.git
-composer global require surfacephp/surface:dev-main
-export PATH="$(composer global config bin-dir --absolute):$PATH"
-surface --version
+composer global require surfacephp/surface
 ```
 
-**Or curl** · No PHP or Composer required
+or
 
 ```sh
-curl -fsSL "$(gh api repos/SurfacePHP/surface/contents/installer/install.sh -q .download_url)" | sh -s -- --private
+curl -fsSL https://github.com/SurfacePHP/surface/releases/latest/download/install.sh | sh
 ```
 
-[Linux x64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-linux-x64.zip) · [macOS ARM64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-macos-arm64.zip) · [Windows x64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-windows-x64.zip)
+[Private preview downloads](https://github.com/SurfacePHP/surface/releases)
 
 ![PHP projects to desktop and mobile through SurfacePHP](resources/branding/modes.png)
 
