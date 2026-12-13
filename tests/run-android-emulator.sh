@@ -69,6 +69,12 @@ if ! timeout "${SURFACE_ANDROID_BOOT_TIMEOUT:-300}s" bash -c '
     exit 1
 fi
 adb -P "$port" -s "$serial" shell wm dismiss-keyguard
+if [[ -n "$data" && -n "${SURFACE_GO_TEST_APK:-}" ]]; then
+    # Avoid overlapping Android window transitions with camera surface creation on SwiftShader.
+    for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+        adb -P "$port" -s "$serial" shell settings put global "$scale" 0
+    done
+fi
 case "${1:-counter}" in
     checks)
         python3 "$root/tests/android-checks.py" "${2:?Pass the checks APK}" "$work/fixture.apk"
@@ -88,6 +94,7 @@ case "${1:-counter}" in
         python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
             --apk "${2:-$root/dist/surface-android.apk}" --package "${3:-dev.surfacephp.app}"
         if [[ -n "${SURFACE_GO_TEST_APK:-}" ]]; then
+            adb -P "$port" -s "$serial" shell am force-stop "${3:-dev.surfacephp.app}"
             python "$root/tests/android-go.py" --serial "$serial" --port "$port" \
                 --apk "$SURFACE_GO_TEST_APK" --artifacts "$work/go-api-test"
         fi

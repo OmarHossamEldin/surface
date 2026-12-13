@@ -53,6 +53,8 @@ def main():
                             str(int(row["top"]) + int(row["height"]) // 2 + offset))
                         return
             time.sleep(0.4)
+        (args.artifacts / f"{name}-windows.txt").write_text(adb("shell", "dumpsys", "window", "windows"))
+        (args.artifacts / f"{name}-camera.txt").write_text(adb("shell", "dumpsys", "media.camera"))
         raise RuntimeError(f"{expected!r} not found: {text}")
 
     with tempfile.TemporaryDirectory(prefix="surface-go-test-") as directory:
