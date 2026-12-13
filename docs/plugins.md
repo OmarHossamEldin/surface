@@ -1,9 +1,35 @@
 # SurfacePHP plugins
 
-Official plugins are optional, MIT-licensed Composer packages. A package
-contains a PHP API, its native implementation, and metadata identifying the
-native plugin. Packages can have independent repositories, releases and
-issue trackers. The first package is `surfacephp/device`.
+Official plugins are optional, MIT-licensed Composer packages. The 13 native
+plugins ship their own platform implementations. Another 10 packages expose
+typed PHP APIs and select native NSH features at build time: `push`, `speech`,
+`photos`, `editor`, `rich-editor`, `terminal`, `charts`, `emoji-picker`,
+`math` and `syntax-highlight`. Each has a separate repository.
+
+## Shared plugin skeleton
+
+From a recursive SDK checkout, use the pinned
+[plugin skeleton](https://github.com/SurfacePHP/plugin-skeleton):
+
+```sh
+composer plugin:new -- example-device --android
+composer plugin:new -- example-widget --feature editor
+composer plugin:check
+composer plugin:sync -- plugins/* --sdk '^1.0'
+```
+
+Creation refuses existing directories. Adapt the generated PHP API to your
+component or service. The Android example includes a working ping operation.
+`plugin:check` validates all checked-out packages or the paths you pass.
+`plugin:sync` previews an SDK requirement change; add `--write` to apply it.
+It does not regenerate implementations. Update the skeleton submodule once
+to share new checks and templates across the SDK checkout.
+
+After `composer install --working-dir=apps/surface-go`, run
+`python3 tests/plugin-packages.py dist/surface-sdk-dev/surface` to check
+the installed feature bindings against the full SDK catalog.
+
+## Native plugins
 
 The Device plugin is maintained independently. For local SDK development,
 place its checkout at `plugins/device/` before running

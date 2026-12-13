@@ -40,3 +40,36 @@
 [submodule "plugins/qr-scanner"]
 	path = plugins/qr-scanner
 	url = https://github.com/SurfacePHP/qr-scanner.git
+[submodule "tools/plugin-skeleton"]
+	path = tools/plugin-skeleton
+	url = https://github.com/SurfacePHP/plugin-skeleton.git
+[submodule "plugins/push"]
+	path = plugins/push
+	url = https://github.com/SurfacePHP/push.git
+[submodule "plugins/speech"]
+	path = plugins/speech
+	url = https://github.com/SurfacePHP/speech.git
+[submodule "plugins/photos"]
+	path = plugins/photos
+	url = https://github.com/SurfacePHP/photos.git
+[submodule "plugins/editor"]
+	path = plugins/editor
+	url = https://github.com/SurfacePHP/editor.git
+[submodule "plugins/rich-editor"]
+	path = plugins/rich-editor
+	url = https://github.com/SurfacePHP/rich-editor.git
+[submodule "plugins/terminal"]
+	path = plugins/terminal
+	url = https://github.com/SurfacePHP/terminal.git
+[submodule "plugins/charts"]
+	path = plugins/charts
+	url = https://github.com/SurfacePHP/charts.git
+[submodule "plugins/emoji-picker"]
+	path = plugins/emoji-picker
+	url = https://github.com/SurfacePHP/emoji-picker.git
+[submodule "plugins/math"]
+	path = plugins/math
+	url = https://github.com/SurfacePHP/math.git
+[submodule "plugins/syntax-highlight"]
+	path = plugins/syntax-highlight
+	url = https://github.com/SurfacePHP/syntax-highlight.git

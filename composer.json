@@ -24,6 +24,9 @@
         }
     },
     "scripts": {
+        "plugin:new": "python3 tools/plugin-skeleton/plugin.py new",
+        "plugin:check": "python3 tools/plugin-skeleton/plugin.py check",
+        "plugin:sync": "python3 tools/plugin-skeleton/plugin.py sync",
         "test": "phpunit",
         "analyze": "mago analyze --reporting-format=short --minimum-report-level=warning",
         "lint": [
