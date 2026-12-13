@@ -1,13 +1,11 @@
 # Surface Go
 
-## Surface Go
-
 Install the Surface Go Android preview client, then start a native PHP
 project on your computer:
 
 ```sh
-surface go .
 adb reverse tcp:8765 tcp:8765
+surface go .
 ```
 
 Scan the pairing QR code or enter `http://127.0.0.1:8765` and the printed
@@ -28,4 +26,4 @@ client build. Local project assets are not yet transported to the client.
 Connections are token-authenticated but unencrypted; use USB or a trusted
 local network.
 
-See [Surface Go](../../apps/surface-go/README.md) for build instructions.
+See [Surface Go](https://github.com/SurfacePHP/go) for build instructions.

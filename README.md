@@ -1,135 +1,82 @@
 <p align="center">
-  <img alt="SurfacePHP" src="resources/branding/logo-banner.png" width="440">
+  <img src="resources/branding/logo-banner.png" alt="SurfacePHP" width="100%">
 </p>
 
-<p align="center"><strong>Native apps. Pure PHP. Everywhere.</strong></p>
+<p align="center">
+  <strong>Build native desktop and mobile apps in plain PHP.</strong><br>
+  Native UI by NSH. Rust runtime. Embedded Zend Engine.
+</p>
 
 <p align="center">
-  Build native desktop and mobile applications with PHP.<br>
-  Powered by Rust, NSH and an embedded Zend Engine.
+  <a href="https://github.com/SurfacePHP/surface/releases/tag/v0.1.1"><img alt="Private preview 0.1.1" src="https://img.shields.io/badge/preview-0.1.1-444950?style=flat-square&amp;logo=github"></a>
+  <img alt="PHP 8.4.1+" src="https://img.shields.io/badge/PHP-8.4.1%2B-777BB4?style=flat-square&amp;logo=php&amp;logoColor=white">
+  <a href="docs/plugins.md"><img alt="33 official plugins" src="https://img.shields.io/badge/plugins-33-14765e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-444950?style=flat-square"></a>
+  <a href="#sponsors"><img alt="Sponsor: Layeron" src="https://img.shields.io/badge/Sponsor-Layeron-25272b?style=flat-square&amp;logo=githubsponsors&amp;logoColor=ff91c1"></a>
 </p>
 
 <p align="center">
   <a href="#installation">Installation</a> ·
   <a href="#features">Features</a> ·
-  <a href="#platform-support">Platforms</a> ·
   <a href="#surface-go">Surface Go</a> ·
   <a href="#documentation">Documentation</a> ·
-  <a href="#roadmap">Roadmap</a> ·
-  <a href="#license">License</a>
+  <a href="#sponsors">Sponsors</a>
 </p>
 
-<p align="center">
-  <img alt="Preview 0.1.1" src="https://img.shields.io/badge/version-0.1.1--preview-orange">
-  <img alt="PHP 8.4.1+" src="https://img.shields.io/badge/PHP-8.4.1%2B-777BB4?logo=php&logoColor=white">
-  <img alt="Built with Rust" src="https://img.shields.io/badge/Rust-native-black?logo=rust&logoColor=white">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green"></a>
-</p>
+## Choose how to build
 
-## What is SurfacePHP?
+| [Native](docs/wiki/Native-API.md) | [Web](docs/wiki/Getting-Started.md) | [Hybrid](docs/wiki/Hybrid.md) |
+| :--- | :--- | :--- |
+| Write reactive screens in PHP. Render native controls without a JavaScript runtime. | Package an existing PHP site with a local server and system WebView. | Open a local PHP page inside native navigation and return through named actions. |
 
-SurfacePHP is an open-source, framework-independent application platform.
-Write application logic and declarative UI in PHP, render native controls
-through NSH, and package applications with an embedded PHP runtime.
-
-| Native Mode | Web Mode |
-| --- | --- |
-| Build new applications using native UI components, without Electron or WebView. | Turn existing PHP websites into desktop or mobile applications using a system WebView. |
-| Reactive state, Tailwind styling, native animations and device APIs. | Keep Laravel Blade, Livewire, Symfony Twig and JavaScript frontends. |
-
-## Features
-
-- **Native UI:** 118 NSH 0.9 components, themes, animation, Canvas and native events.
-- **Embedded PHP:** packaged applications do not require system PHP.
-- **Reactive state:** Signals, keyed rendering and state-preserving desktop live reload.
-- **Surface Go:** preview native PHP applications on Android without rebuilding the APK.
-- **Native plugins:** independent Composer packages for device capabilities.
-- **Flexible packaging:** desktop application bundles, Linux packages and Android APKs.
-- **Developer CLI:** initialize, run, check, build and update applications and SDKs.
+**Private preview:** `0.1.1` is available to invited developers. This branch targets `0.3.0`. Hybrid and server-side Web plugins are currently verified on Linux x64.
 
 ## Installation
 
-Install on Linux or macOS (or Windows with Git Bash):
+Sign in to GitHub CLI with access to the private repository. For Linux x64:
 
 ```sh
-curl -fsSL https://github.com/surfacephp/surface/releases/latest/download/install.sh | sh
-```
-
-The installer detects your OS and architecture, verifies the SDK archive,
-and installs it into `~/.surfacephp/sdk`. Add that directory to your `PATH`,
-then verify:
-
-```sh
+gh release download v0.1.1 -R SurfacePHP/surface -D surface-sdk \
+  -p install.sh -p install-linux-x64.txt -p surface-sdk-linux-x64.zip -p release-index.json
+SURFACE_RELEASE_BASE="file://$PWD/surface-sdk" sh surface-sdk/install.sh
+export PATH="$HOME/.surfacephp/sdk:$PATH"
 surface --version
 ```
 
-The prebuilt SDK includes the PHP runtime and native engine. Manual downloads
-are available from [GitHub Releases](../../releases/latest).
+The installer verifies the archive's SHA-256 checksum. The SDK includes PHP.
+Keep the downloaded directory for local updates.
 
-**[Getting started →](docs/wiki/Getting-Started.md)** ·
-[Build from source](docs/wiki/Development.md)
+[Windows x64 and macOS ARM64 downloads](https://github.com/SurfacePHP/surface/releases/tag/v0.1.1) · [First application](docs/wiki/Getting-Started.md) · [Build from source](docs/wiki/Development.md)
 
-## Platform support
+## Features
 
-SurfacePHP is currently in private developer preview (`0.1.1`).
-
-| Platform | Native Mode | Web Mode |
-| --- | --- | --- |
-| Linux x86_64 | Verified | Verified (PHP, Laravel, Symfony) |
-| Android ARM64 / x86_64 | ARM64 phone and x86_64 emulator tested | Plain PHP verified on x86_64 |
-| Windows x64 | Cross-built and runtime smoke-tested | Experimental |
-| macOS ARM64 | SDK built; native runtime smoke verified | Planned |
-| iOS / iPadOS | ARM64 simulator smoke verified; physical devices pending | Planned |
-| tvOS | Upstream runner unavailable | Planned |
-
-Production release signing, store submission and broader platform validation are pending.
+- **Native controls** - 118 NSH components with Tailwind classes, themes and native events.
+- **Live reload** - edit PHP and keep compatible Signal values across desktop restarts.
+- **Existing websites** - run Blade, Livewire, Twig and JavaScript frontends in Web Mode.
+- **Optional plugins** - choose from 33 Composer packages, including maps, Bluetooth, charts and QR scanning.
+- **Standalone builds** - ship the embedded runtime with your app. Users don't need PHP or Composer.
 
 ## Surface Go
 
-Surface Go is a standalone Android development client. Connect to a local
-development server using a QR code, preview native UI on your phone, and see
-PHP changes instantly while retaining compatible application state.
+[Surface Go](https://github.com/SurfacePHP/go) previews native apps on Android. Run PHP on your computer, pair by QR code or token, and interact with native controls on your phone. The development client includes all 33 official packages.
 
-The development build includes recent projects, appearance settings,
-23 native plugins and 10 NSH feature packages. Additional native plugins
-require a new client build.
-
-[Learn more about Surface Go →](docs/wiki/Surface-Go.md)
-
-## Native plugins
-
-The development branch includes [33 independent Composer packages](docs/plugins.md),
-from device services and QR scanning to charts, editors and speech.
-Platform coverage varies.
-See the [platform capabilities matrix](docs/plugin-platforms.md).
+**[Pair an Android device →](docs/wiki/Surface-Go.md)**
 
 ## Documentation
 
-Examples, installation instructions, CLI reference and API guides are
-organized as [Wiki pages](docs/wiki/Home.md).
+| Guide | Topics |
+| :--- | :--- |
+| [Getting started](docs/wiki/Getting-Started.md) | First app, CLI, live reload and packaging |
+| [Native API](docs/wiki/Native-API.md) | Components, services and callbacks |
+| [Web and Hybrid](docs/wiki/Hybrid.md) | Local routes, WebView actions and native plugins |
+| [Plugin catalog](docs/plugins.md) | Installation and [platform support](docs/plugin-platforms.md) |
+| [Development](docs/wiki/Development.md) | Runtime builds, testing and [architecture](docs/architecture.md) |
+| [Roadmap](docs/wiki/Roadmap.md) | Platform verification, beta milestones and release criteria |
 
-| Guide | Description |
-| --- | --- |
-| [Getting started](docs/wiki/Getting-Started.md) | Installation, first application, CLI and packaging |
-| [Native API](docs/wiki/Native-API.md) | Components, services, callbacks and plugins |
-| [Surface Go](docs/wiki/Surface-Go.md) | Android development preview |
-| [Development](docs/wiki/Development.md) | Engine builds and contributor testing |
-| [Architecture](docs/architecture.md) | Runtime internals and design |
+## Sponsors
 
-## Roadmap
-
-| Version | Milestone |
-| --- | --- |
-| `0.1.1` | Current installable preview |
-| `0.3.0` | In development: native and PHP contracts, Web Mode and hybrid applications |
-| `0.4.0` | Mobile developer experience |
-| `0.8.0` | Private beta |
-| `0.9.0` | Public beta and API stabilization |
-| `1.0.0` | First stable release |
-
-[Detailed roadmap and release criteria →](docs/wiki/Roadmap.md)
+**Fully funded by Layeron.**
 
 ## License
 
-SurfacePHP is [MIT licensed](LICENSE). Bundled dependencies remain under
-their own licenses.
+SurfacePHP is licensed under [MIT](LICENSE). Bundled dependencies retain their own licenses.
