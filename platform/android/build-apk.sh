@@ -87,6 +87,11 @@ done
 if [[ -f "$nsh/LICENSE-APACHE" ]]; then cp "$nsh/LICENSE-APACHE" "$stage/assets/NSH-LICENSE"; fi
 
 abis=("$@")
+runtime_args=()
+if [[ -n "$project" && "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
+    features="$(python3 "$root/scripts/native-features.py" "$project")"
+    runtime_args=(--no-default-features --features "$features")
+fi
 if [[ ${#abis[@]} -eq 0 ]]; then abis=(arm64-v8a x86_64); fi
 for abi in "${abis[@]}"; do
     case "$abi" in
@@ -109,7 +114,7 @@ for abi in "${abis[@]}"; do
     env PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
         "CC_$key=$compiler" "AR_$key=$llvm/llvm-ar" "CARGO_TARGET_${key^^}_LINKER=$compiler" \
         CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}" \
-        cargo rustc --locked --manifest-path "$root/Cargo.toml" --lib --profile "$profile" --target "$target" --crate-type cdylib
+        cargo rustc --locked --manifest-path "$root/Cargo.toml" --lib --profile "$profile" --target "$target" --crate-type cdylib "${runtime_args[@]}"
     built="${CARGO_TARGET_DIR:-$root/target}/$target/$profile_dir/libsurface.so"
     [[ -f "$built" ]] || { echo "Runtime cdylib not produced: $built" >&2; exit 1; }
     # NSH Android loads System.loadLibrary(\"nsh\"); the app runtime ships as libnsh.so.
@@ -141,12 +146,11 @@ if [[ -d "$stage/plugin-java" ]]; then
 fi
 extra_jars=()
 classpath="$jar"
-if [[ "${SURFACE_GO_SCANNER:-0}" == 1 ]]; then
-    : "${SURFACE_GO_ZXING_JAR:?Surface Go scanner requires ZXing core}"
-    [[ -f "$SURFACE_GO_ZXING_JAR" ]] || { echo "Missing ZXing JAR" >&2; exit 1; }
-    extra_jars+=("$SURFACE_GO_ZXING_JAR")
-    classpath+=":$SURFACE_GO_ZXING_JAR"
-fi
+for library in "$stage"/plugin-jars/*.jar; do
+    [[ -f "$library" ]] || continue
+    extra_jars+=("$library")
+    classpath+=":$library"
+done
 javac --release 8 -classpath "$classpath" -d "$stage/classes" \
     "$nsh_java"/*.java \
     "$root/platform/android/SurfaceActivity.java" \

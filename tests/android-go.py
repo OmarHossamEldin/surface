@@ -75,16 +75,24 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             assert address == "Surface Go: http://127.0.0.1:8765" and len(token) == 43
             adb("reverse", "tcp:8765", "tcp:8765")
             adb("install", "-r", str(args.apk.resolve()))
+            adb("shell", "pm", "grant", "dev.surfacephp.go", "android.permission.CAMERA")
             adb("shell", "am", "force-stop", "dev.surfacephp.go")
             adb("shell", "am", "start", "-W", "-n", "dev.surfacephp.go/dev.surfacephp.app.SurfaceActivity")
             pid = adb("shell", "pidof", "dev.surfacephp.go").strip()
             wait_text("Surface Go", "pairing")
+            # The white-on-black scan label is unreliable in sparse OCR.
+            wait_text("Enter server manually", "scanner-button", ("server", -130))
+            wait_text("Cancel", "scanner-open")
+            adb("shell", "input", "keyevent", "4")
+            wait_text("Enter server manually", "scanner-cancelled")
             wait_text("Settings", "settings-navigation", "Settings")
             wait_text("Appearance", "settings")
             wait_text("Home", "home-navigation", "Home")
             wait_text("Enter server manually", "manual-navigation", "manually")
             wait_text("Pairing token", "manual", ("token", 100))
-            adb("shell", "input", "text", token)
+            time.sleep(0.5)  # Let the IME finish opening before injecting key events.
+            for offset in range(0, len(token), 8):
+                adb("shell", "input", "text", token[offset:offset + 8])
             adb("shell", "input", "keyevent", "4")
             time.sleep(0.8)
             wait_text("Back to Home", "token", ("Back", -125))
@@ -103,7 +111,7 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             wait_text("Count: 1", "recovered-state")
             wait_text("Home", "return-navigation", "Home")
             wait_text("Recently opened", "returned")
-            print("Surface Go: pairing, native events, reload and reconnect with preserved state passed")
+            print("Surface Go: scanner open/cancel, pairing, native events, reload and reconnect passed")
         finally:
             adb("reverse", "--remove", "tcp:8765")
             server.terminate()

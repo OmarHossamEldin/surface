@@ -18,8 +18,8 @@ and sends UI events back to the persistent PHP worker on the computer.
 Source changes reload the PHP worker and preserve compatible Signal values
 without rebuilding or reinstalling the preview APK.
 
-Surface Go includes a QR scanner, recent projects, theme settings and
-12 built-in Android plugins. PHP workers execute on the development
+Surface Go includes recent projects, theme settings and 13 Android
+plugins, including `surfacephp/qr-scanner`. PHP workers execute on the development
 computer, while the phone renders the UI and performs supported native
 plugin operations. Plugins with additional native code require a new
 client build. Local project assets are not yet transported to the client.

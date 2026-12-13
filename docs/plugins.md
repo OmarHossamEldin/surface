@@ -26,6 +26,36 @@ includes only the corresponding native libraries. The project SDK and
 native plugin artifacts are separate; an application that does not install
 Device must not contain its native library.
 
+## Optional runtime features
+
+Linux `surface build` from the SDK in a source checkout, Android source
+builds and iOS project builds compile just the selected NSH extensions.
+`surface run`, Surface Go and prebuilt runtimes retain the full catalog.
+Set `SURFACE_SOURCE_ROOT` to use a matching checkout from an installed Linux
+SDK. For an existing Android template also set `SURFACE_ANDROID_FORCE_SOURCE=1`.
+Set `SURFACE_FULL_RUNTIME=1` to build with all runtime features.
+
+Installed packages named `surfacephp/<feature>` enable that feature.
+Projects and packages can also declare features directly in `composer.json`:
+
+```json
+{"extra":{"surfacephp":{"features":["charts","speech"]}}}
+```
+
+Supported names: `camera`, `location`, `photos`, `push`, `share`, `speech`,
+`editor`, `rich-editor`, `charts`, `terminal`, `highlight`, `math`, `emoji-picker`.
+Run `python3 scripts/native-features.py <project>` to inspect the selection.
+Check the packaged binary's `--nsh-api` before relying on optional components.
+
+## QR scanner
+
+Install `surfacephp/qr-scanner` from the private plugin checkout and rebuild
+the Android app. The Android builder adds the camera permission and SHA-256
+verified ZXing Core only when requested by an installed plugin.
+`Surface\QrScanner\QrScanner::scan()` returns a `NativeRequest` resolving
+to a string or `null` on cancellation. Use `scan(includeBarcodes: true)`
+for barcodes as well. Surface Go pairing uses QR only.
+
 ## Application API
 
 ```php

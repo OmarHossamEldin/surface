@@ -37,3 +37,6 @@
 [submodule "apps/surface-go"]
 	path = apps/surface-go
 	url = https://github.com/SurfacePHP/go.git
+[submodule "plugins/qr-scanner"]
+	path = plugins/qr-scanner
+	url = https://github.com/SurfacePHP/qr-scanner.git

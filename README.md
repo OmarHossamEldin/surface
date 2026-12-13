@@ -90,7 +90,7 @@ Surface Go is a standalone Android development client. Connect to a local
 development server using a QR code, preview native UI on your phone, and see
 PHP changes instantly while retaining compatible application state.
 
-It includes recent projects, appearance settings, and 12 built-in native
+It includes recent projects, appearance settings, and 13 built-in native
 plugins. Additional native plugins require a new client build.
 
 [Learn more about Surface Go →](docs/wiki/Surface-Go.md)

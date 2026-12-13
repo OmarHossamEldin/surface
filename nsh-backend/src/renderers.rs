@@ -113,10 +113,15 @@ pub(crate) fn value(
         ("DatePicker" | "TimeField", "renderSegment") => {
             typed::<b::TimeFieldSegmentEntry>(id, name, sink)
         }
+        #[cfg(feature = "editor")]
         ("DiffView", "renderSeparator") => typed::<b::DiffSeparator>(id, name, sink),
+        #[cfg(feature = "editor")]
         ("DiffView", "renderHunkActions") => typed::<b::DiffHunk>(id, name, sink),
+        #[cfg(feature = "editor")]
         ("DiffView", "renderAnnotation") => typed::<b::DiffAnnotation>(id, name, sink),
+        #[cfg(feature = "editor")]
         ("DiffView", "renderAddAnnotation") => typed::<b::DiffLineRange>(id, name, sink),
+        #[cfg(feature = "editor")]
         ("DiffView", "renderFileHeader") => typed::<b::DiffFile>(id, name, sink),
         ("DockArea", "renderPanel") => typed::<d::DockPanel>(id, name, sink),
         (
@@ -129,8 +134,11 @@ pub(crate) fn value(
         ("DockArea" | "ResizablePanelGroup", "renderHandle") => {
             typed::<b::ResizeHandleContext>(id, name, sink)
         }
+        #[cfg(feature = "editor")]
         ("Editor", "renderBlock") => typed::<b::EditorBlock>(id, name, sink),
+        #[cfg(feature = "emoji-picker")]
         ("EmojiPicker", "renderItem") => typed::<b::EmojiEntry>(id, name, sink),
+        #[cfg(feature = "emoji-picker")]
         ("EmojiPicker", "renderGroup") => typed::<b::EmojiGroup>(id, name, sink),
         ("MenuList", "renderItem") => typed::<b::MenuListEntry>(id, name, sink),
         ("Pagination", "renderItem") => typed::<b::PaginationItemState>(id, name, sink),

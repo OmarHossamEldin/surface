@@ -56,6 +56,10 @@ if ! rustup target list --toolchain "$toolchain" --installed | grep -Fxq "$targe
     }
     cargo_args=(-Z build-std=std)
 fi
+if [[ -n "$project" && "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
+    features="$(python3 "$root/scripts/native-features.py" "$project")"
+    cargo_args+=(--no-default-features --features "$features")
+fi
 rustup run "$toolchain" cargo build --locked --release --target "$target" --bin surface ${cargo_args[@]+"${cargo_args[@]}"}
 
 output="${APPLE_APP_OUTPUT:-$root/dist/apple/$target}"

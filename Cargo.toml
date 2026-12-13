@@ -20,26 +20,43 @@ path = "runtime/windows_app.rs"
 name = "surface-web"
 path = "runtime/web.rs"
 
+[features]
+default = ["full"]
+full = ["nsh-backend/full"]
+camera = ["nsh-backend/camera"]
+location = ["nsh-backend/location"]
+photos = ["nsh-backend/photos"]
+push = ["nsh-backend/push"]
+share = ["nsh-backend/share"]
+speech = ["nsh-backend/speech"]
+editor = ["nsh-backend/editor"]
+rich-editor = ["nsh-backend/rich-editor"]
+charts = ["nsh-backend/charts"]
+terminal = ["nsh-backend/terminal"]
+highlight = ["nsh-backend/highlight"]
+math = ["nsh-backend/math"]
+emoji-picker = ["nsh-backend/emoji-picker"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 libloading = "0.8"
-nsh-backend = { package = "surface-nsh-backend", path = "nsh-backend" }
+nsh-backend = { package = "surface-nsh-backend", path = "nsh-backend", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nsh-platform-linux = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term", "websocket", "updater", "svg", "net", "sound", "webview", "webp"] }
+nsh-platform-linux = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg", "net", "sound", "webview", "webp"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-nsh-platform-macos = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term", "websocket", "updater", "svg"] }
+nsh-platform-macos = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-nsh-platform-windows = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term", "websocket", "updater", "svg", "net", "webview", "media", "webp"] }
+nsh-platform-windows = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg", "net", "webview", "media", "webp"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-nsh-platform-ios = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term", "websocket", "updater", "svg"] }
+nsh-platform-ios = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-nsh = { package = "nsh-platform-android", git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term", "websocket", "updater", "svg"] }
+nsh = { package = "nsh-platform-android", git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg"] }
 
 [build-dependencies]
 cc = "1"

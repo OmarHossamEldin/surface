@@ -279,7 +279,25 @@ case "${1:-help}" in
         if [[ -f "$project/surface.web.json" ]]; then
             cp -a -- "$root/surface-web.bin" "$root/php.bin" "$staging/"
         else
-            cp -a -- "$root/surface.bin" "$staging/"
+            source_root="${SURFACE_SOURCE_ROOT:-}"
+            if [[ -z "$source_root" && "$root" == */dist/surface-sdk-* && -f "$root/../../scripts/native-features.py" ]]; then
+                source_root="$root/../.."
+            fi
+            if [[ "${SURFACE_FULL_RUNTIME:-0}" != 1 && -n "$source_root" ]]; then
+                source_root="$(cd -- "$source_root" && pwd -P)"
+                features="$(python3 "$source_root/scripts/native-features.py" "$project")"
+                prefix="${SURFACE_PHP_PREFIX:-$source_root/.surface/runtime}"
+                target_dir="$(realpath -m "${CARGO_TARGET_DIR:-$source_root/target}")"
+                PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
+                    CARGO_TARGET_DIR="$target_dir" \
+                    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" \
+                    bash "$source_root/scripts/cargo-linux.sh" build --locked --release \
+                        --bin surface --no-default-features --features "$features"
+                install -m 755 "$target_dir/release/surface" "$staging/surface.bin"
+                strip --strip-unneeded "$staging/surface.bin"
+            else
+                cp -a -- "$root/surface.bin" "$staging/"
+            fi
             project_app_id "$project" > "$staging/app-id"
             stage_plugins "$project" "$staging/lib/plugins"
         fi

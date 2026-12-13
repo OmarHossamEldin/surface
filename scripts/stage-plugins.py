@@ -66,7 +66,10 @@ def discover(project):
                 if not isinstance(feature, dict) or not isinstance(feature.get("name"), str) or not re.fullmatch(r"android\.(?:hardware|software)\.[a-zA-Z0-9_.]+", feature["name"]) or not isinstance(feature.get("required", False), bool):
                     raise ValueError(f"Invalid Android feature for plugin '{plugin}': {feature!r}")
                 normalized_features[feature["name"]] = feature.get("required", False)
-            android = {"class": cls, "sources": source_dir, "files": files,
+            libraries = android.get("libraries", [])
+            if not isinstance(libraries, list) or any(lib != "zxing-core" for lib in libraries):
+                raise ValueError(f"Unsupported Android libraries for plugin '{plugin}'")
+            android = {"class": cls, "sources": source_dir, "files": files, "libraries": libraries,
                        "permissions": permissions, "features": normalized_features}
         plugins[plugin] = android
     return dict(sorted(plugins.items()))

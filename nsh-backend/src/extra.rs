@@ -5,9 +5,23 @@ use nsh_core::{
     geometry::{DevicePixels, Percentage},
     picker,
 };
-use nsh_extra::{camera, location, photos, push, share, speech};
+#[cfg(feature = "camera")]
+use nsh_extra::camera;
+#[cfg(feature = "location")]
+use nsh_extra::location;
+#[cfg(feature = "photos")]
+use nsh_extra::photos;
+#[cfg(feature = "push")]
+use nsh_extra::push;
+#[cfg(feature = "share")]
+use nsh_extra::share;
+#[cfg(feature = "speech")]
+use nsh_extra::speech;
 use serde_json::{json, Map, Value};
-use std::{cell::RefCell, collections::HashMap, future::poll_fn, rc::Rc, time::Duration};
+#[cfg(any(feature = "location", feature = "speech"))]
+use std::{cell::RefCell, collections::HashMap, future::poll_fn, rc::Rc};
+#[cfg(feature = "location")]
+use std::time::Duration;
 
 type Options = Map<String, Value>;
 
@@ -20,6 +34,7 @@ fn options(args: &[Value], index: usize) -> Result<Options, String> {
     }
 }
 
+#[cfg(any(feature = "location", feature = "speech", feature = "push", feature = "photos"))]
 fn string(args: &[Value], index: usize) -> Result<String, String> {
     args.get(index)
         .and_then(Value::as_str)
@@ -27,6 +42,7 @@ fn string(args: &[Value], index: usize) -> Result<String, String> {
         .ok_or_else(|| format!("Argument {} must be a string", index + 1))
 }
 
+#[cfg(feature = "photos")]
 fn uint(args: &[Value], index: usize) -> Result<u32, String> {
     args.get(index)
         .and_then(Value::as_u64)
@@ -77,6 +93,7 @@ fn picked(file: picker::PickedFile) -> Value {
     })
 }
 
+#[cfg(feature = "location")]
 fn location_request(options: &Options) -> Result<location::LocationRequest, String> {
     let mut request = location::LocationRequest::default();
     if let Some(value) = options.get("accuracy") {
@@ -89,12 +106,14 @@ fn location_request(options: &Options) -> Result<location::LocationRequest, Stri
     request.checked()
 }
 
+#[cfg(feature = "location")]
 fn position(value: location::Position) -> Value {
     json!({"latitude":value.latitude, "longitude":value.longitude, "accuracy":value.accuracy,
         "altitude":value.altitude, "altitudeAccuracy":value.altitude_accuracy,
         "heading":value.heading, "speed":value.speed, "timestamp":value.timestamp})
 }
 
+#[cfg(feature = "photos")]
 fn photos_request(options: &Options) -> Result<photos::PhotoRequest, String> {
     let mut request = photos::PhotoRequest::default();
     request.max_dimension = dimension(options)?;
@@ -102,19 +121,25 @@ fn photos_request(options: &Options) -> Result<photos::PhotoRequest, String> {
     Ok(request)
 }
 
+#[cfg(any(feature = "location", feature = "speech"))]
 struct Stream<T> {
     value: T,
     pending: bool,
 }
+#[cfg(any(feature = "location", feature = "speech"))]
 type StreamHandle<T> = Rc<RefCell<Stream<T>>>;
 
+#[cfg(any(feature = "location", feature = "speech"))]
 #[derive(Default)]
 struct Sessions {
     next: u64,
+    #[cfg(feature = "location")]
     locations: HashMap<String, StreamHandle<location::Watch>>,
+    #[cfg(feature = "speech")]
     speeches: HashMap<String, StreamHandle<speech::SpeechRecognition>>,
 }
 
+#[cfg(any(feature = "location", feature = "speech"))]
 impl Sessions {
     fn id(&mut self) -> String {
         self.next += 1;
@@ -122,15 +147,19 @@ impl Sessions {
     }
 }
 
+#[cfg(any(feature = "location", feature = "speech"))]
 #[derive(Default)]
 struct ExtraSessions(Rc<RefCell<Sessions>>);
 
+#[cfg(any(feature = "location", feature = "speech"))]
 fn sessions() -> Rc<RefCell<Sessions>> {
     e::global::<ExtraSessions>().with_untracked(|state| state.0.clone())
 }
 
+#[cfg(any(feature = "location", feature = "speech"))]
 struct Pending<T>(StreamHandle<T>);
 
+#[cfg(any(feature = "location", feature = "speech"))]
 impl<T> Pending<T> {
     fn start(stream: StreamHandle<T>) -> Result<Self, String> {
         if stream.borrow().pending {
@@ -141,12 +170,14 @@ impl<T> Pending<T> {
     }
 }
 
+#[cfg(any(feature = "location", feature = "speech"))]
 impl<T> Drop for Pending<T> {
     fn drop(&mut self) {
         self.0.borrow_mut().pending = false;
     }
 }
 
+#[cfg(feature = "location")]
 async fn location_next(id: String) -> Result<Value, String> {
     let sessions = sessions();
     let stream = sessions
@@ -169,6 +200,7 @@ async fn location_next(id: String) -> Result<Value, String> {
     }
 }
 
+#[cfg(feature = "speech")]
 async fn speech_next(id: String) -> Result<Value, String> {
     let sessions = sessions();
     let stream = sessions
@@ -196,6 +228,7 @@ async fn speech_next(id: String) -> Result<Value, String> {
     })
 }
 
+#[cfg(feature = "share")]
 fn share_request(options: &Options) -> Result<share::ShareRequest, String> {
     let mut request = share::ShareRequest::new();
     request.title = option(options, "title", |value| value.as_str().map(str::to_owned))?;
@@ -220,6 +253,7 @@ fn share_request(options: &Options) -> Result<share::ShareRequest, String> {
     Ok(request)
 }
 
+#[cfg(feature = "push")]
 fn presentation(options: &Options) -> Result<push::ForegroundPresentation, String> {
     let mut value = push::ForegroundPresentation::default();
     value.banner = option(options, "banner", Value::as_bool)?.unwrap_or(value.banner);
@@ -240,7 +274,9 @@ fn pick_limit(options: &Options) -> Result<(bool, u32), String> {
 
 pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String> {
     let value = match method {
+        #[cfg(feature = "camera")]
         "Camera.available" => json!(camera::available().await),
+        #[cfg(feature = "camera")]
         "Camera.takePhoto" => {
             let options = options(args, 0)?;
             let mut request = camera::PhotoRequest::default();
@@ -251,10 +287,13 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
                 .map_err(|error| error.to_string())?
                 .map(picked))
         }
+        #[cfg(feature = "location")]
         "Location.available" => json!(location::available()),
+        #[cfg(feature = "location")]
         "Location.authorization" => {
             return crate::nsh_bridge::native_json(&location::authorization().await)
         }
+        #[cfg(feature = "location")]
         "Location.requestAuthorization" => {
             return crate::nsh_bridge::native_json(
                 &location::request_authorization()
@@ -262,11 +301,13 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
                     .map_err(|error| error.to_string())?,
             )
         }
+        #[cfg(feature = "location")]
         "Location.current" => position(
             location::current(location_request(&options(args, 0)?)?)
                 .await
                 .map_err(|error| error.to_string())?,
         ),
+        #[cfg(feature = "location")]
         "Location.watch" => {
             let watch = location::watch(location_request(&options(args, 0)?)?);
             let sessions = sessions();
@@ -281,7 +322,9 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             );
             json!(id)
         }
+        #[cfg(feature = "location")]
         "Location.next" => return location_next(string(args, 0)?).await,
+        #[cfg(feature = "location")]
         "Location.stop" => {
             let id = string(args, 0)?;
             if let Some(stream) = sessions().borrow_mut().locations.remove(&id) {
@@ -289,16 +332,20 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             }
             Value::Null
         }
+        #[cfg(feature = "photos")]
         "Photos.access" => return crate::nsh_bridge::native_json(&photos::access()),
+        #[cfg(feature = "photos")]
         "Photos.requestAccess" => {
             return crate::nsh_bridge::native_json(&photos::request_access().await)
         }
+        #[cfg(feature = "photos")]
         "Photos.recent" => {
             let limit = if args.is_empty() { 100 } else { uint(args, 0)? };
             json!(photos::recent(limit).await.map_err(|error| error.to_string())?.into_iter()
                 .map(|asset| json!({"id":asset.id,"width":asset.size.width.0,"height":asset.size.height.0}))
                 .collect::<Vec<_>>())
         }
+        #[cfg(feature = "photos")]
         "Photos.thumbnail" => {
             let max = i32::try_from(uint(args, 1)?).map_err(|_| "Invalid thumbnail dimension")?;
             picked(
@@ -307,37 +354,49 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
                     .map_err(|error| error.to_string())?,
             )
         }
+        #[cfg(feature = "photos")]
         "Photos.load" => picked(
             photos::load(&string(args, 0)?, photos_request(&options(args, 1)?)?)
                 .await
                 .map_err(|error| error.to_string())?,
         ),
+        #[cfg(feature = "photos")]
         "Photos.loadPicked" => picked(
             photos::load_picked(&string(args, 0)?, photos_request(&options(args, 1)?)?)
                 .await
                 .map_err(|error| error.to_string())?,
         ),
+        #[cfg(feature = "photos")]
         "Photos.presentLimitedPicker" => json!(photos::present_limited_picker()
             .await
             .map_err(|error| error.to_string())?),
+        #[cfg(feature = "photos")]
         "Photos.pickerAvailable" => json!(photos::picker_view_available()),
+        #[cfg(feature = "photos")]
         "Photos.nextChange" => return crate::extra_events::next_photo_change().await,
+        #[cfg(feature = "push")]
         "Push.available" => json!(push::available().await),
+        #[cfg(feature = "push")]
         "Push.register" => json!(push::register()
             .await
             .map_err(|error| error.to_string())?
             .as_str()),
+        #[cfg(feature = "push")]
         "Push.token" => json!(push::token().map(|token| token.as_str().to_owned())),
+        #[cfg(feature = "push")]
         "Push.getForegroundPresentation" => {
             return crate::nsh_bridge::native_json(&push::foreground_presentation())
         }
+        #[cfg(feature = "push")]
         "Push.setForegroundPresentation" => {
             push::set_foreground_presentation(presentation(&options(args, 0)?)?);
             Value::Null
         }
+        #[cfg(feature = "push")]
         "Push.getThreadPresentation" => {
             return crate::nsh_bridge::native_json(&push::thread_presentation(&string(args, 0)?))
         }
+        #[cfg(feature = "push")]
         "Push.setThreadPresentation" => {
             let value = match args.get(1) {
                 None | Some(Value::Null) => None,
@@ -346,13 +405,16 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             push::set_thread_presentation(string(args, 0)?, value);
             Value::Null
         }
+        #[cfg(feature = "push")]
         "Push.closeThread" => {
             push::close_thread(string(args, 0)?)
                 .await
                 .map_err(|error| error.to_string())?;
             Value::Null
         }
+        #[cfg(feature = "push")]
         "Push.nextEvent" => return crate::extra_events::next_push().await,
+        #[cfg(feature = "push")]
         "Push.completeBackground" => {
             let result = match args.get(1) {
                 None => push::BackgroundResult::NoData,
@@ -361,14 +423,18 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             crate::extra_events::complete_background(&string(args, 0)?, result)?;
             Value::Null
         }
+        #[cfg(feature = "share")]
         "Share.available" => json!(share::available().await),
+        #[cfg(feature = "share")]
         "Share.show" => {
             let result = share::show(share_request(&options(args, 0)?)?)
                 .await
                 .map_err(|error| error.to_string())?;
             json!({"action":result.action.as_str(),"target":result.target})
         }
+        #[cfg(feature = "speech")]
         "Speech.available" => json!(speech::available().await),
+        #[cfg(feature = "speech")]
         "Speech.recognize" => {
             let options = options(args, 0)?;
             let mut request = speech::SpeechRequest::default();
@@ -387,7 +453,9 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             );
             json!(id)
         }
+        #[cfg(feature = "speech")]
         "Speech.next" => return speech_next(string(args, 0)?).await,
+        #[cfg(feature = "speech")]
         "Speech.stop" => {
             let id = string(args, 0)?;
             if let Some(stream) = sessions().borrow().speeches.get(&id) {
@@ -395,6 +463,7 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             }
             Value::Null
         }
+        #[cfg(feature = "speech")]
         "Speech.abort" => {
             let id = string(args, 0)?;
             if let Some(stream) = sessions().borrow_mut().speeches.remove(&id) {

@@ -14,6 +14,7 @@ mod refs;
 mod lists;
 mod renderers;
 mod extra;
+#[cfg(any(feature = "photos", feature = "push"))]
 mod extra_events;
 mod classes;
 mod canvas;
@@ -34,6 +35,7 @@ pub use services::SERVICES as SERVICE_NAMES;
 /// Installs upstream native module hooks on the platform's launch thread.
 pub fn install_native_modules() {
     let _ = nsh_extra::registry();
+    #[cfg(any(feature = "photos", feature = "push"))]
     extra_events::install();
 }
 

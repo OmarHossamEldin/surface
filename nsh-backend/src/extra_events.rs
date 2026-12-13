@@ -1,15 +1,18 @@
 //! One-shot PHP subscriptions to upstream process-wide native events.
+#[cfg(feature = "push")]
 use nsh_core::element as e;
-use nsh_extra::{photos, push};
+#[cfg(feature = "push")]
+use nsh_extra::push;
+#[cfg(feature = "photos")]
+use nsh_extra::photos;
+#[cfg(feature = "push")]
+use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 use serde_json::{json, Value};
 use std::{
-    cell::RefCell,
-    collections::{HashMap, VecDeque},
+    collections::VecDeque,
     future::poll_fn,
-    rc::Rc,
     sync::{Mutex, OnceLock},
     task::{Poll, Waker},
-    time::Duration,
 };
 
 struct QueueState<T> {
@@ -52,6 +55,7 @@ impl<T> EventQueue<T> {
         }
     }
 
+    #[cfg(feature = "push")]
     fn has_items(&self) -> bool {
         !self
             .state
@@ -95,21 +99,25 @@ impl<T> EventQueue<T> {
     }
 }
 
+#[cfg(feature = "push")]
 struct PushItem {
     value: Value,
     completion: Option<push::BackgroundCompletion>,
 }
 
+#[cfg(feature = "push")]
 fn push_events() -> &'static EventQueue<PushItem> {
     static QUEUE: OnceLock<EventQueue<PushItem>> = OnceLock::new();
     QUEUE.get_or_init(|| EventQueue::new(256))
 }
 
+#[cfg(feature = "photos")]
 fn photo_events() -> &'static EventQueue<()> {
     static QUEUE: OnceLock<EventQueue<()>> = OnceLock::new();
     QUEUE.get_or_init(|| EventQueue::new(1))
 }
 
+#[cfg(feature = "push")]
 fn notification(kind: &str, notification: &push::RemoteNotification) -> Value {
     json!({"type":kind, "id":notification.id, "threadId":notification.thread_id,
         "payload":notification.payload})
@@ -120,7 +128,9 @@ fn notification(kind: &str, notification: &push::RemoteNotification) -> Value {
 pub(crate) fn install() {
     static INSTALLED: OnceLock<()> = OnceLock::new();
     INSTALLED.get_or_init(|| {
+        #[cfg(feature = "photos")]
         photos::on_change(|| photo_events().push(|_| ()));
+        #[cfg(feature = "push")]
         push::on_event(|event| push_events().push(|waiting| {
             let mut completion = None;
             let value = match event {
@@ -144,19 +154,23 @@ pub(crate) fn install() {
     });
 }
 
+#[cfg(feature = "push")]
 #[derive(Default)]
 struct Completions {
     next: u64,
     items: HashMap<String, push::BackgroundCompletion>,
 }
 
+#[cfg(feature = "push")]
 #[derive(Default)]
 struct CompletionState(Rc<RefCell<Completions>>);
 
+#[cfg(feature = "push")]
 fn completions() -> Rc<RefCell<Completions>> {
     e::global::<CompletionState>().with_untracked(|state| state.0.clone())
 }
 
+#[cfg(feature = "push")]
 pub(crate) async fn next_push() -> Result<Value, String> {
     if !push_events().has_items() && !push::available().await {
         return Err("Push notifications are unavailable on this platform".into());
@@ -182,6 +196,7 @@ pub(crate) async fn next_push() -> Result<Value, String> {
     Ok(value)
 }
 
+#[cfg(feature = "push")]
 pub(crate) fn complete_background(id: &str, result: push::BackgroundResult) -> Result<(), String> {
     let completion = completions()
         .borrow_mut()
@@ -192,6 +207,7 @@ pub(crate) fn complete_background(id: &str, result: push::BackgroundResult) -> R
     Ok(())
 }
 
+#[cfg(feature = "photos")]
 pub(crate) async fn next_photo_change() -> Result<Value, String> {
     if photos::access() == photos::Access::Unavailable {
         return Err("The photo library is unavailable on this platform".into());

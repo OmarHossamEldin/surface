@@ -43,9 +43,16 @@ if [[ -d "$stage/plugin-java" ]]; then
     mkdir -p "$stage/host-api" "$stage/classes" "$stage/dex"
     javac --release 8 -classpath "$jar" -d "$stage/host-api" "$template/SurfacePlugin.java"
     mapfile -d '' plugin_sources < <(find "$stage/plugin-java" -type f -name '*.java' -print0)
-    javac --release 8 -classpath "$jar:$stage/host-api" -d "$stage/classes" "${plugin_sources[@]}"
+    extra_jars=()
+    classpath="$jar:$stage/host-api"
+    for library in "$stage"/plugin-jars/*.jar; do
+        [[ -f "$library" ]] || continue
+        extra_jars+=("$library")
+        classpath+=":$library"
+    done
+    javac --release 8 -classpath "$classpath" -d "$stage/classes" "${plugin_sources[@]}"
     mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)
-    "$tools/d8" --lib "$jar" --classpath "$stage/host-api" --min-api 33 --output "$stage/dex" "${classes[@]}"
+    "$tools/d8" --lib "$jar" --classpath "$stage/host-api" --min-api 33 --output "$stage/dex" "${classes[@]}" "${extra_jars[@]}"
 fi
 for abi in arm64-v8a x86_64; do
     mkdir -p "$stage/lib/$abi"

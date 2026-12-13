@@ -1,5 +1,7 @@
 """Stage an Android application and its SDK without requiring Composer."""
 import os
+import hashlib
+import tempfile
 import importlib.util
 import json
 import pathlib
@@ -61,18 +63,26 @@ for plugin, metadata in plugins.items():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
-if os.environ.get("SURFACE_GO_SCANNER") == "1":
-    if app_id != "dev.surfacephp.go" or project is None:
-        sys.exit("Surface Go scanner can only be included in the Surface Go application")
-    scanner = project / "android/GoQrPlugin.java"
-    if not scanner.is_file():
-        sys.exit("Surface Go scanner sources are missing")
-    registry["go_qr"] = "dev.surfacephp.go.GoQrPlugin"
-    permissions.add("android.permission.CAMERA")
-    features["android.hardware.camera.any"] = False
-    destination = stage / "plugin-java/go_qr/GoQrPlugin.java"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(scanner, destination)
+# Only SDK-pinned artifacts may be added to the Java classpath by plugins.
+if any("zxing-core" in metadata["libraries"] for metadata in plugins.values()):
+    cache = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "surfacephp/android"
+    cache.mkdir(parents=True, exist_ok=True)
+    jar = cache / "zxing-core-3.5.3.jar"
+    digest = "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82"
+    if not jar.is_file():
+        with tempfile.TemporaryDirectory(dir=cache) as temp:
+            download = pathlib.Path(temp) / jar.name
+            subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(download),
+                            "https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar"],
+                           check=True)
+            if hashlib.sha256(download.read_bytes()).hexdigest() != digest:
+                sys.exit("ZXing Core download failed SHA-256 verification")
+            download.replace(jar)
+    data = jar.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        sys.exit(f"Invalid ZXing Core cache; remove {jar} and rebuild")
+    (stage / "plugin-jars").mkdir()
+    (stage / "plugin-jars" / jar.name).write_bytes(data)
 
 existing_permissions = {
     item.get(f"{{{android}}}name") for item in manifest.getroot().findall("uses-permission")

@@ -698,8 +698,10 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("ContextMenu", nsh_base::ContextMenu);
         reg_api!("DataTable", nsh_base::DataTable, nsh_base::DataTableApi);
         reg!("DatePicker", nsh_base::DatePicker);
+        #[cfg(feature = "editor")]
         reg_api!("DiffView", nsh_base::DiffView, nsh_base::DiffViewApi);
         reg_api!("DockArea", nsh_base::DockArea, nsh_base::dock::DockAreaApi);
+        #[cfg(feature = "editor")]
         reg_api!("Editor", nsh_base::Editor, nsh_base::EditorApi);
         reg!("HoverCard", nsh_base::HoverCard);
         reg!("Link", nsh_base::Link);
@@ -717,6 +719,7 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("RadioGroup", nsh_base::RadioGroup);
         reg!("ResizablePanel", nsh_base::ResizablePanel);
         reg!("ResizablePanelGroup", nsh_base::ResizablePanelGroup);
+        #[cfg(feature = "rich-editor")]
         reg_api!("RichEditor", nsh_base::rich_editor::view::RichEditor, nsh_base::rich_editor::view::RichEditorApi);
         reg!("Scrollbar", nsh_base::Scrollbar);
         reg!("Select", nsh_base::Select);
@@ -735,6 +738,7 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("TableHeader", nsh_base::TableHeader);
         reg!("TableRow", nsh_base::TableRow);
         reg!("Tabs", nsh_base::Tabs);
+        #[cfg(feature = "terminal")]
         reg_api!("Terminal", nsh_base::Terminal, nsh_base::TerminalApi);
         reg_api!("TextView", nsh_base::TextView, nsh_base::TextViewApi);
         reg!("TimeField", nsh_base::TimeField);
@@ -748,25 +752,30 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("ToolbarSeparator", nsh_base::ToolbarSeparator);
         reg!("Tooltip", nsh_base::Tooltip);
         reg_api!("Tree", nsh_base::Tree, nsh_base::TreeApi);
+        #[cfg(feature = "emoji-picker")]
         reg_api!("EmojiPicker", nsh_base::EmojiPicker, nsh_base::EmojiPickerApi);
         // nsh/base/plot components.
-        reg!("Plot", nsh_base::plot::Plot);
-        reg!("PlotAppearScope", nsh_base::plot::PlotAppearScope);
-        reg!("Line", nsh_base::plot::Line);
-        reg!("Area", nsh_base::plot::Area);
-        reg!("Bar", nsh_base::plot::Bar);
-        reg!("Rule", nsh_base::plot::Rule);
-        reg!("Dot", nsh_base::plot::Dot);
-        reg!("Cell", nsh_base::plot::Cell);
-        reg!("Grid", nsh_base::plot::Grid);
-        reg!("Pie", nsh_base::plot::Pie);
-        reg!("Arc", nsh_base::plot::Arc);
-        reg!("RadialLine", nsh_base::plot::RadialLine);
-        reg!("RadialGrid", nsh_base::plot::RadialGrid);
-        reg!("PlotAxis", nsh_base::plot::PlotAxis);
-        reg!("PlotLabel", nsh_base::plot::PlotLabel);
-        reg!("Sankey", nsh_base::plot::Sankey);
-        reg!("Treemap", nsh_base::plot::Treemap);
+        #[cfg(feature = "charts")]
+        {
+            reg!("Plot", nsh_base::plot::Plot);
+            reg!("PlotAppearScope", nsh_base::plot::PlotAppearScope);
+            reg!("Line", nsh_base::plot::Line);
+            reg!("Area", nsh_base::plot::Area);
+            reg!("Bar", nsh_base::plot::Bar);
+            reg!("Rule", nsh_base::plot::Rule);
+            reg!("Dot", nsh_base::plot::Dot);
+            reg!("Cell", nsh_base::plot::Cell);
+            reg!("Grid", nsh_base::plot::Grid);
+            reg!("Pie", nsh_base::plot::Pie);
+            reg!("Arc", nsh_base::plot::Arc);
+            reg!("RadialLine", nsh_base::plot::RadialLine);
+            reg!("RadialGrid", nsh_base::plot::RadialGrid);
+            reg!("PlotAxis", nsh_base::plot::PlotAxis);
+            reg!("PlotLabel", nsh_base::plot::PlotLabel);
+            reg!("Sankey", nsh_base::plot::Sankey);
+            reg!("Treemap", nsh_base::plot::Treemap);
+        }
+        #[cfg(feature = "photos")]
         reg_api!("PhotosPicker", nsh_extra::photos::PhotosPicker, nsh_extra::photos::PhotosPickerApi);
         reg!("TabBar", nsh_core::mobile::TabBar);
         map
@@ -779,7 +788,9 @@ pub fn component_catalog() -> serde_json::Value {
     // Flatten upstream specs across `Registry::sets` (incl. `nsh/base/plot`).
     let mut upstream: Vec<_> = nsh_base::registry().sets().iter().flat_map(|r| r.specs()).collect();
     let mut extra = nsh_core::element::Registry::ui_set("surface/native-catalog");
-    extra.register::<nsh_extra::photos::PhotosPicker>().register::<nsh_core::mobile::TabBar>();
+    #[cfg(feature = "photos")]
+    extra.register::<nsh_extra::photos::PhotosPicker>();
+    extra.register::<nsh_core::mobile::TabBar>();
     upstream.extend(extra.specs());
     let mut out = Vec::new();
     for name in component_names() {
