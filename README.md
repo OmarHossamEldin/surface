@@ -25,9 +25,7 @@
 
 ## Installation
 
-For the current preview, [download a platform SDK](https://github.com/SurfacePHP/surface/releases) and extract it. Run `./surface --version` from the extracted directory.
-
-Once the first public SDK release is available:
+For SDK 0.3.0 and later:
 
 ```sh
 composer global require surfacephp/surface
@@ -39,11 +37,13 @@ or
 curl -fsSL https://github.com/SurfacePHP/surface/releases/latest/download/install.sh | sh
 ```
 
+Or [download a platform SDK](https://github.com/SurfacePHP/surface/releases) and extract it. Run `./surface --version` from the extracted directory.
+
 ![PHP projects to desktop and mobile through SurfacePHP](resources/branding/modes.png)
 
 ## Surface Go
 
-[Download Android APK](https://github.com/SurfacePHP/go/releases/download/v0.1.1/surface-go-0.1.1.apk) · [Pair your device](docs/wiki/Surface-Go.md)
+[Download Android APK](https://github.com/SurfacePHP/go/releases) · [Pair your device](docs/wiki/Surface-Go.md)
 
 ![Preview native PHP apps on Android with live reload](resources/branding/preview.png)
 
