@@ -3,6 +3,18 @@ use nsh_core::element::{self as e, ConstantValue, FunctionCall};
 use serde_json::{json, Value};
 use std::sync::{Arc, OnceLock};
 
+// Upstream registers these modules unconditionally, including their async
+// entry points. Filter before both catalog generation and qualified lookup.
+fn enabled(name: &str) -> bool {
+    match name {
+        "Clipboard" => cfg!(feature = "clipboard"),
+        "Picker" => cfg!(feature = "files"),
+        "Haptics" => cfg!(feature = "haptics"),
+        "Notifications" => cfg!(feature = "notifications"),
+        _ => true,
+    }
+}
+
 fn specs() -> &'static Vec<(String, Arc<e::ModuleSpec>)> {
     static SPECS: OnceLock<Vec<(String, Arc<e::ModuleSpec>)>> = OnceLock::new();
     SPECS.get_or_init(|| {
@@ -23,6 +35,7 @@ fn specs() -> &'static Vec<(String, Arc<e::ModuleSpec>)> {
                 registry
                     .module_specs()
                     .into_iter()
+                    .filter(|spec| enabled(spec.name))
                     .map(|spec| (namespace.to_owned(), spec)),
             );
         }

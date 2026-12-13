@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Prepare a pinned NSH Linux overlay without changing Cargo's checkout or lockfile."""
+"""Prepare pinned NSH overlays without changing Cargo's checkout or lockfile."""
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -27,6 +28,10 @@ def standalone_manifest(source):
         text, flags=re.M,
     )
     text = text.replace("[lints]\nworkspace = true\n", "")
+    # nsh-core's shader tests depend on the same crate by path. Preserve
+    # the git source identity when detaching it from the NSH workspace.
+    text = text.replace('nsh-core = { path = ".",',
+                        f'nsh-core = {{ git = "{REPOSITORY}", rev = "{REVISION}",')
 
     for name, inherited in workspace["dependencies"].items():
         def replace(match):
@@ -45,7 +50,7 @@ def standalone_manifest(source):
             ) + " }"
 
         text = re.sub(
-            rf"^{re.escape(name)}\s*=\s*\{{ workspace = true(?P<extra>.*?)\}}$"
+            rf"^{re.escape(name)}\s*=\s*\{{ workspace = true(?P<extra>[^}}]*)\}}$"
             rf"|^{re.escape(name)}\.workspace = true$",
             replace, text, flags=re.M,
         )
@@ -55,9 +60,11 @@ def standalone_manifest(source):
     return text
 
 
-def main():
-    digest = hashlib.sha256(PATCH.read_bytes() + Path(__file__).read_bytes()).hexdigest()[:16]
-    destination = ROOT / ".surface" / f"nsh-linux-{REVISION[:7]}-{digest}"
+def overlay(package_name, excluded=()):
+    linux = package_name == "nsh-platform-linux"
+    changes = PATCH.read_bytes() if linux else json.dumps(excluded).encode()
+    digest = hashlib.sha256(changes + Path(__file__).read_bytes()).hexdigest()[:16]
+    destination = ROOT / ".surface" / f"{package_name}-{REVISION[:7]}-{digest}"
     if not (destination / ".ready").is_file():
         host = next(line.split(": ", 1)[1] for line in subprocess.check_output(
             ["rustc", "-vV"], text=True
@@ -68,7 +75,7 @@ def main():
         ))
         package = next(
             package for package in metadata["packages"]
-            if package["name"] == "nsh-platform-linux"
+            if package["name"] == package_name
             and (package["source"] or "").endswith("#" + REVISION)
         )
         source = Path(package["manifest_path"]).parent
@@ -76,19 +83,46 @@ def main():
         if revision != REVISION:
             raise RuntimeError("NSH source does not match SurfacePHP's pinned revision")
         destination.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="nsh-linux-", dir=destination.parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix=package_name + "-", dir=destination.parent) as temporary:
             stage = Path(temporary) / "crate"
             shutil.copytree(source, stage)
             (stage / "Cargo.toml").write_text(standalone_manifest(source))
-            subprocess.run(["patch", "--batch", "-p1", "-i", str(PATCH)],
-                           cwd=stage, check=True, stdout=subprocess.DEVNULL)
+            if linux:
+                subprocess.run(["patch", "--batch", "-p1", "-i", str(PATCH)],
+                               cwd=stage, check=True, stdout=subprocess.DEVNULL)
+            else:
+                # NSH 0.9 registers these Rust modules without feature flags.
+                # Drop only their scripting adapters, not UI platform primitives.
+                registry = stage / "src/runtime/mod.rs"
+                text = registry.read_text()
+                for module in excluded:
+                    for line in (f"mod {module};", f"            .module::<{module}::{module.title()}>()"):
+                        if text.splitlines().count(line) != 1:
+                            raise RuntimeError(f"Unexpected NSH registry for {module}")
+                        text = text.replace(line + "\n", "")
+                registry.write_text(text)
             (stage / ".ready").touch()
             try:
                 stage.rename(destination)
             except FileExistsError:
                 if not (destination / ".ready").is_file():
                     raise
-    print(json.dumps([str(destination)]))
+    return str(destination)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--linux", action="store_true")
+    parser.add_argument("--features", default="full")
+    options = parser.parse_args()
+    enabled = set(options.features.split(","))
+    paths = [overlay("nsh-platform-linux")] if options.linux else []
+    if "full" not in enabled:
+        excluded = [module for module in ("clipboard", "haptics", "notifications", "picker")
+                    if ("files" if module == "picker" else module) not in enabled]
+        if excluded:
+            paths.append(overlay("nsh-core", excluded))
+    print(json.dumps(paths))
 
 
 if __name__ == "__main__":

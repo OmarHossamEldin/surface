@@ -28,24 +28,35 @@ Device must not contain its native library.
 
 ## Optional runtime features
 
-Linux `surface build` from the SDK in a source checkout, Android source
-builds and iOS project builds compile just the selected NSH extensions.
-`surface run`, Surface Go and prebuilt runtimes retain the full catalog.
+Desktop SDKs ship a minimal app runner and a full development runner.
+`surface build` selects Core for projects with no requested NSH extensions.
+Linux builds with a source checkout, Android source builds and iOS project
+builds compile just the selected extensions. Other desktop builds select
+the full runner when any extension is requested.
+`surface run` and Surface Go retain the full catalog.
 Set `SURFACE_SOURCE_ROOT` to use a matching checkout from an installed Linux
-SDK. For an existing Android template also set `SURFACE_ANDROID_FORCE_SOURCE=1`.
+SDK. An Android template inherits its source APK's feature set. To include
+missing features set `SURFACE_ANDROID_FORCE_SOURCE=1`.
 Set `SURFACE_FULL_RUNTIME=1` to build with all runtime features.
 
-Installed packages named `surfacephp/<feature>` enable that feature.
-Projects and packages can also declare features directly in `composer.json`:
+Standalone plugins use their own native backends. Installing `surfacephp/camera`,
+for example, enables `Surface\Camera\Camera` without linking NSH Camera.
+To call `Nsh::call('Camera.available')` directly, explicitly request `camera`.
+Packages named `surfacephp/<feature>` without a plugin ID enable that feature.
+Projects and packages can declare features in `composer.json`:
 
 ```json
 {"extra":{"surfacephp":{"features":["charts","speech"]}}}
 ```
 
-Supported names: `camera`, `location`, `photos`, `push`, `share`, `speech`,
+Supported names: `clipboard`, `files`, `haptics`, `notifications`, `network`,
+`camera`, `location`, `photos`, `push`, `share`, `speech`,
 `editor`, `rich-editor`, `charts`, `terminal`, `highlight`, `math`, `emoji-picker`.
 Run `python3 scripts/native-features.py <project>` to inspect the selection.
 Check the packaged binary's `--nsh-api` before relying on optional components.
+`files` enables Picker and FileDialog. `network` includes the network kind
+in `Platform.info`. Core retains editing operations like paste, URL handling,
+local app storage and the layout and platform information needed by the UI.
 
 ## QR scanner
 

@@ -35,6 +35,7 @@ python3 "$root/platform/android/export-template.py" "$apk" "$staging" \
 install -m 755 "$root/platform/android/build-prebuilt-apk.sh" "$staging/build-apk.sh"
 install -m 644 "$root/platform/android/prepare-app.py" "$staging/prepare-app.py"
 install -m 644 "$root/scripts/stage-plugins.py" "$staging/stage-plugins.py"
+install -m 644 "$root/scripts/native-features.py" "$staging/native-features.py"
 install -m 644 "$root/scripts/stage-php-sdk.py" "$staging/stage-php-sdk.py"
 mv -T -- "$staging" "$destination"
 trap - EXIT

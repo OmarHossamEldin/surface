@@ -33,6 +33,9 @@ try {
     }
     cargo build --locked --target $target --profile $Profile --bin surface --bin surface-app
     if ($LASTEXITCODE -ne 0) { throw 'SurfacePHP build failed.' }
+    Copy-Item "$root/target/$target/$buildProfile/surface-app.exe" "$root/target/$target/$buildProfile/surface-full.exe" -Force
+    python scripts/build-desktop-core.py "$root/target/$target/$buildProfile/surface-core.exe" --target $target --profile $Profile
+    if ($LASTEXITCODE -ne 0) { throw 'SurfacePHP Core build failed.' }
 } finally {
     foreach ($key in $settings.Keys) {
         [Environment]::SetEnvironmentVariable($key, $previous[$key])
@@ -45,7 +48,9 @@ if (Test-Path -LiteralPath $destination) {
 }
 New-Item -ItemType Directory -Force "$destination/sdk", "$destination/ext" | Out-Null
 Copy-Item "$root/target/$target/$buildProfile/surface.exe" "$destination/surface-native.exe" -Force
-Copy-Item "$root/target/$target/$buildProfile/surface-app.exe" "$destination/surface-app.exe" -Force
+Copy-Item "$root/target/$target/$buildProfile/surface-full.exe" "$destination/surface-app.exe" -Force
+Copy-Item "$root/target/$target/$buildProfile/surface-core.exe" $destination -Force
+Copy-Item "$root/scripts/native-features.py" $destination -Force
 Copy-Item "$php/php.exe", "$php/*.dll" $destination -Force
 # Enable extensions matching the Linux runtime feature set.
 $extensions = @('pdo_sqlite', 'sqlite3', 'openssl', 'curl', 'mbstring', 'intl', 'zip', 'sodium', 'fileinfo')

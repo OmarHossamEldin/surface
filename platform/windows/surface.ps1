@@ -60,7 +60,13 @@ if ($Command -eq 'build') {
     $staging = Join-Path $parent ('.surface-build-' + [Guid]::NewGuid())
     try {
         New-Item -ItemType Directory "$staging/app" -Force | Out-Null
-        Copy-Item "$root/surface-app.exe" "$staging/app.exe"
+        $runner = "$root/surface-app.exe"
+        if ($env:SURFACE_FULL_RUNTIME -ne '1' -and (Test-Path "$root/surface-core.exe")) {
+            $features = python "$root/native-features.py" $projectDir
+            if ($LASTEXITCODE -ne 0) { throw 'Invalid native feature selection.' }
+            if (-not $features) { $runner = "$root/surface-core.exe" }
+        }
+        Copy-Item $runner "$staging/app.exe"
         Copy-Item "$root/php.exe", "$root/*.dll",
             "$root/ext", "$root/sdk", "$root/php.ini",
             "$root/LICENSE", "$root/PHP-LICENSE", "$root/NSH-LICENSE" $staging -Recurse

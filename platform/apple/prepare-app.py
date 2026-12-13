@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -73,15 +74,28 @@ info = {
     "UILaunchScreen": {},
 }
 if platform.startswith("iPhone"):
-    for key, default in {
-        "NSCameraUsageDescription": f"{label} takes photos you choose to capture.",
-        "NSPhotoLibraryUsageDescription": f"{label} lets you select photos from your library.",
-        "NSLocationWhenInUseUsageDescription": f"{label} uses your location while you use the app.",
-        "NSMicrophoneUsageDescription": f"{label} listens when you start speech recognition.",
-        "NSSpeechRecognitionUsageDescription": f"{label} turns your speech into text.",
-    }.items():
-        info[key] = os.environ.get("SURFACE_APPLE_" + key, default)
-    info["UIBackgroundModes"] = ["remote-notification"]
+    resolver = runpy.run_path(str(root / "scripts/native-features.py"))
+    enabled = (set(resolver["FEATURES"]) if not project or os.environ.get("SURFACE_FULL_RUNTIME") == "1"
+               else resolver["resolve"](project))
+    if project and (project / "vendor/composer/installed.json").is_file():
+        packages = json.loads((project / "vendor/composer/installed.json").read_text())["packages"]
+        for item in packages:
+            extra = item.get("extra", {})
+            if isinstance(extra, dict):
+                plugin = extra.get("surfacephp", {}).get("plugin")
+                if isinstance(plugin, str):
+                    enabled.add(plugin)
+    for capability, key, default in (
+        ("camera", "NSCameraUsageDescription", f"{label} takes photos you choose to capture."),
+        ("photos", "NSPhotoLibraryUsageDescription", f"{label} lets you select photos from your library."),
+        ("location", "NSLocationWhenInUseUsageDescription", f"{label} uses your location while you use the app."),
+        ("speech", "NSMicrophoneUsageDescription", f"{label} listens when you start speech recognition."),
+        ("speech", "NSSpeechRecognitionUsageDescription", f"{label} turns your speech into text."),
+    ):
+        if capability in enabled:
+            info[key] = os.environ.get("SURFACE_APPLE_" + key, default)
+    if "push" in enabled:
+        info["UIBackgroundModes"] = ["remote-notification"]
     info["UIApplicationSupportsMultipleScenes"] = False
     info["UIApplicationSceneManifest"] = {
         "UIApplicationSupportsMultipleScenes": False,
@@ -95,11 +109,9 @@ if platform.startswith("iPhone"):
     info["UISupportedInterfaceOrientations~ipad"] = [
         *info["UISupportedInterfaceOrientations"], "UIInterfaceOrientationPortraitUpsideDown",
     ]
-    if project and (project / "vendor/composer/installed.json").is_file():
-        packages = json.loads((project / "vendor/composer/installed.json").read_text())["packages"]
-        if any(item.get("extra", {}).get("surfacephp", {}).get("plugin") == "biometrics" for item in packages):
-            info["NSFaceIDUsageDescription"] = os.environ.get(
-                "SURFACE_APPLE_FACE_ID_REASON", f"{label} uses Face ID to authenticate you."
-            )
+    if "biometrics" in enabled:
+        info["NSFaceIDUsageDescription"] = os.environ.get(
+            "SURFACE_APPLE_FACE_ID_REASON", f"{label} uses Face ID to authenticate you."
+        )
 with (bundle / "Info.plist").open("wb") as output:
     plistlib.dump(info, output)

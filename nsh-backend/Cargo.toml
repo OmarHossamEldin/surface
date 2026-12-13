@@ -5,7 +5,12 @@ edition = "2021"
 
 [features]
 default = ["full"]
-full = ["camera", "location", "photos", "push", "share", "speech", "editor", "rich-editor", "charts", "terminal", "highlight", "math", "emoji-picker"]
+full = ["camera", "location", "photos", "push", "share", "speech", "editor", "rich-editor", "charts", "terminal", "highlight", "math", "emoji-picker", "clipboard", "files", "haptics", "notifications", "network"]
+clipboard = []
+files = []
+haptics = []
+notifications = []
+network = []
 camera = ["nsh-extra/camera"]
 location = ["nsh-extra/location"]
 photos = ["nsh-extra/photos"]

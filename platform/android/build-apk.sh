@@ -74,6 +74,17 @@ stage="$(mktemp -d "$work/stage.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage"/{assets/surface-app/app,classes,dex,lib}
 manifest="$stage/AndroidManifest.xml"
+runtime_args=()
+features=full
+if [[ "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
+    features=""
+    if [[ -n "$project" ]]; then
+        features="$(python3 "$root/scripts/native-features.py" "$project")"
+    fi
+    overlay="$(python3 "$root/scripts/prepare-nsh.py" --features "$features")"
+    runtime_args=(--config "paths=$overlay" --no-default-features --features "$features")
+fi
+printf '%s\n' "$features" > "$stage/assets/surface-runtime-features"
 python3 "$root/platform/android/prepare-app.py" "$root" "$stage" "$project"
 
 cp "$root/LICENSE" "$stage/assets/SurfacePHP-LICENSE"
@@ -87,11 +98,6 @@ done
 if [[ -f "$nsh/LICENSE-APACHE" ]]; then cp "$nsh/LICENSE-APACHE" "$stage/assets/NSH-LICENSE"; fi
 
 abis=("$@")
-runtime_args=()
-if [[ -n "$project" && "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
-    features="$(python3 "$root/scripts/native-features.py" "$project")"
-    runtime_args=(--no-default-features --features "$features")
-fi
 if [[ ${#abis[@]} -eq 0 ]]; then abis=(arm64-v8a x86_64); fi
 for abi in "${abis[@]}"; do
     case "$abi" in

@@ -4,6 +4,7 @@ import platform
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,11 @@ def package(template, project, output):
         build = Path(temporary) / output.name
         shutil.copytree(template, build)
         sdk = Path(__file__).resolve().parent
+        core = sdk / "surface-core.bin"
+        minimal = (os.environ.get("SURFACE_FULL_RUNTIME") != "1" and core.is_file()
+                   and not runpy.run_path(str(sdk / "native-features.py"))["resolve"](project))
+        if minimal:
+            shutil.copy2(core, build / "Contents/MacOS/surface.bin")
         plugin_dir = build / "Contents/Frameworks/plugins"
         subprocess.run([sys.executable, str(sdk / "stage-plugins.py"), str(project),
                         f"macos/{platform.machine()}", str(plugin_dir), str(sdk / "plugins")],
@@ -59,6 +65,12 @@ def package(template, project, output):
                 shutil.copy2(source, target)
         plist = build / "Contents/Info.plist"
         info = plistlib.loads(plist.read_bytes())
+        if minimal:
+            for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"):
+                info.pop(key, None)
+            if not (plugin_dir / "libsurface_plugin_location.dylib").is_file():
+                for key in ("NSLocationUsageDescription", "NSLocationWhenInUseUsageDescription"):
+                    info.pop(key, None)
         info.update(CFBundleIdentifier=identifier, CFBundleName=label, CFBundleDisplayName=label)
         plist.write_bytes(plistlib.dumps(info))
         subprocess.run(["codesign", "--force", "--sign", "-", str(build)], check=True)

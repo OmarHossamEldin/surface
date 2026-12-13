@@ -4,19 +4,32 @@ use nsh_core::element as e;
 use serde_json::{json, Value};
 
 pub const SERVICES: &[&str] = &[
-    "Clipboard.readText", "Clipboard.writeText", "Clipboard.write",
-    "Clipboard.hasText", "Clipboard.readImage", "Clipboard.writeImage",
-    "Clipboard.hasImage", "Clipboard.readFiles",
+    #[cfg(feature = "clipboard")] "Clipboard.readText",
+    #[cfg(feature = "clipboard")] "Clipboard.writeText",
+    #[cfg(feature = "clipboard")] "Clipboard.write",
+    #[cfg(feature = "clipboard")] "Clipboard.hasText",
+    #[cfg(feature = "clipboard")] "Clipboard.readImage",
+    #[cfg(feature = "clipboard")] "Clipboard.writeImage",
+    #[cfg(feature = "clipboard")] "Clipboard.hasImage",
+    #[cfg(feature = "clipboard")] "Clipboard.readFiles",
     "AlertDialog.show", "Linking.openURL", "Keyboard.dismiss",
-    "Haptics.selection", "Haptics.impact", "Haptics.notification",
+    #[cfg(feature = "haptics")] "Haptics.selection",
+    #[cfg(feature = "haptics")] "Haptics.impact",
+    #[cfg(feature = "haptics")] "Haptics.notification",
     "Accessibility.announce", "Accessibility.isScreenReaderEnabled",
     "Accessibility.isReduceMotionEnabled", "Appearance.getColorScheme",
     "Appearance.setColorScheme", "Platform.info", "Dimensions.get",
     "Locale.get", "Locale.set", "Image.getSize", "WebView.isAvailable",
-    "FileDialog.open", "FileDialog.save", "FileDialog.openPath",
-    "FileDialog.revealPath", "Notifications.getPermission",
-    "Notifications.requestPermission", "Notifications.show",
-    "Notifications.close", "Notifications.closeAll", "Notifications.setBadge",
+    #[cfg(feature = "files")] "FileDialog.open",
+    #[cfg(feature = "files")] "FileDialog.save",
+    #[cfg(feature = "files")] "FileDialog.openPath",
+    #[cfg(feature = "files")] "FileDialog.revealPath",
+    #[cfg(feature = "notifications")] "Notifications.getPermission",
+    #[cfg(feature = "notifications")] "Notifications.requestPermission",
+    #[cfg(feature = "notifications")] "Notifications.show",
+    #[cfg(feature = "notifications")] "Notifications.close",
+    #[cfg(feature = "notifications")] "Notifications.closeAll",
+    #[cfg(feature = "notifications")] "Notifications.setBadge",
     "App.info", "App.dataDirectory",
     "Element.focus", "Element.blur", "Element.clearSelection", "Element.selectAll",
     "Element.setSelection", "Element.insertText", "Element.setAccessibilityFocus",
@@ -51,7 +64,8 @@ pub const SERVICES: &[&str] = &[
     "Theme.set", "Keyboard.getHeight", "Keyboard.getDuration",
     "Platform.lifecycle", "Platform.wakeCount", "Platform.shadersAvailable",
     "Image.prefetch", "WebView.inputAvailable", "WebView.evaluateAvailable",
-    "Notifications.nextPress", "App.nextOpenFiles", "Linking.nextURL",
+    #[cfg(feature = "notifications")] "Notifications.nextPress",
+    "App.nextOpenFiles", "Linking.nextURL",
     "Linking.getAppURL", "Linking.setAppURL", "Text.measure",
     #[cfg(feature = "camera")] "Camera.available",
     #[cfg(feature = "camera")] "Camera.takePhoto",
@@ -88,7 +102,9 @@ pub const SERVICES: &[&str] = &[
     #[cfg(feature = "speech")] "Speech.next",
     #[cfg(feature = "speech")] "Speech.stop",
     #[cfg(feature = "speech")] "Speech.abort",
-    "Picker.pickImages", "Picker.pickFiles", "AppSettings.available", "AppSettings.open",
+    #[cfg(feature = "files")] "Picker.pickImages",
+    #[cfg(feature = "files")] "Picker.pickFiles",
+    "AppSettings.available", "AppSettings.open",
     "ColorPicker.canPick", "ColorPicker.pick",
 ];
 
@@ -109,6 +125,7 @@ fn native<T: e::JsValue>(value: T) -> Result<Value, String> {
     crate::nsh_bridge::native_json(&value)
 }
 
+#[cfg(any(feature = "files", feature = "notifications"))]
 fn options(args: &[Value]) -> Result<&serde_json::Map<String, Value>, String> {
     argument(args, 0)?.as_object().ok_or_else(|| "Expected an options object".into())
 }
@@ -232,16 +249,24 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         }
         "Component.call" => return crate::refs::component_call(
             &string(args, 0)?, &string(args, 1)?, &args[2..]),
+        #[cfg(feature = "clipboard")]
         "Clipboard.readText" => json!(e::clipboard_text().await),
+        #[cfg(feature = "clipboard")]
         "Clipboard.writeText" => return native(e::set_clipboard_text(string(args, 0)?).await),
+        #[cfg(feature = "clipboard")]
         "Clipboard.write" => return native(e::set_clipboard_item(decoded(args, 0)?).await),
+        #[cfg(feature = "clipboard")]
         "Clipboard.hasText" => json!(e::clipboard_has_text().await),
+        #[cfg(feature = "clipboard")]
         "Clipboard.readImage" => return native(e::clipboard_image().await),
+        #[cfg(feature = "clipboard")]
         "Clipboard.writeImage" => {
             e::set_clipboard_image(string(args, 0)?);
             Value::Null
         }
+        #[cfg(feature = "clipboard")]
         "Clipboard.hasImage" => json!(e::clipboard_has_image().await),
+        #[cfg(feature = "clipboard")]
         "Clipboard.readFiles" => json!(e::clipboard_files().await),
         "AlertDialog.show" => {
             let options: nsh_base::AlertDialogOptions = decoded(args, 0)?;
@@ -249,11 +274,14 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         }
         "Linking.openURL" => json!(e::open_url(string(args, 0)?).await),
         "Keyboard.dismiss" => { e::dismiss_keyboard(); Value::Null }
+        #[cfg(feature = "haptics")]
         "Haptics.selection" => { e::haptic(nsh_core::Haptic::Selection); Value::Null }
+        #[cfg(feature = "haptics")]
         "Haptics.impact" => {
             e::haptic(nsh_core::Haptic::Impact(decoded(args, 0)?));
             Value::Null
         }
+        #[cfg(feature = "haptics")]
         "Haptics.notification" => {
             e::haptic(nsh_core::Haptic::Notification(decoded(args, 0)?));
             Value::Null
@@ -277,10 +305,17 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         }
         "Platform.info" => {
             let version = e::os_version();
-            json!({"os": e::os().name(), "version": [version.0, version.1],
+            let info = json!({"os": e::os().name(), "version": [version.0, version.1],
                 "desktop": e::is_desktop(), "locale": e::locale().as_str(),
                 "pixelRatio": e::pixel_ratio(), "fontScale": e::font_scale(),
-                "rtl": e::layout_rtl(), "network": format!("{:?}", e::network().kind)})
+                "rtl": e::layout_rtl()});
+            #[cfg(feature = "network")]
+            let info = {
+                let mut info = info;
+                info["network"] = json!(format!("{:?}", e::network().kind));
+                info
+            };
+            info
         }
         "Dimensions.get" => {
             let window = e::window();
@@ -302,6 +337,7 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         }
         "Image.getSize" => return native(e::image_size(string(args, 0)?).await?),
         "WebView.isAvailable" => json!(e::web_view_available().await),
+        #[cfg(feature = "files")]
         "FileDialog.open" => {
             let mut dialog = nsh_core::file_dialog::OpenDialog::default();
             if !args.is_empty() {
@@ -315,6 +351,7 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             }
             json!(e::pick_paths(dialog).await?)
         }
+        #[cfg(feature = "files")]
         "FileDialog.save" => {
             let mut dialog = nsh_core::file_dialog::SaveDialog::new();
             if !args.is_empty() {
@@ -325,10 +362,15 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             }
             json!(e::pick_save_path(dialog).await?)
         }
+        #[cfg(feature = "files")]
         "FileDialog.openPath" => { e::open_path(string(args, 0)?).await?; Value::Null }
+        #[cfg(feature = "files")]
         "FileDialog.revealPath" => { e::reveal_path(string(args, 0)?).await?; Value::Null }
+        #[cfg(feature = "notifications")]
         "Notifications.getPermission" => json!(e::notification_permission().await.as_str()),
+        #[cfg(feature = "notifications")]
         "Notifications.requestPermission" => json!(e::request_notification_permission().await.as_str()),
+        #[cfg(feature = "notifications")]
         "Notifications.show" => {
             let opts = options(args)?;
             let required = |key| opts.get(key).and_then(Value::as_str)
@@ -345,8 +387,11 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             }
             json!(e::show_notification(notification).await)
         }
+        #[cfg(feature = "notifications")]
         "Notifications.close" => { e::close_notification(string(args, 0)?); Value::Null }
+        #[cfg(feature = "notifications")]
         "Notifications.closeAll" => { e::close_all_notifications(); Value::Null }
+        #[cfg(feature = "notifications")]
         "Notifications.setBadge" => {
             let count = argument(args, 0)?.as_u64().and_then(|n| u32::try_from(n).ok())
                 .ok_or("Badge count must be a non-negative integer")?;
@@ -372,13 +417,27 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         "Image.prefetch" => { e::prefetch_image(string(args, 0)?).await?; Value::Null }
         "WebView.inputAvailable" => json!(e::web_input_available().await),
         "WebView.evaluateAvailable" => json!(e::web_evaluate_available().await),
+        #[cfg(feature = "notifications")]
         "Notifications.nextPress" => json!(e::next_notification_press().await),
         "App.nextOpenFiles" => json!(e::next_open_files().await),
         "Linking.nextURL" => json!(e::next_url_scheme_open().await),
         "Linking.getAppURL" => json!(e::app_url().await),
         "Linking.setAppURL" => { e::set_app_url(string(args, 0)?)?; Value::Null }
         "Text.measure" => json!(e::measure_text(&string(args, 0)?, &string(args, 1)?).0),
+        "AppSettings.available" => json!(nsh_core::mobile::app_settings_available().await),
+        "AppSettings.open" => json!(nsh_core::mobile::open_app_settings()
+            .await
+            .map_err(|error| error.to_string())?),
+        "ColorPicker.canPick" => json!(e::can_pick_screen_color()),
+        "ColorPicker.pick" => json!(e::pick_screen_color().await.map(|color| json!({
+            "h":color.h,"s":color.s,"l":color.l,"a":color.a
+        }))),
+        #[cfg(any(feature = "files", feature = "camera", feature = "photos", feature = "location",
+                  feature = "speech", feature = "share", feature = "push"))]
         _ => return crate::extra::invoke(method, args).await,
+        #[cfg(not(any(feature = "files", feature = "camera", feature = "photos", feature = "location",
+                      feature = "speech", feature = "share", feature = "push")))]
+        _ => return Err(format!("Unsupported NSH service '{method}'")),
     };
     Ok(value)
 }

@@ -27,12 +27,14 @@ trap 'rm -rf -- "$destination"' EXIT
 mkdir -p "$destination/lib" "$destination/sdk"
 install -m 755 "$binary" "$destination/surface.bin"
 install -m 755 "$(dirname "$binary")/surface-web" "$destination/surface-web.bin"
+PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
+    python3 scripts/build-desktop-core.py "$destination/surface-core.bin" --profile "$profile"
 install -m 755 "$prefix/bin/php" "$destination/php.bin"
 install -m 644 "$prefix/lib/libphp.so" "$destination/lib/libphp.so"
 bash "$root/scripts/bundle-php-deps.sh" "$prefix/bin/php" "$destination/lib" php-cli-dependencies.txt
 bash "$root/scripts/bundle-php-deps.sh" "$prefix/lib/libphp.so" "$destination/lib"
 if [[ "$profile" == release ]]; then
-    strip --strip-unneeded "$destination/surface.bin" "$destination/surface-web.bin" "$destination/lib/libphp.so"
+    strip --strip-unneeded "$destination/surface.bin" "$destination/surface-core.bin" "$destination/surface-web.bin" "$destination/lib/libphp.so"
     strip --strip-debug "$destination/php.bin"
 fi
 python3 "$root/scripts/stage-php-sdk.py" "$root" "$destination/sdk"
@@ -41,6 +43,7 @@ cp -a "$root/templates" "$destination/"
 install -m 755 "$root/scripts/surface-cli.sh" "$destination/surface"
 install -m 755 "$root/scripts/app-launcher.sh" "$destination/app-launcher.sh"
 install -m 644 "$root/scripts/stage-plugins.py" "$destination/stage-plugins.py"
+install -m 644 "$root/scripts/native-features.py" "$destination/native-features.py"
 install -m 644 "$root/scripts/wrap-web.py" "$destination/wrap-web.py"
 install -m 644 "$root/scripts/init-project.py" "$destination/init-project.py"
 install -m 644 "$root/scripts/watch-project.py" "$destination/watch-project.py"

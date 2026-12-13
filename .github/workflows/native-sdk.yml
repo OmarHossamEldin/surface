@@ -65,7 +65,7 @@ jobs:
           bash scripts/build-linux-sdk.sh
       - name: Test CLI and updater
         run: |
-          bash tests/cli.sh dist/surface-sdk-release/surface
+          SURFACE_TEST_CORE=1 bash tests/cli.sh dist/surface-sdk-release/surface
           python3 tests/update-sdk.py
       - name: Test native runtime in Xvfb
         env:

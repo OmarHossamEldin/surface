@@ -6,6 +6,7 @@ import importlib.util
 import json
 import pathlib
 import re
+import runpy
 import shutil
 import sys
 import subprocess
@@ -50,6 +51,27 @@ except (ValueError, OSError, TypeError, AttributeError) as error:
 registry = {}
 permissions = set()
 features = {}
+resolver = runpy.run_path(str(plugin_script.with_name("native-features.py")))
+runtime = (resolver["FEATURES"] if os.environ.get("SURFACE_FULL_RUNTIME") == "1"
+           else resolver["resolve"](project) if project else set())
+runtime_file = stage / "assets/surface-runtime-features"
+if runtime_file.is_file():
+    compiled = runtime_file.read_text().strip()
+    missing = runtime.difference(compiled.split(","))
+    if compiled != "full" and missing:
+        sys.exit("Android template lacks native features: " + ", ".join(sorted(missing))
+                 + ". Rebuild with SURFACE_ANDROID_FORCE_SOURCE=1.")
+if "network" in runtime:
+    permissions.add("android.permission.ACCESS_NETWORK_STATE")
+if runtime.intersection({"notifications", "push"}):
+    permissions.add("android.permission.POST_NOTIFICATIONS")
+if "speech" in runtime:
+    permissions.add("android.permission.RECORD_AUDIO")
+for capability, action in (("camera", "android.media.action.IMAGE_CAPTURE"),
+                           ("speech", "android.speech.RecognitionService")):
+    if capability in runtime or capability in plugins:
+        intent = ET.SubElement(manifest.find("queries"), "intent")
+        ET.SubElement(intent, "action", {f"{{{android}}}name": action})
 for plugin, metadata in plugins.items():
     cls = metadata["class"]
     if cls in registry.values():

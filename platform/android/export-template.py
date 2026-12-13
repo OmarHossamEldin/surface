@@ -20,6 +20,7 @@ licenses = {
     "assets/NSH-LICENSE",
     "assets/PHP-LICENSE",
 }
+metadata = {"assets/surface-runtime-features"}
 # NSH Android ships no separate renderer resource tree; classes.dex carries com.longbridge.nsh.
 required = core | {"classes.dex"}
 
@@ -35,6 +36,7 @@ with zipfile.ZipFile(apk_path) as apk:
         if not (
             name in core
             or name in licenses
+            or name in metadata
             or re.fullmatch(r"classes(?:[2-9][0-9]*|1[0-9]+)?\.dex", name)
         ):
             continue

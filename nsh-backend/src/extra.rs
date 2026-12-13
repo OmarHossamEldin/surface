@@ -1,7 +1,10 @@
 //! The official optional NSH modules, called through the native Rust API.
+#[cfg(any(feature = "files", feature = "camera", feature = "photos"))]
 use base64::{engine::general_purpose::STANDARD, Engine};
+#[cfg(any(feature = "files", feature = "location", feature = "push", feature = "speech"))]
+use nsh_core::element as e;
+#[cfg(any(feature = "files", feature = "camera", feature = "photos"))]
 use nsh_core::{
-    element as e,
     geometry::{DevicePixels, Percentage},
     picker,
 };
@@ -63,6 +66,7 @@ fn option<T>(
     }
 }
 
+#[cfg(any(feature = "files", feature = "camera", feature = "photos"))]
 fn dimension(options: &Options) -> Result<Option<DevicePixels>, String> {
     option(options, "maxDimension", |value| {
         value
@@ -73,6 +77,7 @@ fn dimension(options: &Options) -> Result<Option<DevicePixels>, String> {
     })
 }
 
+#[cfg(any(feature = "files", feature = "camera", feature = "photos"))]
 fn quality(options: &Options) -> Result<Option<Percentage>, String> {
     option(options, "quality", |value| {
         value
@@ -82,6 +87,7 @@ fn quality(options: &Options) -> Result<Option<Percentage>, String> {
     })
 }
 
+#[cfg(any(feature = "files", feature = "camera", feature = "photos"))]
 fn picked(file: picker::PickedFile) -> Value {
     json!({
         "name": file.name, "mime": file.mime, "size": file.len,
@@ -263,6 +269,7 @@ fn presentation(options: &Options) -> Result<push::ForegroundPresentation, Strin
     Ok(value)
 }
 
+#[cfg(feature = "files")]
 fn pick_limit(options: &Options) -> Result<(bool, u32), String> {
     let limit = option(options, "limit", |v| {
         v.as_u64().and_then(|n| u32::try_from(n).ok())
@@ -471,6 +478,7 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             }
             Value::Null
         }
+        #[cfg(feature = "files")]
         "Picker.pickImages" => {
             let options = options(args, 0)?;
             let (multiple, limit) = pick_limit(&options)?;
@@ -490,6 +498,7 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
                 .map(picked)
                 .collect::<Vec<_>>())
         }
+        #[cfg(feature = "files")]
         "Picker.pickFiles" => {
             let options = options(args, 0)?;
             let (multiple, limit) = pick_limit(&options)?;
@@ -517,14 +526,6 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
                 .map(picked)
                 .collect::<Vec<_>>())
         }
-        "AppSettings.available" => json!(nsh_core::mobile::app_settings_available().await),
-        "AppSettings.open" => json!(nsh_core::mobile::open_app_settings()
-            .await
-            .map_err(|error| error.to_string())?),
-        "ColorPicker.canPick" => json!(e::can_pick_screen_color()),
-        "ColorPicker.pick" => json!(e::pick_screen_color().await.map(|color| json!({
-            "h":color.h,"s":color.s,"l":color.l,"a":color.a
-        }))),
         _ => return Err(format!("Unsupported NSH service '{method}'")),
     };
     Ok(value)

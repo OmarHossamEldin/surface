@@ -65,6 +65,21 @@ def main():
         catalog = json.loads(subprocess.check_output([cli, "--nsh-api"], timeout=60))
         verify_catalog(catalog)
         subprocess.run([cli, "check", "templates"], check=True, timeout=60)
+        # Exercise the installed archive away from the checkout. The default
+        # app should use the small runner without a Cargo rebuild.
+        bundle = Path(tmp) / ("Minimal.app" if system == "macos" else "Minimal")
+        subprocess.run([cli, "build", sdk / "templates", bundle], check=True, timeout=90)
+        runner = bundle / {"windows": "app.exe", "linux": "surface.bin",
+                           "macos": "Contents/MacOS/surface.bin"}[system]
+        core = sdk / ("surface-core.exe" if system == "windows" else "surface-core.bin")
+        assert core.is_file() and runner.is_file()
+        if system == "macos":
+            # Re-signing an application may change its signature.
+            subprocess.run(["codesign", "--verify", "--deep", "--strict", bundle], check=True)
+            assert runner.stat().st_size < (sdk / "Surface.app/Contents/MacOS/surface.bin").stat().st_size
+        else:
+            import filecmp
+            assert filecmp.cmp(core, runner, shallow=False)
         update("--rollback")
         assert marker.exists() and (sdk / "sdk-version").read_text().strip() == "0.0.0"
         print(f"{target}: ZIP upgrade, native catalog, CLI and rollback passed")

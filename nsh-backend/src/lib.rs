@@ -13,6 +13,8 @@ mod services;
 mod refs;
 mod lists;
 mod renderers;
+#[cfg(any(feature = "files", feature = "camera", feature = "photos", feature = "location",
+          feature = "speech", feature = "share", feature = "push"))]
 mod extra;
 #[cfg(any(feature = "photos", feature = "push"))]
 mod extra_events;

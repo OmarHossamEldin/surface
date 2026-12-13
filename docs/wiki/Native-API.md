@@ -130,8 +130,11 @@ their own event handlers and are updated with application state.
 
 ### Optional native modules
 
-The six official `nsh-extra` modules are linked through Rust: Camera,
-Location, Photos, Push, Share and Speech. Their methods are exposed through
+The full runtime links six official `nsh-extra` modules through Rust: Camera,
+Location, Photos, Push, Share and Speech. For a minimal source build, declare
+the [runtime features](../plugins.md#optional-runtime-features) you use.
+Installing a standalone plugin does not also enable its NSH equivalent.
+NSH methods are exposed through
 `Nsh::call()`; availability depends on the platform and system permissions.
 
 ```php
@@ -152,7 +155,7 @@ Native plugins are separate MIT Composer packages. Only installed plugins
 are included in production application bundles.
 
 Device, Clipboard, Files, Notifications, Network, Secure Storage, Camera,
-Biometrics, Haptics, Location, Share and Permissions are available as
+Biometrics, Haptics, Location, Share, Permissions and QR Scanner are available as
 independent packages. OS coverage varies; see
 [platform capabilities](../../docs/plugin-platforms.md) and
 [plugin development](../../docs/plugins.md).

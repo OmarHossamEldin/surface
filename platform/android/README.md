@@ -84,15 +84,17 @@ dist/surface-sdk-release/surface build-android /path/to/project /path/to/myapp.a
 When the SDK contains its prebuilt `android/` template, this command
 packages the project using Android SDK 36, JDK and Python, without Rust,
 Cargo, the NDK or a source checkout. Runtime contributors can create this
-template from a source-built dual-ABI APK:
+template from a plugin-free dual-ABI APK. The default build contains Core;
+set `SURFACE_FULL_RUNTIME=1` for a template with every NSH extension.
 
 ```sh
-bash scripts/build-android-sdk.sh dist/surface-device-android.apk
+bash platform/android/build-apk.sh
+bash scripts/build-android-sdk.sh dist/surface-android.apk
 ```
 
-The exporter strips the example PHP application and optional native
-libraries from the reusable template. The application packager adds only
-selected Composer plugins. For a source build, set
+The exporter rejects APKs with installed plugins and omits the example
+PHP application. The application packager adds only selected Composer
+plugins. If the template lacks a requested NSH feature, use a source build:
 `SURFACE_ANDROID_FORCE_SOURCE=1` and `SURFACE_SOURCE_ROOT` to the checkout,
 or pass `SURFACE_ANDROID_PROJECT` and `SURFACE_ANDROID_OUTPUT` to
 `platform/android/build-apk.sh`. Project builds require an explicit app ID

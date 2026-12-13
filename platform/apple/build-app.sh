@@ -36,10 +36,17 @@ if [[ -n "$project" ]]; then
         bash "$root/platform/apple/plugins/build.sh" "$target" "$plugin_build" "${plugin_sources[@]}"
         export SURFACE_APPLE_PLUGIN_REGISTRY="$plugin_build/registry.c"
         export SURFACE_APPLE_PLUGIN_LIB_DIR="$plugin_build"
-        PHP_LINK_LIBS+=" static=surface_apple_plugins framework=Foundation framework=UIKit framework=Security framework=Network"
-        if [[ "$family" != tvos ]]; then
-            PHP_LINK_LIBS+=" framework=UniformTypeIdentifiers framework=LocalAuthentication framework=CoreHaptics framework=UserNotifications"
-        fi
+        PHP_LINK_LIBS+=" static=surface_apple_plugins framework=Foundation framework=UIKit"
+        for plugin in "${plugin_sources[@]}"; do
+            case "${plugin%%=*}" in
+                secure_storage) PHP_LINK_LIBS+=" framework=Security" ;;
+                network) PHP_LINK_LIBS+=" framework=Network" ;;
+                files) PHP_LINK_LIBS+=" framework=UniformTypeIdentifiers" ;;
+                biometrics) PHP_LINK_LIBS+=" framework=LocalAuthentication" ;;
+                haptics) PHP_LINK_LIBS+=" framework=CoreHaptics" ;;
+                notifications) PHP_LINK_LIBS+=" framework=UserNotifications" ;;
+            esac
+        done
         export PHP_LINK_LIBS
     fi
 fi
@@ -58,7 +65,8 @@ if ! rustup target list --toolchain "$toolchain" --installed | grep -Fxq "$targe
 fi
 if [[ -n "$project" && "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
     features="$(python3 "$root/scripts/native-features.py" "$project")"
-    cargo_args+=(--no-default-features --features "$features")
+    overlay="$(python3 "$root/scripts/prepare-nsh.py" --features "$features")"
+    cargo_args+=(--config "paths=$overlay" --no-default-features --features "$features")
 fi
 rustup run "$toolchain" cargo build --locked --release --target "$target" --bin surface ${cargo_args[@]+"${cargo_args[@]}"}
 

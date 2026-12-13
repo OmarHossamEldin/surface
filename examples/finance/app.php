@@ -144,7 +144,10 @@ $export = static function () use ($visible, $status): void {
     rewind($stream);
     $csv = stream_get_contents($stream);
     fclose($stream);
-    Nsh::call('Clipboard.writeText', [$csv], fn ($value, $error) => $status->set($error ?? 'CSV copied to clipboard.'));
+    Native::request('clipboard', 'writeText', ['text' => $csv])->then(
+        fn () => $status->set('CSV copied to clipboard.'),
+        fn (Throwable $error) => $status->set($error->getMessage()),
+    );
 };
 
 App::run(static function () use ($transactions, $description, $amount, $category, $kind, $query, $filter, $status, $dark, $money, $add, $save, $visible, $export, $pluginPanel): Column {
