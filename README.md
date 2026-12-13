@@ -29,9 +29,9 @@
 
 ## Choose how to build
 
-[![Plain PHP, Laravel, Symfony and WordPress through SurfacePHP to desktop, tablet and phone](resources/branding/modes.png)](resources/branding/modes.png)
+[![Framework-agnostic PHP, with or without a framework or CMS, through SurfacePHP to desktop, tablet and phone](resources/branding/modes.png)](resources/branding/modes.png)
 
-Use plain PHP or bring an existing framework. Laravel and Symfony have been tested on Linux. WordPress compatibility is still unverified.
+**SurfacePHP is framework-agnostic.** Use plain PHP, your preferred framework or a CMS. The logos are examples, not a compatibility list. Web Mode has been tested with Laravel and Symfony on Linux; WordPress is still unverified.
 
 | [Native](docs/wiki/Native-API.md) | [Web](docs/wiki/Getting-Started.md) | [Hybrid](docs/wiki/Hybrid.md) |
 | :--- | :--- | :--- |
