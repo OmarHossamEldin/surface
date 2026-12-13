@@ -6,7 +6,7 @@ threads = 2
 [source]
 paths = ["src", "tests", "autoload.php"]
 includes = ["vendor", "stubs/native.php"]
-excludes = ["tests/web-frameworks"]
+excludes = ["tests/web-frameworks", "tests/runtime/android-radio/vendor"]
 
 [analyzer]
 excludes = ["tests", "autoload.php"]

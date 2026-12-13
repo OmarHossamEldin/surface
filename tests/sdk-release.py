@@ -33,6 +33,55 @@ def verify_catalog(catalog):
     assert sum(p["kind"] == "renderer" for c in catalog["components"] for p in c["props"]) == 39
 
 
+def verify_offline_plugins(cli, sdk, system):
+    project = sdk.parent / "offline project"
+    subprocess.run([cli, "new", project], check=True)
+    env = {**os.environ, "COMPOSER_DISABLE_NETWORK": "1",
+           "COMPOSER_HOME": str(sdk.parent / "empty composer home")}
+    env.pop("SURFACE_PLUGIN_CACHE", None)
+    # Install from the relocated SDK only, with no fallback to Packagist.
+    manifest = project / "composer.json"
+    data = json.loads(manifest.read_text())
+    data["repositories"].append({"packagist.org": False})
+    manifest.write_text(json.dumps(data))
+    composer = shutil.which("composer")
+    assert composer, "Composer is required to test the private plugin catalog"
+    subprocess.run([composer, "require", "surfacephp/device", "--no-plugins", "--no-scripts",
+                    "--no-interaction", "--no-audit"], cwd=project, env=env, check=True, timeout=60)
+    assert not (project / "vendor/surfacephp/device").is_symlink()
+    lock = json.loads((project / "composer.lock").read_text())
+    assert lock["packages"][0]["dist"]["url"].replace("\\", "/").endswith(".surface/packages/device")
+    assert not Path(lock["packages"][0]["dist"]["url"]).is_absolute()
+    (project / "app.php").write_text(r"""<?php
+require getenv('SURFACE_AUTOLOAD');
+require __DIR__.'/vendor/autoload.php';
+$info = Surface\Device\Device::info();
+Surface\App::run(new Surface\Text('device', 'Device plugin: '.$info['platform']));
+""")
+    result = subprocess.check_output([cli, "check", project], env=env, timeout=60)
+    assert b"Device plugin:" in result, result
+    out = sdk.parent / ("Device.app" if system == "macos" else "Device")
+    subprocess.run([cli, "build", project, out], env=env, check=True, timeout=90)
+    libraries = [f.name for f in out.rglob("*surface_plugin_*") if f.is_file()]
+    assert libraries == [{"linux": "libsurface_plugin_device.so", "macos": "libsurface_plugin_device.dylib",
+                          "windows": "surface_plugin_device.dll"}[system]], libraries
+    assert not list(out.rglob(".surface")), "Private catalog leaked into the standalone app"
+    # Resolve every pinned dependency from a relocated checkout with an empty vendor.
+    shutil.rmtree(project / "vendor")
+    project = project.rename(project.with_name("relocated"))
+    subprocess.run([composer, "install", "--no-plugins", "--no-scripts", "--no-interaction"],
+                   cwd=project, env=env, check=True, timeout=60)
+    assert (project / "vendor/surfacephp/device/src/Device.php").is_file()
+    packages = sorted((project / ".surface/packages").glob("*/composer.json"))
+    requirements = [json.loads(path.read_text())["name"] for path in packages]
+    assert len(set(requirements)) == 33
+    subprocess.run([composer, "require", *requirements, "--no-plugins", "--no-scripts",
+                    "--no-interaction", "--no-audit", "--quiet"], cwd=project, env=env, check=True, timeout=90)
+    installed = json.loads((project / "vendor/composer/installed.json").read_text())["packages"]
+    assert {p["name"] for p in installed} == set(requirements)
+    print("Offline Device install, dispatch and selective packaging passed")
+
+
 def main():
     source, release = (Path(arg).resolve() for arg in sys.argv[1:])
     index = release / "release-index.json"
@@ -80,6 +129,9 @@ def main():
         else:
             import filecmp
             assert filecmp.cmp(core, runner, shallow=False)
+        if (source / "packages").is_dir():
+            assert len(list((sdk / "packages").glob("*/composer.json"))) == 33
+            verify_offline_plugins(cli, sdk, system)
         update("--rollback")
         assert marker.exists() and (sdk / "sdk-version").read_text().strip() == "0.0.0"
         print(f"{target}: ZIP upgrade, native catalog, CLI and rollback passed")

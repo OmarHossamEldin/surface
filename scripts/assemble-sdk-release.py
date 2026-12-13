@@ -18,6 +18,7 @@ def main():
                "macos-native-smoke": "macos-arm64"}
     files = []
     entries = {}
+    catalog = None
     installer = args.artifacts / "linux-sdk/release/install.sh"
     for job, target in targets.items():
         path = args.artifacts / job / "release"
@@ -36,6 +37,11 @@ def main():
         with zipfile.ZipFile(archive) as sdk:
             if sdk.read("sdk-version").decode().strip() != args.version or sdk.testzip() is not None:
                 raise ValueError(f"{target}: invalid SDK archive")
+            packages = {name: json.loads(sdk.read(name)) for name in sdk.namelist()
+                        if name.startswith("packages/") and name.endswith("/composer.json")}
+            if catalog is not None and packages != catalog:
+                raise ValueError(f"{target}: inconsistent offline plugin catalog")
+            catalog = packages
         files.extend([archive, manifest])
         entries[target] = entry
     args.output.mkdir(parents=True)

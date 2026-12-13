@@ -107,7 +107,7 @@ App::run(static function () use ($voice, $nfc, $ble, $devices, $speak, $read, $s
             224 => 'Google',
             343 => 'Xiaomi',
             637 => 'Huawei',
-            null => match (substr($device['service'] ?? '', 0, 8)) {
+            null => match (substr($device['service'] ?? '', offset: 0, length: 8)) {
                 '0000180d' => 'Heart rate',
                 '00001812' => 'Input device',
                 '0000181d' => 'Scale',

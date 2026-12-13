@@ -6,6 +6,38 @@ typed PHP APIs and select native NSH features at build time: `push`, `speech`,
 `photos`, `editor`, `rich-editor`, `terminal`, `charts`, `emoji-picker`,
 `math` and `syntax-highlight`. Each has a separate repository.
 
+## Offline installation in private candidate SDKs
+
+For a development SDK containing `packages/` (not the published 0.1.1 ZIP),
+`surface new` copies the catalog into the ignored `.surface/packages/`
+directory. Composer mirrors only the packages you select into `vendor/`.
+Composer 2 and PHP 8.4.1+ are development dependencies.
+
+```sh
+surface new hello
+cd hello
+COMPOSER_DISABLE_NETWORK=1 composer require surfacephp/device
+surface check .
+```
+
+The embedded SDK supplies `surfacephp/surface`. Package versions follow
+Surface Go's exact constraints; each package also records its pinned Git
+revision. Developers do not need credentials for the individual repositories.
+On a fresh clone, copy `packages/` from the matching SDK into `.surface/`
+before `composer install`. The lock file contains project-relative paths.
+
+For a local Linux candidate, start from a recursive checkout, build the
+embedded runtime, then run:
+
+```sh
+export CARGO_BUILD_JOBS=1
+bash scripts/build-plugins.sh linux
+bash scripts/build-linux-sdk.sh
+python3 scripts/stage-official-plugins.py dist/surface-sdk-release linux-x64
+python3 scripts/package-sdk-release.py dist/surface-sdk-release linux-x64 dist/private
+python3 tests/sdk-release.py dist/surface-sdk-release dist/private
+```
+
 ## Shared plugin skeleton
 
 From a recursive SDK checkout, use the pinned

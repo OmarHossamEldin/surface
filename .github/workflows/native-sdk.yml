@@ -2,6 +2,11 @@ name: Native SDK verification
 
 on:
   workflow_dispatch:
+    inputs:
+      private_plugins:
+        description: Build private SDKs with the pinned offline plugin catalog
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'src/**'
@@ -38,6 +43,10 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: ${{ inputs.private_plugins && 'recursive' || 'false' }}
+          token: ${{ inputs.private_plugins && secrets.SURFACE_REPO_READ_TOKEN || github.token }}
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -59,10 +68,22 @@ jobs:
         run: |
           cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests -- --test-threads=1
           cargo clean --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
+      - name: Build and validate private plugins
+        if: inputs.private_plugins
+        run: |
+          composer plugin:check
+          bash scripts/build-plugins.sh linux
       - name: Build embedded SDK
         run: |
           bash scripts/build-linux-runtime.sh
           bash scripts/build-linux-sdk.sh
+      - name: Verify Surface Go bindings and stage offline packages
+        if: inputs.private_plugins
+        run: |
+          composer install --no-interaction --prefer-dist
+          composer install --working-dir=apps/surface-go --no-interaction
+          python3 tests/plugin-packages.py dist/surface-sdk-release/surface
+          python3 scripts/stage-official-plugins.py dist/surface-sdk-release linux-x64
       - name: Test CLI and updater
         run: |
           SURFACE_TEST_CORE=1 bash tests/cli.sh dist/surface-sdk-release/surface
@@ -106,6 +127,10 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: ${{ inputs.private_plugins && 'recursive' || 'false' }}
+          token: ${{ inputs.private_plugins && secrets.SURFACE_REPO_READ_TOKEN || github.token }}
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -117,8 +142,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+      - name: Build private plugins
+        if: inputs.private_plugins
+        run: ./platform/windows/build-plugins.ps1
       - name: Build SDK
         run: ./platform/windows/build-sdk.ps1
+      - name: Stage offline packages
+        if: inputs.private_plugins
+        run: python scripts/stage-official-plugins.py dist/surface-sdk-windows-x64-release windows-x64
       - name: Test embedded PHP CLI
         run: |
           $sdk = "$PWD/dist/surface-sdk-windows-x64-release"

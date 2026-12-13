@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img alt="Preview 0.1.0" src="https://img.shields.io/badge/version-0.1.0--preview-orange">
+  <img alt="Preview 0.1.1" src="https://img.shields.io/badge/version-0.1.1--preview-orange">
   <img alt="PHP 8.4.1+" src="https://img.shields.io/badge/PHP-8.4.1%2B-777BB4?logo=php&logoColor=white">
   <img alt="Built with Rust" src="https://img.shields.io/badge/Rust-native-black?logo=rust&logoColor=white">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green"></a>
@@ -71,12 +71,12 @@ are available from [GitHub Releases](../../releases/latest).
 
 ## Platform support
 
-SurfacePHP is currently in developer preview (`0.1.0`).
+SurfacePHP is currently in private developer preview (`0.1.1`).
 
 | Platform | Native Mode | Web Mode |
 | --- | --- | --- |
 | Linux x86_64 | Verified | Verified (PHP, Laravel, Symfony) |
-| Android ARM64 / x86_64 | Both built; x86_64 emulator tested | Plain PHP verified on x86_64 |
+| Android ARM64 / x86_64 | ARM64 phone and x86_64 emulator tested | Plain PHP verified on x86_64 |
 | Windows x64 | Cross-built and runtime smoke-tested | Experimental |
 | macOS ARM64 | SDK built; native runtime smoke verified | Planned |
 | iOS / iPadOS | ARM64 simulator smoke verified; physical devices pending | Planned |
@@ -98,10 +98,9 @@ require a new client build.
 
 ## Native plugins
 
-Device · Clipboard · Files · Notifications · Network · Secure Storage ·
-Camera · Biometrics · Haptics · Location · Share · Permissions.
-
-Each plugin is an independent Composer package. Platform coverage varies.
+The development branch includes [33 independent Composer packages](docs/plugins.md),
+from device services and QR scanning to charts, editors and speech.
+Platform coverage varies.
 See the [platform capabilities matrix](docs/plugin-platforms.md).
 
 ## Documentation
@@ -121,12 +120,12 @@ organized as [Wiki pages](docs/wiki/Home.md).
 
 | Version | Milestone |
 | --- | --- |
-| `0.1.0` | Current developer preview |
-| `0.1.1` | First installable preview |
+| `0.1.1` | Current installable preview |
 | `0.1.2` | Platform verification |
 | `0.2.0` | Native SDK maturity |
 | `0.3.0` | Advanced Web and hybrid applications |
 | `0.4.0` | Mobile developer experience |
+| `0.8.0` | Private beta |
 | `0.9.0` | Public beta and API stabilization |
 | `1.0.0` | First stable release |
 

@@ -2,6 +2,6 @@
     "name": "app/surface-project",
     "type": "project",
     "require": {
-        "php": "^8.5"
+        "php": "^8.4.1"
     }
 }

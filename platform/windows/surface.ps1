@@ -23,6 +23,11 @@ if ($Command -eq 'new') {
     if (Test-Path $Project) { throw "Project already exists: $Project" }
     New-Item -ItemType Directory $Project | Out-Null
     Copy-Item "$root/templates/app.php", "$root/templates/composer.json" $Project
+    if (Test-Path "$root/packages") {
+        New-Item -ItemType Directory "$Project/.surface" | Out-Null
+        Copy-Item "$root/packages" "$Project/.surface" -Recurse
+    }
+    Set-Content "$Project/.gitignore" -Encoding ASCII -Value @('/vendor/', '/dist/', '/.surface/')
     exit 0
 }
 

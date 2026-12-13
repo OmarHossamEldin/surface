@@ -2,6 +2,11 @@ name: Apple native SDK smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      private_plugins:
+        description: Build a private macOS SDK with the pinned offline plugin catalog
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'Cargo.*'
@@ -36,6 +41,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: ${{ inputs.private_plugins && 'recursive' || 'false' }}
+          token: ${{ inputs.private_plugins && secrets.SURFACE_REPO_READ_TOKEN || github.token }}
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -47,10 +56,18 @@ jobs:
           rustup default stable
           python3 --version
           xcodebuild -version
+      - name: Build private plugins
+        if: inputs.private_plugins
+        run: bash platform/macos/build-plugins.sh
       - name: Build embedded PHP and SDK
         run: |
           bash platform/macos/build-php.sh
           bash platform/macos/build-sdk.sh
+      - name: Stage offline packages
+        if: inputs.private_plugins
+        run: |
+          arch="$(uname -m)"
+          python3 scripts/stage-official-plugins.py "dist/surface-sdk-macos-$arch" "macos-${arch/x86_64/x64}"
       - name: Launch native application
         run: |
           set -euo pipefail

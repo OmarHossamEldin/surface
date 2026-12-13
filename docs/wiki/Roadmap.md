@@ -1,6 +1,13 @@
 # Roadmap
 
-## 0.1.0 — Developer preview (current)
+## Release scope through 1.0
+
+Freeze the official catalog at **33 packages**: 23 native plugins and 10 NSH
+feature packages. Finish existing APIs, platform implementations, packaging,
+documentation and tests before adding more plugins. Additional packages are
+post-1.0 work. Development builds and published artifacts have different coverage.
+
+## Development branch
 
 The SDK already includes Native Mode, Web Mode, Surface Go and the official plugin ecosystem. These are the foundation for subsequent releases.
 
@@ -13,20 +20,20 @@ The SDK already includes Native Mode, Web Mode, Surface Go and the official plug
 | Mobile | Android ARM64 and x86_64 APKs built; emulator UI and lifecycle tested; iOS ARM64 simulator smoke passed |
 | Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
 | Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
-| Plugins | Twelve independent Composer packages with platform-specific implementations |
-| Distribution | [Private 0.1.0 SDK baseline](https://github.com/SurfacePHP/surface/releases/tag/v0.1.0) for Linux x64, Windows x64 and macOS ARM64 |
+| Plugins | [33 pinned packages](../plugins.md), with [platform-specific limitations](../plugin-platforms.md) |
+| Distribution | [Private 0.1.1 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.1.1) for Linux x64, Windows x64 and macOS ARM64 |
 | Quality | 36 PHPUnit tests; NSH headless mount checks for 118 components |
 
 Source is hosted in private repositories. No public SDK release has been published.
 
-## 0.1.1 — First installable preview
+## 0.1.1 — Current installable preview
 
 - [x] Publish private Linux SDK archive, installer manifest and release index.
 - [x] Build private Linux, Windows and macOS SDK artifacts with installer manifests in GitHub Actions ([desktop CI](https://github.com/SurfacePHP/surface/actions/runs/48238711730), [Apple CI](https://github.com/SurfacePHP/surface/actions/runs/48234215737)).
-- [ ] Validate installation and rollback against hosted artifacts on a clean machine.
-- [ ] Publish signed development APK and document installation of Surface Go.
+- [x] Validate clean Linux installation and rollback against downloaded private 0.1.0 and 0.1.1 artifacts.
+- [x] Publish [Surface Go development APK](https://github.com/SurfacePHP/go/releases/tag/v0.1.1).
 - [ ] Tag compatible SDK, Go and plugin versions; document private Composer installation.
-- [ ] Automate artifact generation and checksum verification.
+- [x] Automate desktop SDK artifact generation and checksum verification.
 
 **Gate:** an invited developer can install the SDK, create an app and preview it on Android using published artifacts.
 
@@ -66,7 +73,8 @@ Source is hosted in private repositories. No public SDK release has been publish
 ## 0.4.0 — Mobile developer experience
 
 - [ ] Bring the existing Surface Go preview workflow to iOS.
-- [ ] Add reconnect and recovery after network changes or worker restarts.
+- [x] Recover Surface Go after a temporary network interruption and restore the snapshot.
+- [ ] Verify recovery after worker restarts.
 - [ ] Add SDK/client protocol negotiation and compatibility messages.
 - [ ] Expand preview diagnostics and plugin error feedback.
 - [ ] Validate signed client distribution and preview sessions on physical devices.
@@ -75,6 +83,8 @@ Source is hosted in private repositories. No public SDK release has been publish
 
 ## 0.8.0 — Private beta
 
+- [ ] Verify offline Composer installation from the same candidate ZIP on Linux, Windows and macOS.
+- [ ] Check each of the 33 packages against its documented support matrix: real result, failure, cancellation where applicable, and absence from an unselected app.
 - [ ] Invite developers to install versioned SDK, Go and plugin builds without a source checkout.
 - [ ] Verify upgrade and rollback between two hosted versions on each supported desktop.
 - [ ] Run native, Web Mode and plugin acceptance scenarios against the proposed support matrix, including physical phones.

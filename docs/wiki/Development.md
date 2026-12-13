@@ -65,17 +65,20 @@ SDK archives include a SHA-256 installer manifest and a target-specific release
 index. They are private Actions artifacts, not published releases. To test the
 optional Surface Go job, configure `SURFACE_REPO_READ_TOKEN` with read-only
 Contents access to the SDK, Go, plugin-skeleton and all 33 plugin repositories. The standard
-native jobs do not require cross-repository credentials.
+native jobs do not require cross-repository credentials. For private desktop
+archives, manually run both desktop workflows with `private_plugins` enabled.
+This builds native libraries, stages pinned Composer packages, and tests
+offline installation from the resulting ZIP. Use `surface_go` for Android.
 
 ### Private preview installation
 
-With `gh` authenticated to the private repository, download the baseline
+With `gh` authenticated to the private repository, download the current preview
 to an empty directory (Linux x64 example):
 
 ```sh
-gh release download v0.1.0 -R SurfacePHP/surface -D preview-010 \
+gh release download v0.1.1 -R SurfacePHP/surface -D preview-011 \
   -p install.sh -p '*linux-x64*' -p release-index.json
-SURFACE_RELEASE_BASE="file://$PWD/preview-010" sh preview-010/install.sh
+SURFACE_RELEASE_BASE="file://$PWD/preview-011" sh preview-011/install.sh
 export PATH="$HOME/.surfacephp/sdk:$PATH"
 surface new hello
 surface check hello
