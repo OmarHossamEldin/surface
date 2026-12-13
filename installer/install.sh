@@ -125,6 +125,7 @@ fi
 [ ! -e "$destination" ] && [ ! -L "$destination" ] || fail "SDK directory already exists"
 mv "$sdk" "$destination"
 printf 'Installed SurfacePHP %s at %s\n' "$version" "$destination"
+[ "${SURFACE_COMPOSER_LAUNCHER:-}" != 1 ] || exit 0
 if [ -z "${SURFACE_INSTALL_DIR:-}" ] && [ "$system" != windows ]; then
     bin="$HOME/.local/bin"
     mkdir -p "$bin"

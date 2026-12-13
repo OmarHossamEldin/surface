@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+sdk="${SURFACE_INSTALL_DIR:-$HOME/.surfacephp/sdk}"
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) launcher=surface.cmd ;;
+    *) launcher=surface ;;
+esac
+
+if [[ ! -f "$sdk/$launcher" ]]; then
+    installer="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/install.sh"
+    options=()
+    if [[ -z "${SURFACE_RELEASE_BASE:-}" ]]; then
+        options+=(--private)
+    fi
+    # Composer owns the PATH entry. Keep first-run output out of CLI stdout.
+    SURFACE_COMPOSER_LAUNCHER=1 SURFACE_INSTALL_DIR="$sdk" sh "$installer" "${options[@]}" >&2
+fi
+
+exec "$sdk/$launcher" "$@"

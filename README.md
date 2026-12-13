@@ -24,13 +24,25 @@
 
 ## Installation
 
-**Download SDK 0.1.1** · [Linux x64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-linux-x64.zip) · [macOS ARM64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-macos-arm64.zip) · [Windows x64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-windows-x64.zip)
+Private preview · Run `gh auth login` with repository access. Use Git Bash on Windows.
 
-Private preview requires GitHub access. For automatic installation, sign in with `gh auth login` and run in Bash:
+**Composer global** · PHP 8.4.1+ · SDK installs on first use
+
+```sh
+gh auth setup-git
+composer global config repositories.surfacephp git https://github.com/SurfacePHP/surface.git
+composer global require surfacephp/surface:dev-main
+export PATH="$(composer global config bin-dir --absolute):$PATH"
+surface --version
+```
+
+**Or curl** · No PHP or Composer required
 
 ```sh
 curl -fsSL "$(gh api repos/SurfacePHP/surface/contents/installer/install.sh -q .download_url)" | sh -s -- --private
 ```
+
+[Linux x64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-linux-x64.zip) · [macOS ARM64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-macos-arm64.zip) · [Windows x64](https://github.com/SurfacePHP/surface/releases/download/v0.1.1/surface-sdk-windows-x64.zip)
 
 ![PHP projects to desktop and mobile through SurfacePHP](resources/branding/modes.png)
 
@@ -42,4 +54,4 @@ curl -fsSL "$(gh api repos/SurfacePHP/surface/contents/installer/install.sh -q .
 
 ## Sponsors
 
-**Fully funded by Layeron.**
+**Fully funded by Layeron.** · [Become a sponsor](https://github.com/SurfacePHP/surface/issues/new?title=Sponsorship%20inquiry&body=I%27d%20like%20to%20sponsor%20SurfacePHP.%20How%20can%20we%20get%20started%3F)
