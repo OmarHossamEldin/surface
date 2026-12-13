@@ -116,7 +116,9 @@ Supported names: `clipboard`, `files`, `haptics`, `notifications`, `network`,
 `editor`, `rich-editor`, `charts`, `terminal`, `highlight`, `math`, `emoji-picker`.
 Run `python3 scripts/native-features.py <project>` to inspect the selection.
 Check the packaged binary's `--nsh-api` before relying on optional components.
-`files` enables Picker and FileDialog. `network` includes the network kind
+`files` enables Picker and FileDialog. The Photos package requests both
+`photos` and `files` for library access and `Photos::pick()` respectively.
+The separate `surfacephp/files` plugin is not required. `network` includes the network kind
 in `Platform.info`. Core retains editing operations like paste, URL handling,
 local app storage and the layout and platform information needed by the UI.
 

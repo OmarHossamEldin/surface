@@ -60,6 +60,10 @@ if ! timeout "${SURFACE_ANDROID_BOOT_TIMEOUT:-300}s" bash -c '
 fi
 adb -P "$port" -s "$serial" shell wm dismiss-keyguard
 case "${1:-counter}" in
+    intents)
+        [[ -n "$data" ]] || { echo "Use SURFACE_ANDROID_EPHEMERAL=1 for the contacts fixture" >&2; exit 1; }
+        python3 "$root/tests/android-intents.py" "$serial" "$port" "${2:?Pass the intents probe APK}"
+        ;;
     ble)
         uv run --no-project --with bumble==0.0.236 "$root/tests/android-ble.py" \
             "$serial" "$port" "${2:?Pass the Android radio probe APK}"

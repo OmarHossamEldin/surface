@@ -1,0 +1,196 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "1a12ee820446c82eac72e6033d082ed3",
+    "packages": [
+        {
+            "name": "surfacephp/calendar",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/calendar",
+                "reference": "3fd2f6a24e8ec66f54b1980a58f26a5bff745b29"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "calendar",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.calendar.Calendar",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Calendar\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "System calendar event editor and date viewer for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/contacts",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/contacts",
+                "reference": "4565a2470c5094339d0a0bedd9bc155d2ed06473"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "plugin": "contacts",
+                    "android": {
+                        "class": "dev.surfacephp.plugins.contacts.Contacts",
+                        "sources": "android",
+                        "permissions": []
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Contacts\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Phone contact picker and system contact editor for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/photos",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/photos",
+                "reference": "219467246e697da2ba6645dc65d311d4898b3a0d"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "features": [
+                        "photos",
+                        "files"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Photos\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Native photo library access and picker for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/push",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/push",
+                "reference": "416571c41a046d869d96342c0d6d1847f16b2b26"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "features": [
+                        "push"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Push\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Remote notification registration, presentation and delivery for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        },
+        {
+            "name": "surfacephp/speech",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/speech",
+                "reference": "c418d592152268b26a703e036fd7a28537ed6c9a"
+            },
+            "require": {
+                "php": "^8.4",
+                "surfacephp/surface": ">=0.1.0 <2.0"
+            },
+            "type": "library",
+            "extra": {
+                "surfacephp": {
+                    "features": [
+                        "speech"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Surface\\Speech\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Native speech recognition sessions for SurfacePHP",
+            "transport-options": {
+                "symlink": false,
+                "relative": true
+            }
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {},
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
+}

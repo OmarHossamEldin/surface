@@ -39,6 +39,44 @@ In Surface Go, shortcuts, build numbers, jobs and captures belong to the client.
 Install the PHP package on the development machine too. A successful handoff
 to another app does not confirm that the user saved a record or completed a route.
 
+### Package probes
+
+From a recursive checkout with the development SDK, Xwayland, Python Xlib
+and ImageMagick installed:
+
+```sh
+composer install --working-dir=apps/surface-go
+SURFACE_PLUGINS_ONLY=1 SURFACE_SDK="$PWD/dist/surface-sdk-dev/surface" \
+  python3 tests/gui.py .surface/plugins-ui
+```
+
+The Linux window test reads back editor, rich document and terminal content,
+clicks an emoji, and checks chart geometry, TeX and PHP syntax colors in
+`plugins.png`. Bar and line helpers now default to `fill-blue-500` and
+`stroke-blue-500`. Include a paint class when overriding the classes. The test also
+round-trips push thread preferences and checks unavailable-service responses.
+Push delivery, speech transcription and photo access need supported providers.
+NSH's embedded photo picker requires iOS 17+. Use `Photos::pick()` for the
+system image chooser on Android, even when `Photos::access()` is unavailable.
+Android push registration needs a provider binding; notification permission
+alone cannot provide a device token.
+
+For Android, build the test application with the selected native features:
+
+```sh
+composer install --working-dir=tests/runtime/android-intents
+CARGO_BUILD_JOBS=1 SURFACE_ANDROID_PROJECT="$PWD/tests/runtime/android-intents" \
+  SURFACE_ANDROID_APP_ID=dev.surfacephp.intents SURFACE_ANDROID_LABEL="Surface Intents" \
+  SURFACE_ANDROID_OUTPUT="$PWD/dist/intents-services.apk" bash platform/android/build-apk.sh
+SURFACE_ANDROID_EPHEMERAL=1 bash tests/run-android-emulator.sh intents dist/intents-services.apk
+```
+
+This probe targets the English 1080×2400 API 35 emulator with Google Contacts,
+Calendar and a speech service. It uses Tesseract and ImageMagick. It creates a
+disposable contact and image, checks microphone denial, photo and contact
+cancellation, selection, and a jump to June 2030. Without a synchronized
+calendar, the event test checks the system's missing-calendar notice only.
+
 On a Redmi Note 15 Pro 5G running Android 17, Russian speech playback, BLE
 discovery and NFC tag inspection (IsoDep/NfcA, no NDEF) were verified.
 The Android 35 emulator connected to a virtual peripheral advertising no

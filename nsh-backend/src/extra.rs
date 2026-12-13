@@ -89,14 +89,31 @@ fn quality(options: &Options) -> Result<Option<Percentage>, String> {
 
 #[cfg(any(feature = "files", feature = "camera", feature = "photos"))]
 fn picked(file: picker::PickedFile) -> Value {
+    // Image pickers can leave len at zero after re-encoding. Report the
+    // actual payload length unless the provider withheld an oversized file.
+    let read = file.status == picker::PickedStatus::Read;
+    let size = if read { file.data.bytes().len() as u64 } else { file.len };
     json!({
-        "name": file.name, "mime": file.mime, "size": file.len,
+        "name": file.name, "mime": file.mime, "size": size,
         "width": file.size.width.0, "height": file.size.height.0,
         "lastModified": file.last_modified.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|time| time.as_secs_f64() * 1000.0),
-        "status": if file.status == picker::PickedStatus::Read { "read" } else { "tooLarge" },
-        "base64": (file.status == picker::PickedStatus::Read).then(|| STANDARD.encode(file.data.bytes())),
+        "status": if read { "read" } else { "tooLarge" },
+        "base64": read.then(|| STANDARD.encode(file.data.bytes())),
     })
+}
+
+#[cfg(all(test, feature = "files"))]
+#[test]
+fn picker_reports_payload_length_or_withheld_file_size() {
+    let image = picked(picker::PickedFile::new(
+        "probe.png", "image/png", nsh_core::ImageData::new(vec![1, 2, 3]),
+    ));
+    assert_eq!(image["size"], 3);
+    assert_eq!(image["base64"], "AQID");
+    let skipped = picked(picker::PickedFile::too_large("probe.bin", "", 40_000_000));
+    assert_eq!(skipped["size"], 40_000_000);
+    assert!(skipped["base64"].is_null());
 }
 
 #[cfg(feature = "location")]

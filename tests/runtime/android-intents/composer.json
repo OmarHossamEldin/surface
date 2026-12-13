@@ -1,0 +1,19 @@
+{
+    "name": "surfacephp/android-intents-probe",
+    "type": "project",
+    "repositories": [
+        {"type": "path", "url": "../../../plugins/*", "options": {
+            "symlink": false,
+            "versions": {
+                "surfacephp/calendar": "0.1.0", "surfacephp/contacts": "0.1.0",
+                "surfacephp/photos": "0.1.0", "surfacephp/push": "0.1.0", "surfacephp/speech": "0.1.0"
+            }
+        }},
+        {"packagist.org": false}
+    ],
+    "require": {
+        "surfacephp/calendar": "0.1.0", "surfacephp/contacts": "0.1.0",
+        "surfacephp/photos": "0.1.0", "surfacephp/push": "0.1.0", "surfacephp/speech": "0.1.0"
+    },
+    "provide": {"surfacephp/surface": "0.1.1"}
+}

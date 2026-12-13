@@ -200,6 +200,55 @@ def type_text(connection, text):
     connection.sync()
 
 
+def plugin_probe(connection, window, artifacts, report):
+    def results():
+        if not report.exists():
+            return {}
+        lines = report.read_text().splitlines(keepends=True)
+        return {name: (value, error) for name, value, error in
+                (json.loads(line) for line in lines if line.endswith("\n"))}
+
+    wait_until(lambda: len(results()) >= 11)
+    path = artifacts / "plugins.png"
+
+    def rendered():
+        screenshot(window, path)
+        pixels = subprocess.check_output(["magick", str(path), "-depth", "8", "rgb:-"])
+        width = window.get_geometry().width
+
+        def region(x, y, w, h):
+            return b"".join(pixels[3*(row*width+x):3*(row*width+x+w)] for row in range(y, y+h))
+
+        # Check the three bar heights and the curved line separately.
+        blue = bytes.fromhex("2b7fff")
+        bars = [region(x, 324, 1, 128).count(blue) for x in (76, 204, 332)]
+        line = region(12, 458, 384, 132)
+        formula = region(570, 12, 70, 44)
+        syntax = region(425, 116, 180, 34)
+        return (bars == [32, 128, 64] and max(line[2::3]) > 180
+                and max(formula) > 200 and max(syntax[2::3]) > 180
+                and any(g > r + 30 for r, g in zip(syntax[::3], syntax[1::3])))
+
+    wait_until(rendered)
+    click(connection, window, 420, 231)
+    wait_until(lambda: "emoji" in results())
+    data = results()
+    for name, (_, error) in data.items():
+        if name in ("recent", "register"):
+            assert error, (name, data)
+        else:
+            assert error is None, (name, data)
+    assert data["editor"][0] == "Changed"
+    assert data["rich"][0]["content"][0]["content"][0]["text"] == "Inserted"
+    assert data["terminal"][0].rstrip() == "Written"
+    assert data["emoji"][0]["emoji"] == "😀"
+    assert data["thread"][0] == dict(banner=True, list=False, sound=True, badge=False)
+    assert data["push"][0] is False and data["speech"][0] is False
+    assert data["photos"][0] == "unavailable" and data["picker"][0] is False
+    assert data["recognize"][0] == {"type": "end", "error": "unavailable"}
+    print("Seven UI packages, push preferences and Linux unavailable paths passed")
+
+
 def main():
     artifacts = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / ".surface/gui-test"
     artifacts.mkdir(parents=True, exist_ok=True)
@@ -241,6 +290,17 @@ def main():
                             return window
                 return None
 
+            if os.environ.get("SURFACE_PLUGINS_ONLY") == "1":
+                environment["SURFACE_DATA_DIR"] = str(artifacts)
+                report = artifacts / "results.jsonl"
+                report.unlink(missing_ok=True)
+                app = launch(ROOT / "tests/runtime/plugin-ui/app.php")
+                window = wait_until(lambda: find_window("Plugin probe"))
+                window.configure(x=0, y=0)
+                window.set_input_focus(X.RevertToParent, X.CurrentTime)
+                connection.sync()
+                plugin_probe(connection, window, artifacts, report)
+                return
             if os.environ.get("SURFACE_SIZING_ONLY") == "1":
                 app = launch(ROOT / "tests/runtime/control-sizing/app.php")
                 window = wait_until(lambda: find_window("Control sizing"))
