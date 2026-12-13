@@ -44,7 +44,7 @@
 For the private preview, sign in to GitHub CLI with repository access. Run once on Linux x64, macOS ARM64 or Windows x64 (Git Bash):
 
 ```sh
-curl -fsSL "$(gh api 'repos/SurfacePHP/surface/contents/installer/install.sh?ref=feat/free-native-plugins' -q .download_url)" | sh -s -- --private
+curl -fsSL "$(gh api repos/SurfacePHP/surface/contents/installer/install.sh -q .download_url)" | sh -s -- --private
 ```
 
 The installer detects your platform, verifies SHA-256 and installs the SDK with embedded PHP.

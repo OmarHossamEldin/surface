@@ -48,6 +48,12 @@ strongest available evidence per plugin and work still needed.
 
 ## Release decision
 
+The 0.3.0 Linux development candidate passed the packaged Native → local
+PHP → Native round trip, Blade/Livewire and Twig interactions, JavaScript
+form submission and server-side Device access. A rebuilt Android Go client
+passed the API 35 emulator suite against that SDK. These are development
+builds; both downloadable private previews are still 0.1.1.
+
 Keep private beta closed. The Linux development ZIP passed offline install of
 all 33 packages, selective packaging, upgrade and rollback. Android Go passed
 pairing, plugin dispatch, reload and reconnect. After terminating the PHP
