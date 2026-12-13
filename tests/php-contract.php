@@ -18,10 +18,13 @@ foreach (glob(dirname(__DIR__) . '/src/*.php') as $file) {
         $api[$name . '::' . $constant->getName()] = $constant->getValue();
     }
     foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
-        $api[$name . '::$' . $property->getName()] = [
-            ...Reflection::getModifierNames($property->getModifiers()),
-            (string) $property->getType(),
-        ];
+        // PHP 8.4 omits asymmetric setter visibility from getModifierNames().
+        $modifiers = Reflection::getModifierNames($property->getModifiers());
+        $setter = $property->isProtectedSet() ? 'protected(set)' : ($property->isPrivateSet() ? 'private(set)' : null);
+        if ($setter !== null && !in_array($setter, $modifiers, true)) {
+            array_splice($modifiers, 1, 0, [$setter]);
+        }
+        $api[$name . '::$' . $property->getName()] = [...$modifiers, (string) $property->getType()];
     }
     foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
         if (
@@ -44,12 +47,13 @@ foreach (glob(dirname(__DIR__) . '/src/*.php') as $file) {
                         : ''
                 );
         }
+        $returnType = (string) $method->getReturnType();
         $api[$name . '::' . $method->getName() . '()'] =
             implode(' ', Reflection::getModifierNames($method->getModifiers()))
             . '('
             . implode(', ', $parameters)
             . '): '
-            . $method->getReturnType();
+            . ($returnType === 'self' ? $class->getName() : $returnType);
     }
 }
 ksort($api);
