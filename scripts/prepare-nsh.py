@@ -15,7 +15,9 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 REVISION = "24aaed6cad66d4456cbaae5145694dd9c1aafae0"
 REPOSITORY = "https://github.com/longbridge/nsh"
-PATCH = ROOT / "platform/linux/nsh-gpu-window-clock.patch"
+PATCHES = [ROOT / "platform/linux" / name for name in (
+    "nsh-gpu-window-clock.patch", "nsh-initial-appearance.patch", "nsh-software-rendering.patch",
+)]
 
 
 def standalone_manifest(source):
@@ -62,7 +64,7 @@ def standalone_manifest(source):
 
 def overlay(package_name, excluded=()):
     linux = package_name == "nsh-platform-linux"
-    changes = PATCH.read_bytes() if linux else json.dumps(excluded).encode()
+    changes = b"".join(p.read_bytes() for p in PATCHES) if linux else json.dumps(excluded).encode()
     digest = hashlib.sha256(changes + Path(__file__).read_bytes()).hexdigest()[:16]
     destination = ROOT / ".surface" / f"{package_name}-{REVISION[:7]}-{digest}"
     if not (destination / ".ready").is_file():
@@ -88,8 +90,9 @@ def overlay(package_name, excluded=()):
             shutil.copytree(source, stage)
             (stage / "Cargo.toml").write_text(standalone_manifest(source))
             if linux:
-                subprocess.run(["patch", "--batch", "-p1", "-i", str(PATCH)],
-                               cwd=stage, check=True, stdout=subprocess.DEVNULL)
+                for patch in PATCHES:
+                    subprocess.run(["patch", "--batch", "-p1", "-i", str(patch)],
+                                   cwd=stage, check=True, stdout=subprocess.DEVNULL)
             else:
                 # NSH 0.9 registers these Rust modules without feature flags.
                 # Drop only their scripting adapters, not UI platform primitives.

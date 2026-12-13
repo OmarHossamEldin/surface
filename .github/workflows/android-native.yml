@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       surface_go:
-        description: Build and test Surface Go (requires private submodule access)
+        description: Build and test Surface Go
         type: boolean
         default: false
       apk_run_id:
@@ -50,7 +50,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: ${{ inputs.surface_go && 'recursive' || 'false' }}
-          token: ${{ inputs.surface_go && secrets.SURFACE_REPO_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:

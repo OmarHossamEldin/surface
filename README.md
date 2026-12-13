@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SurfacePHP/surface/releases/tag/v0.1.1"><img alt="Private preview 0.1.1" src="https://img.shields.io/badge/preview-0.1.1-444950?style=flat-square&amp;logo=github"></a>
+  <a href="https://github.com/SurfacePHP/surface/releases"><img alt="Preview builds" src="https://img.shields.io/badge/releases-preview-444950?style=flat-square&amp;logo=github"></a>
   <img alt="PHP 8.4.1+" src="https://img.shields.io/badge/PHP-8.4.1%2B-777BB4?style=flat-square&amp;logo=php&amp;logoColor=white">
   <a href="docs/plugins.md"><img alt="33 official plugins" src="https://img.shields.io/badge/plugins-33-14765e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-444950?style=flat-square"></a>
@@ -25,7 +25,9 @@
 
 ## Installation
 
-Public installation (coming soon):
+For the current preview, [download a platform SDK](https://github.com/SurfacePHP/surface/releases) and extract it. Run `./surface --version` from the extracted directory.
+
+Once the first public SDK release is available:
 
 ```sh
 composer global require surfacephp/surface
@@ -36,8 +38,6 @@ or
 ```sh
 curl -fsSL https://github.com/SurfacePHP/surface/releases/latest/download/install.sh | sh
 ```
-
-[Private preview downloads](https://github.com/SurfacePHP/surface/releases)
 
 ![PHP projects to desktop and mobile through SurfacePHP](resources/branding/modes.png)
 

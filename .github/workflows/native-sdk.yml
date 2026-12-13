@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       private_plugins:
-        description: Build private SDKs with the pinned offline plugin catalog
+        description: Build SDKs with the pinned offline plugin catalog
         type: boolean
         default: false
   pull_request:
@@ -45,7 +45,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: ${{ inputs.private_plugins && 'recursive' || 'false' }}
-          token: ${{ inputs.private_plugins && secrets.SURFACE_REPO_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
@@ -68,7 +67,7 @@ jobs:
         run: |
           cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests -- --test-threads=1
           cargo clean --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
-      - name: Build and validate private plugins
+      - name: Build and validate plugins
         if: inputs.private_plugins
         run: |
           composer plugin:check
@@ -129,7 +128,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: ${{ inputs.private_plugins && 'recursive' || 'false' }}
-          token: ${{ inputs.private_plugins && secrets.SURFACE_REPO_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
@@ -142,7 +140,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      - name: Build private plugins
+      - name: Build plugins
         if: inputs.private_plugins
         run: ./platform/windows/build-plugins.ps1
       - name: Build SDK

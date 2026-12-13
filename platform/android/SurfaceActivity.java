@@ -2,6 +2,7 @@ package dev.surfacephp.app;
 
 import android.os.Bundle;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -234,6 +235,32 @@ public final class SurfaceActivity extends Activity {
         }
     }
 
+    private File prepareApplication() throws IOException {
+        // Development builds often reuse versionCode. Identify the installed APK instead.
+        long updated;
+        try {
+            updated = getPackageManager().getPackageInfo(getPackageName(),
+                    PackageManager.PackageInfoFlags.of(0)).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException error) {
+            throw new IOException("Cannot identify installed APK", error);
+        }
+        File root = new File(getNoBackupFilesDir(), "surface-app");
+        File current = new File(root, Long.toString(updated));
+        if (new File(current, "app/main.php").isFile()
+                && new File(current, "autoload.php").isFile()
+                && new File(current, "vendor/autoload.php").isFile()) {
+            return current;
+        }
+
+        // Only publish complete trees. A killed extraction is discarded on the next launch.
+        removeTree(root);
+        removeTree(new File(getCacheDir(), "surface-app"));
+        File staging = new File(root, "staging");
+        extract("surface-app", staging);
+        Files.move(staging.toPath(), current.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        return current;
+    }
+
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -241,9 +268,7 @@ public final class SurfaceActivity extends Activity {
         // Complete extraction before NSH starts its native render thread.
         File cache;
         try {
-            cache = new File(getCacheDir(), "surface-app");
-            removeTree(cache);
-            extract("surface-app", cache);
+            cache = prepareApplication();
             Os.setenv("SURFACE_DATA_DIR", getFilesDir().getAbsolutePath(), true);
             Os.setenv("SURFACE_PLUGIN_DIR", getApplicationInfo().nativeLibraryDir, true);
             loadPlugins();

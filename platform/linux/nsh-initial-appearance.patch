@@ -1,0 +1,41 @@
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -1000,6 +1000,7 @@
+         .and_then(|reply| reply.get::<(bool,)>())
+         .is_none_or(|(owned,)| owned);
+     if owned {
++        crate::system::seed_appearance(&bus);
+         return;
+     }
+     #[link(name = "dl")]
+--- a/src/system.rs
++++ b/src/system.rs
+@@ -267,2 +267,28 @@
++/// Use a running portal for the first frame without waiting for activation.
++/// Seed only the fallback: the live watcher must still accept its first reply.
++pub(crate) fn seed_appearance(bus: &gio::DBusConnection) {
++    let scheme = bus
++        .call_sync(
++            Some("org.freedesktop.portal.Desktop"),
++            "/org/freedesktop/portal/desktop",
++            "org.freedesktop.portal.Settings",
++            "ReadOne",
++            Some(&("org.freedesktop.appearance", "color-scheme").to_variant()),
++            None,
++            gio::DBusCallFlags::NO_AUTO_START,
++            20,
++            gio::Cancellable::NONE,
++        )
++        .ok()
++        .and_then(|reply| reply.get::<(glib::Variant,)>())
++        .and_then(|(value,)| value.get::<u32>());
++    if let Some(value @ (1 | 2)) = scheme {
++        SYSTEM.with(|s| {
++            let mut s = s.borrow_mut();
++            s.initial_dark = value == 1;
++            s.initial_dark_read = true;
++        });
++    }
++}
+ /// Reads GTK's initial color scheme once, before [`environment_applied`] can
+ /// overwrite `gtk-application-prefer-dark-theme` or `gtk-interface-color-scheme`.

@@ -112,6 +112,13 @@ applies `platform/linux/nsh-gpu-window-clock.patch` to the pinned NSH
 source: the original GPU scheduler used the hidden window-model-v2 host
 clock instead of the visible application window.
 
+`platform/linux/nsh-initial-appearance.patch` seeds the initial color scheme
+from a running desktop portal (20 ms request timeout). GTK remains the fallback,
+and NSH still watches subsequent preference changes. On Intel or AMD systems
+with an inactive NVIDIA Vulkan driver installed, the desktop executable prefers
+GSK's GL renderer to avoid probing the unused driver. Set `GSK_RENDERER` to
+override this choice.
+
 ## Honest limitations
 
 - The 39 registered Base renderer props use typed Rust renderer callbacks

@@ -1,0 +1,41 @@
+--- a/src/gpu.rs
++++ b/src/gpu.rs
+@@ -55,5 +55,8 @@
+ /// Mounts `source`'s renderer on `view` (`None`: it draws nothing of its
+ /// own).
+ pub(crate) fn set(surface: &Rc<Surface>, view: &NshView, source: Option<GpuSource>) {
++    if crate::app::software_rendering() {
++        return;
++    }
+     {
+         let mut state = view.state_mut();
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -518,1 +518,5 @@
++pub(crate) fn software_rendering() -> bool {
++    std::env::var("SURFACE_DISABLE_GPU").as_deref() == Ok("1")
++}
++
+ fn initial_environment() -> Environment {
+@@ -533,1 +537,1 @@
+-        shaders: nsh_engine::shader::LINKED,
++        shaders: nsh_engine::shader::LINKED && !software_rendering(),
+--- a/src/surface.rs
++++ b/src/surface.rs
+@@ -304,3 +304,6 @@
+     pub(crate) fn shader_renderer(&self) -> Option<Rc<nsh_engine::shader::Renderer>> {
++        if crate::app::software_rendering() {
++            return None;
++        }
+         self.shader_renderer
+             .get_or_init(|| {
+--- a/src/native/web.rs
++++ b/src/native/web.rs
+@@ -459,3 +459,7 @@
+         if let Some(settings) = WebViewExt::settings(web) {
++            if crate::app::software_rendering() {
++                settings.set_hardware_acceleration_policy(webkit6::HardwareAccelerationPolicy::Never);
++                settings.set_enable_webgl(false);
++            }
+             settings.set_user_agent(p.user_agent.as_deref());
+             settings.set_enable_javascript_markup(p.javascript_enabled);

@@ -5,6 +5,7 @@
 **/target/
 /.surface/
 /dist/
+/benchmarks/
 __pycache__/
 .env
 .env.*

@@ -16,10 +16,25 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     serial=""
     format=bundle
     format_set=0
+    native_flags=()
+    disable_gpu=0
+    without_webview=0
     live_reload=1
     positional=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --disable-gpu)
+                [[ "$command_name" != check ]] || fail "--disable-gpu requires run or build"
+                disable_gpu=1
+                native_flags+=("$1")
+                shift
+                ;;
+            --without-webview)
+                [[ "$command_name" == build ]] || fail "--without-webview requires a Linux build"
+                without_webview=1
+                native_flags+=("$1")
+                shift
+                ;;
             --no-reload|--no-hmr)
                 [[ "$command_name" == run ]] || fail "$1 is only supported for run"
                 live_reload=0
@@ -74,6 +89,7 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             esac
             ;;
         android)
+            [[ ${#native_flags[@]} == 0 ]] || fail "${native_flags[0]} is only supported on Linux"
             [[ "$format_set" == 0 ]] || fail "--format is only supported for Linux build"
             case "$command_name" in
                 build)
@@ -178,6 +194,8 @@ usage() {
   surface build [project] [output] [--platform linux|android]
                                            Build a Linux bundle or Android APK
     Linux: --format bundle|appimage|pacman|deb|rpm|flatpak
+    Linux: --without-webview               Omit WebKitGTK for native-only apps
+    Linux run/build: --disable-gpu         Use software rendering for Native apps
     Package metadata: SURFACE_APP_ID, SURFACE_APP_VERSION, SURFACE_APP_LABEL
     Set SURFACE_ANDROID_APP_ID and SURFACE_ANDROID_LABEL explicitly.
     Uses the installed Android template, or the source build as a fallback.
@@ -255,6 +273,10 @@ case "${1:-help}" in
     run|check)
         [[ $# -le 2 ]] || fail "Usage: surface $1 [project]"
         project="$(project_path "${2:-.}")"
+        if [[ "$disable_gpu" == 1 ]]; then
+            [[ ! -f "$project/surface.web.json" ]] || fail "--disable-gpu requires Native Mode"
+            export SURFACE_DISABLE_GPU=1
+        fi
         if [[ -f "$project/surface.web.json" ]]; then
             export SURFACE_WEB_CONFIG="$project/surface.web.json"
             source="$(web_source "$project")"
@@ -294,6 +316,7 @@ case "${1:-help}" in
         tar -C "$root/lib" --exclude='./plugins' -cf - . | tar -C "$staging/lib" -xf -
         mode=native
         if [[ -f "$project/surface.web.json" ]]; then
+            [[ ${#native_flags[@]} == 0 ]] || fail "${native_flags[0]} cannot build Web or Hybrid apps"
             cp -a -- "$root/surface-web.bin" "$root/php.bin" "$staging/"
             source="$(web_source "$project")"
             mode="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mode"])' "$project/surface.web.json")"
@@ -303,6 +326,7 @@ case "${1:-help}" in
             fi
         fi
         if [[ "$mode" != web ]]; then
+            if [[ "$disable_gpu" == 1 ]]; then touch "$staging/disable-gpu"; fi
             source_root="${SURFACE_SOURCE_ROOT:-}"
             if [[ -z "$source_root" && "$root" == */dist/surface-sdk-* && -f "$root/../../scripts/native-features.py" ]]; then
                 source_root="$root/../.."
@@ -311,8 +335,17 @@ case "${1:-help}" in
             if [[ "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
                 features="$(python3 "$root/native-features.py" "$project")"
             fi
-            if [[ -z "$features" && -f "$root/surface-core.bin" ]]; then
-                cp -a -- "$root/surface-core.bin" "$staging/surface.bin"
+            runner=surface-core.bin
+            cargo_features="$features"
+            if [[ "$without_webview" == 1 ]]; then
+                [[ "$features" != full ]] || fail "--without-webview conflicts with SURFACE_FULL_RUNTIME=1"
+                runner=surface-native.bin
+                touch "$staging/without-webview"
+            else
+                cargo_features="${features:+$features,}linux-webview"
+            fi
+            if [[ -z "$features" && -f "$root/$runner" ]]; then
+                cp -a -- "$root/$runner" "$staging/surface.bin"
             elif [[ "$features" != full && -n "$source_root" ]]; then
                 source_root="$(cd -- "$source_root" && pwd -P)"
                 prefix="${SURFACE_PHP_PREFIX:-$source_root/.surface/runtime}"
@@ -321,9 +354,11 @@ case "${1:-help}" in
                     CARGO_TARGET_DIR="$target_dir" \
                     CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" \
                     bash "$source_root/scripts/cargo-linux.sh" build --locked --release \
-                        --bin surface --no-default-features --features "$features"
+                        --bin surface --no-default-features --features "$cargo_features"
                 install -m 755 "$target_dir/release/surface" "$staging/surface.bin"
                 strip --strip-unneeded "$staging/surface.bin"
+            elif [[ "$without_webview" == 1 ]]; then
+                fail "No WebView-free runner for these features; set SURFACE_SOURCE_ROOT to build from source"
             else
                 cp -a -- "$root/surface.bin" "$staging/"
             fi
@@ -414,7 +449,7 @@ PY
         [[ -f "$package_root/$packager/package.sh" ]] || fail "Packager unavailable for $format"
         staging="$(mktemp -d)"
         trap 'rm -rf -- "$staging"' EXIT
-        "$root/surface" build "$project" "$staging/bundle"
+        "$root/surface" build "$project" "$staging/bundle" "${native_flags[@]}"
         if [[ "$format" == pacman ]]; then
             bash "$package_root/$packager/package.sh" "$staging/bundle" "$output" "$app_id" "$version" "$label"
         else

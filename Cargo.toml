@@ -22,7 +22,8 @@ path = "runtime/web.rs"
 
 [features]
 default = ["full"]
-full = ["nsh-backend/full"]
+full = ["nsh-backend/full", "linux-webview"]
+linux-webview = ["nsh-platform-linux/webview"]
 clipboard = ["nsh-backend/clipboard"]
 files = ["nsh-backend/files"]
 haptics = ["nsh-backend/haptics"]
@@ -49,7 +50,7 @@ libloading = "0.8"
 nsh-backend = { package = "surface-nsh-backend", path = "nsh-backend", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nsh-platform-linux = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg", "net", "sound", "webview", "webp"] }
+nsh-platform-linux = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg", "net", "sound", "webp"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 nsh-platform-macos = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0", default-features = false, features = ["shader", "websocket", "updater", "svg"] }

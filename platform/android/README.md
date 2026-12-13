@@ -112,13 +112,16 @@ nor the global Cargo registry is modified.
 
 The APK includes native `libnsh.so` (SurfacePHP plus the NSH Android
 backend), its `libphp.so` dependency, `com.longbridge.nsh` Java and the
-application PHP/SDK files. `SurfaceActivity` extracts the PHP files to the
-private cache directory before PHP/NSH starts its native render thread, then
+application PHP/SDK files. On first launch after installation or update,
+`SurfaceActivity` extracts the PHP files into private no-backup storage and
+atomically publishes the complete directory. Subsequent launches reuse it
+by Android's `lastUpdateTime`, even when development builds reuse a version code.
+Before starting the native render thread the activity
 hands NSH the live `NshView` handle and staged `app.php` entry; the Android
 startup handler then opens that extracted file. Desktop CLI startup remains
 unchanged. Required JNI symbols are verified. The bootstrap sets `SURFACE_AUTOLOAD` to the bundled SDK loader and
-changes the working directory to the application directory. Cache contents are
-not durable application storage. Use `getenv('SURFACE_DATA_DIR')` for the
+changes the working directory to the application directory. Treat the extracted
+code as read-only. Use `getenv('SURFACE_DATA_DIR')` for the
 application's private persistent Android files directory. The activity uses
 single-task launching to avoid duplicate native instances, but Android may
 still recreate or terminate the application process.

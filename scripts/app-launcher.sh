@@ -23,6 +23,7 @@ case "${1:-}" in
         exec "$root/surface.bin" --check "$root/app/app.php"
         ;;
     '')
+        if [[ -f "$root/disable-gpu" ]]; then export SURFACE_DISABLE_GPU=1; fi
         exec "$root/surface.bin" "$root/app/app.php"
         ;;
     *)

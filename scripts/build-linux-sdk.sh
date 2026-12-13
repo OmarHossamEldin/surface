@@ -29,12 +29,15 @@ install -m 755 "$binary" "$destination/surface.bin"
 install -m 755 "$(dirname "$binary")/surface-web" "$destination/surface-web.bin"
 PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
     python3 scripts/build-desktop-core.py "$destination/surface-core.bin" --profile "$profile"
+PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
+    python3 scripts/build-desktop-core.py "$destination/surface-native.bin" --profile "$profile" --without-webview
 install -m 755 "$prefix/bin/php" "$destination/php.bin"
 install -m 644 "$prefix/lib/libphp.so" "$destination/lib/libphp.so"
 bash "$root/scripts/bundle-php-deps.sh" "$prefix/bin/php" "$destination/lib" php-cli-dependencies.txt
 bash "$root/scripts/bundle-php-deps.sh" "$prefix/lib/libphp.so" "$destination/lib"
 if [[ "$profile" == release ]]; then
-    strip --strip-unneeded "$destination/surface.bin" "$destination/surface-core.bin" "$destination/surface-web.bin" "$destination/lib/libphp.so"
+    strip --strip-unneeded "$destination/surface.bin" "$destination/surface-core.bin" \
+        "$destination/surface-native.bin" "$destination/surface-web.bin" "$destination/lib/libphp.so"
     strip --strip-debug "$destination/php.bin"
 fi
 python3 "$root/scripts/stage-php-sdk.py" "$root" "$destination/sdk"

@@ -24,6 +24,18 @@ From the prebuilt Linux SDK directory:
 ./surface build hello --platform linux --format appimage
 ```
 
+For a Linux Native app that never uses `WebView`, run
+`./surface build hello hello-native --without-webview` to omit WebKitGTK and
+JavaScriptCore from startup. The default build retains WebView support.
+Web and Hybrid apps require their web runtime. Optional NSH features need
+`SURFACE_SOURCE_ROOT` for a custom WebView-free runner.
+
+Linux Native Mode uses hardware acceleration by default. Use `surface run hello
+--disable-gpu` for software rendering, or `surface build hello hello-cpu
+--disable-gpu` to package that choice. This uses Cairo, skips GPU views and
+shaders, and disables WebGL and accelerated WebView compositing. It does not
+remove WebView from the bundle.
+
 In an existing PHP website, run `surface init --web .` and
 run `surface run .`. The source can also live in a separate directory.
 The original frontend and PHP framework remain intact.

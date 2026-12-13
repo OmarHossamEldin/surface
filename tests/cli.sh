@@ -27,6 +27,22 @@ if [[ "${SURFACE_TEST_CORE:-0}" == 1 ]]; then
 fi
 [[ ! -e "$work/bundle/app/.env" ]]
 "$work/bundle/surface" --check | grep -F 'Count: 2'
+if [[ -x "$(dirname "$sdk")/surface-native.bin" ]]; then
+    "$sdk" build "$work/project" "$work/lean" --without-webview
+    "$work/lean/surface" --check | grep -F 'Count: 2'
+    [[ -f "$work/lean/without-webview" && ! -e "$work/bundle/without-webview" ]]
+    deps="$(readelf -d "$work/lean/surface.bin")"
+    [[ "$deps" != *libwebkitgtk* && "$deps" != *libjavascriptcoregtk* ]]
+    [[ "$(readelf -d "$work/bundle/surface.bin")" == *libwebkitgtk* ]]
+    "$sdk" build "$work/project" "$work/cpu" --disable-gpu
+    [[ -f "$work/cpu/disable-gpu" && ! -e "$work/cpu/without-webview" ]]
+    [[ ! -e "$work/bundle/disable-gpu" && ! -e "$work/lean/disable-gpu" ]]
+    cmp "$work/bundle/surface.bin" "$work/cpu/surface.bin"
+    if "$sdk" build "$work/explicit-web" "$work/unsupported" --without-webview; then
+        echo "Web builds must not accept --without-webview" >&2
+        exit 1
+    fi
+fi
 # The application launcher only needs shell utilities, not language toolchains.
 mkdir "$work/minimal-path"
 ln -s "$(command -v bash)" "$work/minimal-path/bash"
