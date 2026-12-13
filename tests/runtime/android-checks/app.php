@@ -95,6 +95,9 @@ function checkAction(string $id, Signal $devices, Signal $page, Signal $photos):
         case 'set':
             $added = yield Shortcuts::set('probe', 'Проверка');
             return $added ? 'Зажми иконку → Проверка' : 'Не удалось добавить';
+        case 'pin':
+            $requested = yield Shortcuts::pin('probe', 'Проверка');
+            return $requested ? 'Запрос отправлен. Проверь рабочий стол' : 'Закрепление недоступно';
         case 'take':
             return (yield Shortcuts::take()) === 'probe' ? 'Запуск через ярлык подтверждён' : 'Нет нового запуска';
         case 'remove':
@@ -195,11 +198,12 @@ $groups = [
         'store' => 'Открыть магазин',
     ],
     'system' => [
-        'set' => 'Добавить ярлык',
+        'set' => 'Добавить в меню иконки',
         'take' => 'Проверить запуск',
-        'remove' => 'Удалить ярлык',
+        'remove' => 'Убрать из меню иконки',
         'job' => 'Запланировать задачу',
         'drain' => 'Проверить выполнение',
+        'pin' => 'На рабочий стол',
     ],
     'radio' => [
         'inspect' => 'Тип NFC-метки',

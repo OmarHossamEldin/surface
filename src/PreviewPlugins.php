@@ -36,7 +36,7 @@ final class PreviewPlugins
         'native_maps' => ['show', 'directions', 'search'],
         'nfc' => ['available', 'inspect', 'read', 'write', 'cancel'],
         'screenshots' => ['protect', 'isProtected', 'capture'],
-        'shortcuts' => ['set', 'remove', 'ids', 'take'],
+        'shortcuts' => ['set', 'pin', 'remove', 'ids', 'take'],
         'text_to_speech' => ['speak', 'stop', 'isSpeaking'],
     ];
 
