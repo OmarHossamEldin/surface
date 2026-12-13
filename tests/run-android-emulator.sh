@@ -3,7 +3,7 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$root/.surface/android"
-if [[ "${1:-}" == providers ]]; then
+if [[ "${1:-}" == providers || "${1:-}" == checks ]]; then
     export SURFACE_ANDROID_EPHEMERAL=1
     mkdir -p "$work"
     bash "$root/tests/android-provider/build.sh" "$work/fixture.apk"
@@ -65,6 +65,9 @@ if ! timeout "${SURFACE_ANDROID_BOOT_TIMEOUT:-300}s" bash -c '
 fi
 adb -P "$port" -s "$serial" shell wm dismiss-keyguard
 case "${1:-counter}" in
+    checks)
+        python3 "$root/tests/android-checks.py" "${2:?Pass the checks APK}" "$work/fixture.apk"
+        ;;
     providers)
         python3 "$root/tests/android-providers.py" "${2:?Pass the intents APK}" "$work/fixture.apk"
         ;;

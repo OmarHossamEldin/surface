@@ -25,7 +25,7 @@ final class PreviewPlugins
         'biometrics' => ['isAvailable', 'authenticate'],
         'haptics' => ['feedback', 'vibrate'],
         'location' => ['current'],
-        'share' => ['text'],
+        'share' => ['text', 'files'],
         'permissions' => ['status', 'request'],
         'qr_scanner' => ['scan'],
         'background_tasks' => ['schedule', 'cancel', 'drain'],

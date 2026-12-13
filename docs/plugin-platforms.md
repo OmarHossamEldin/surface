@@ -1,5 +1,16 @@
 # Platform plugins
 
+For the 13-plugin Android hardware probe, run `composer install` in
+`tests/runtime/android-checks` and build the dual-ABI APK with
+`SURFACE_ANDROID_PROJECT=$PWD/tests/runtime/android-checks`,
+`SURFACE_ANDROID_APP_ID=dev.surfacephp.checks`, `SURFACE_ANDROID_LABEL='Surface Checks'`
+and `SURFACE_ANDROID_OUTPUT=$PWD/dist/surface-checks.apk`.
+Run `bash tests/run-android-emulator.sh checks dist/surface-checks.apk` with
+English and Russian Tesseract data. The disposable emulator checks camera
+permission denial and retry, pulse dispatch, shortcut creation, background
+completion, version comparison and two system camera captures decoded by a
+separate share recipient. Physical vibration and launcher behavior need a device.
+
 Optional Composer packages share the PHP request API. Implementation
 availability differs by OS; an unavailable capability fails explicitly
 and never simulates success.
@@ -13,11 +24,11 @@ and never simulates success.
 | Notifications | Local | Desktop service | Local toast accepted by Windows; desktop identity registered | UserNotifications | Local | Unavailable |
 | Network | Implemented | NetworkManager | Verified | SystemConfiguration | Network framework | Network framework |
 | Secure Storage | Keystore | Secret Service | DPAPI round-trip verified | Keychain | Keychain | Keychain |
-| Camera | System thumbnail capture | Unavailable | Availability only | See plugin limitations | Pending | Unavailable |
+| Camera | System JPEG capture (thumbnail or full resolution) | Unavailable | Availability only | See plugin limitations | Pending | Unavailable |
 | Biometrics | System prompt | Unavailable | Pending | LocalAuthentication | LocalAuthentication | Unavailable |
 | Haptics | Implemented | Unavailable | Built; hardware dependent | Hardware dependent | Hardware dependent | Unavailable |
 | Location | One-shot | Unavailable | Built; permissions dependent | See plugin limitations | Pending | Unavailable |
-| Share | System chooser | Unavailable | Pending | Native sharing | Share sheet | Unavailable |
+| Share | Text and private files via chooser | Unavailable | Pending | Native sharing | Share sheet | Unavailable |
 | Permissions | Declared permissions | Unavailable | Pending | OS-specific | Pending | Unavailable |
 
 Additional Android-only packages (API 33+, development builds):
