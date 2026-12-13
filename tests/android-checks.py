@@ -62,6 +62,10 @@ def system_button(*labels):
 
 
 adb("install", "-g", sys.argv[2])
+adb("shell", "am", "start", "-W", "-n", "dev.surfacephp.fixture/dev.surfacephp.plugins.nfc.Contracts")
+contracts = adb("shell", "logcat", "-d", "-s", "SurfaceFixture:I", "AndroidRuntime:E")
+assert b"NDEF codec passed" in contracts and b"Map intents passed" in contracts, contracts[-1800:]
+print("Android NDEF codec and external map intents passed", flush=True)
 adb("install", "-g", sys.argv[1])
 adb("shell", "pm", "revoke", app, "android.permission.CAMERA")
 adb("shell", "am", "start", "-W", "-n", component)

@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application android:label="Surface Test Provider" android:debuggable="true">
+        <activity android:name="dev.surfacephp.plugins.nfc.Contracts" android:exported="true"/>
         <activity android:name=".TestMedia" android:label="MediaProbe" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

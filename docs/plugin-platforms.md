@@ -10,6 +10,10 @@ English and Russian Tesseract data. The disposable emulator checks camera
 permission denial and retry, pulse dispatch, shortcut creation, background
 completion, version comparison and two system camera captures decoded by a
 separate share recipient. Physical vibration and launcher behavior need a device.
+The fixture also runs the NFC plugin's NDEF encoder and decoder against Android
+framework records (UTF-8, UTF-16, empty, read-only and capacity limits) and
+captures Native Maps intents for display, search and directions. These checks
+do not exercise NFC radio I/O or render a map.
 
 Optional Composer packages share the PHP request API. Implementation
 availability differs by OS; an unavailable capability fails explicitly
