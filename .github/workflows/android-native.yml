@@ -15,6 +15,7 @@ on:
       - 'templates/**'
       - 'tests/*android*'
       - '.github/workflows/android-native.yml'
+      - '.github/actions/native-cache/**'
   workflow_dispatch:
     inputs:
       surface_go:
@@ -68,14 +69,13 @@ jobs:
           sudo apt-get install -y clang libclang-dev autoconf bison re2c libxml2-dev
           sdkmanager 'ndk;25.2.9519653' 'platforms;android-36' 'build-tools;36.0.0'
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
-      - name: Build embedded PHP for both ABIs
-        run: |
-          mkdir -p .surface/php-8.5.12
-          curl --fail --location --retry 3 \
-            https://www.php.net/distributions/php-8.5.12.tar.xz \
-            -o .surface/php-8.5.12/php.tar.xz
-          bash platform/android/build-php.sh arm64-v8a
-          bash platform/android/build-php.sh x86_64
+      - uses: ./.github/actions/native-cache
+        with:
+          platform: android
+          php-hash: ${{ hashFiles('platform/android/build-php.sh', 'platform/android/verify-php-symbols.py') }}
+          php-paths: |
+            .surface/android/php-8.5.12/*/install
+            .surface/android/php-8.5.12/*/source.*/LICENSE
       - name: Build counter APK
         run: bash platform/android/build-apk.sh
       - name: Build Surface Go

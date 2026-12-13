@@ -27,6 +27,7 @@ on:
       - 'tests/runtime/**'
       - 'tests/sdk-release.py'
       - '.github/workflows/apple-native.yml'
+      - '.github/actions/native-cache/**'
 
 concurrency:
   group: ${{ inputs.ios_only && 'ios-only' || 'apple-native' }}-${{ github.event.pull_request.number || github.ref }}
@@ -60,13 +61,18 @@ jobs:
           rustup default stable
           python3 --version
           xcodebuild -version
+      - uses: ./.github/actions/native-cache
+        with:
+          platform: macos
+          php-hash: ${{ hashFiles('platform/macos/build-php.sh') }}
+          php-paths: |
+            .surface/macos/php-8.5.12/*/install
+            .surface/macos/php-8.5.12/*/PHP-LICENSE
       - name: Build plugins
         if: inputs.private_plugins
         run: bash platform/macos/build-plugins.sh
-      - name: Build embedded PHP and SDK
-        run: |
-          bash platform/macos/build-php.sh
-          bash platform/macos/build-sdk.sh
+      - name: Build SDK
+        run: bash platform/macos/build-sdk.sh
       - name: Stage offline packages
         if: inputs.private_plugins
         run: |
@@ -130,13 +136,16 @@ jobs:
           echo "APPLE_TARGET=$target" >> "$GITHUB_ENV"
           xcodebuild -version
           xcrun simctl list devices available
-      - name: Build PHP and iOS application
+      - uses: ./.github/actions/native-cache
+        with:
+          platform: ios
+          php-hash: ${{ hashFiles('platform/apple/build-php.sh', 'platform/apple/target.sh', 'platform/apple/link-options.py', 'platform/apple/smoke.c') }}
+          php-paths: |
+            .surface/apple/php-8.5.12/*/*/install.*
+            .surface/apple/php-8.5.12/*/*/install-path
+      - name: Build iOS application
         run: |
-          mkdir -p .surface/php-8.5.12 artifacts
-          curl --fail --location --retry 3 \
-            https://www.php.net/distributions/php-8.5.12.tar.xz \
-            -o .surface/php-8.5.12/php.tar.xz
-          bash platform/apple/build-php.sh "$APPLE_TARGET"
+          mkdir -p artifacts
           SURFACE_APPLE_APP_ID=dev.surfacephp.smoke \
             bash platform/apple/build-app.sh "$APPLE_TARGET" tests/runtime/apple
       - name: Launch iOS simulator application

@@ -22,6 +22,7 @@ on:
       - 'installer/**'
       - 'Cargo.*'
       - '.github/workflows/native-sdk.yml'
+      - '.github/actions/native-cache/**'
 
 permissions:
   contents: read
@@ -61,21 +62,40 @@ jobs:
             libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
             gstreamer1.0-plugins-good xvfb xauth at-spi2-core mesa-vulkan-drivers
       - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/native-cache
+        with:
+          platform: linux
+          php-hash: ${{ hashFiles('scripts/build-linux-runtime.sh') }}
+          php-paths: |
+            .surface/runtime
+            .surface/php-8.5.12/source/LICENSE
+      - name: Identify backend compiler
+        id: compiler
+        run: echo "version=$(rustc -V | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore backend test dependencies
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: backend
+        with:
+          path: target/backend-tests/debug
+          key: backend-ubuntu24-${{ runner.arch }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('nsh-backend/Cargo.*') }}
       - name: Test backend
         env:
           RUSTFLAGS: '-C link-arg=-fuse-ld=lld'
-        run: |
-          cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests -- --test-threads=1
-          cargo clean --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
+        run: cargo test --locked --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests -- --test-threads=1
+      - name: Save backend dependencies before freeing runner disk
+        if: steps.backend.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: target/backend-tests/debug
+          key: ${{ steps.backend.outputs.cache-primary-key }}
+      - run: cargo clean --manifest-path nsh-backend/Cargo.toml --target-dir target/backend-tests
       - name: Build and validate plugins
         if: inputs.private_plugins
         run: |
           composer plugin:check
           bash scripts/build-plugins.sh linux
       - name: Build embedded SDK
-        run: |
-          bash scripts/build-linux-runtime.sh
-          bash scripts/build-linux-sdk.sh
+        run: bash scripts/build-linux-sdk.sh
       - name: Verify Surface Go bindings and stage offline packages
         if: inputs.private_plugins
         run: |
@@ -140,6 +160,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+      - uses: ./.github/actions/native-cache
+        with:
+          platform: windows
+          php-hash: ${{ hashFiles('platform/windows/build-runtime.ps1') }}
+          php-paths: |
+            .surface/windows/php-8.5.12/runtime
+            .surface/windows/php-8.5.12/devel
       - name: Build plugins
         if: inputs.private_plugins
         run: ./platform/windows/build-plugins.ps1

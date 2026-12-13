@@ -1,0 +1,76 @@
+name: Native build dependencies
+description: Reuse Cargo dependencies and cache verified embedded PHP installations before building the SDK.
+inputs:
+  platform:
+    description: linux, windows, macos, ios or android
+    required: true
+  php-paths:
+    description: Installed PHP files and licenses needed by the packager
+    required: true
+  php-hash:
+    description: Hash of the platform PHP build inputs
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Identify native toolchain
+      id: toolchain
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        set -eo pipefail
+        python=python3
+        if [[ "$PLATFORM" == windows ]]; then python=python; fi
+        {
+          echo "$ImageOS $GITHUB_WORKSPACE $APPLE_TARGET"
+          case "$PLATFORM" in
+            ios|macos) xcodebuild -version ;;
+            android) cat "$ANDROID_NDK_HOME/source.properties" ;;
+            linux) gcc -dumpfullversion; pkg-config --modversion icu-uc libxml-2.0 openssl libcurl libzip libsodium sqlite3 oniguruma ;;
+            windows) echo "$VSINSTALLDIR" ;;
+            *) exit 1 ;;
+          esac
+        } | "$python" -c 'import sys, hashlib; print("id=" + hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:20])' >> "$GITHUB_OUTPUT"
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        key: ${{ inputs.platform }}-${{ steps.toolchain.outputs.id }}-${{ env.SURFACE_PROFILE || 'release' }}
+        workspaces: ${{ inputs.platform == 'ios' && '. -> target/apple' || '. -> target' }}
+        cache-directories: .surface/plugin-target
+        cache-bin: 'false'
+        cache-on-failure: 'true'
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+    - name: Restore embedded PHP
+      id: php
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ inputs.php-paths }}
+        key: php-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.platform }}-${{ steps.toolchain.outputs.id }}-${{ inputs.php-hash }}
+    - name: Build embedded PHP
+      if: steps.php.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        set -eo pipefail
+        if [[ "$PLATFORM" == android || "$PLATFORM" == ios ]]; then
+          mkdir -p .surface/php-8.5.12
+          curl --fail --location --retry 3 https://www.php.net/distributions/php-8.5.12.tar.xz \
+            -o .surface/php-8.5.12/php.tar.xz
+        fi
+        case "$PLATFORM" in
+          linux) bash scripts/build-linux-runtime.sh ;;
+          macos) bash platform/macos/build-php.sh ;;
+          windows) pwsh -NoProfile -File platform/windows/build-runtime.ps1 ;;
+          ios) bash platform/apple/build-php.sh "$APPLE_TARGET" ;;
+          android)
+            bash platform/android/build-php.sh arm64-v8a
+            bash platform/android/build-php.sh x86_64
+            ;;
+        esac
+    - name: Save embedded PHP before SDK compilation
+      if: steps.php.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ inputs.php-paths }}
+        key: ${{ steps.php.outputs.cache-primary-key }}
