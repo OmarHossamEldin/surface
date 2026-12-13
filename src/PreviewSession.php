@@ -52,7 +52,7 @@ final class PreviewSession
             $nodes = [];
             $message = new Text($this->homeId . '-error', 'Reconnecting... ' . $error, class: 'p-4 text-destructive');
             return $this->wrap(json_encode([
-                'version' => 1,
+                'version' => Protocol::SNAPSHOT,
                 'window' => ['title' => 'Surface Go', 'width' => 420, 'height' => 800],
                 'root' => NodeSnapshot::serialize($message, $nodes),
             ], JSON_THROW_ON_ERROR));

@@ -128,7 +128,15 @@ run_web() {
     export SURFACE_WEB_ROUTER="$root/sdk/web-router.php"
     [[ -x "$root/surface-web.bin" && -x "$SURFACE_PHP_BIN" && -f "$SURFACE_WEB_ROUTER" ]] \
         || fail "Web runtime is missing from this SDK"
-    exec "$root/surface-web.bin" "$@"
+    local site="${!#}"
+    plugins="$(mktemp -d)"
+    plugins="$(realpath -- "$plugins")"
+    trap 'rm -rf -- "$plugins"' EXIT
+    stage_plugins "$site" "$plugins"
+    export SURFACE_PLUGIN_DIR="$plugins"
+    export SURFACE_APP_ID="$(project_app_id "$site")"
+    "$root/surface-web.bin" "$@"
+    exit
 }
 
 web_source() {
@@ -137,6 +145,10 @@ import json, pathlib, sys
 project = pathlib.Path(sys.argv[1])
 config = json.loads((project / "surface.web.json").read_text())
 source = (project / config.get("source", ".")).resolve(strict=True)
+if config.get("mode") not in ("web", "hybrid"):
+    sys.exit("Expected web or hybrid mode")
+if config["mode"] == "hybrid" and (source != project.resolve() or not (source / "app.php").is_file()):
+    sys.exit("Hybrid projects require app.php and a same-project web source")
 if not source.is_dir():
     sys.exit("Web source is not a directory")
 print(source)
@@ -155,7 +167,7 @@ stage_plugins() {
 usage() {
     echo "SurfacePHP $(cat "$root/sdk-version" 2>/dev/null || echo '0.1.0')"
     cat <<'EOF'
-  surface init [directory] [--native|--web] Interactive or explicit app setup
+    surface init [directory] [--native|--web|--hybrid] Interactive or explicit app setup
   surface new <directory>                  Create a PHP application
   surface wrap <project> [--prepare] [--build-assets]
                                            Wrap an existing PHP web application
@@ -280,9 +292,17 @@ case "${1:-help}" in
         mkdir -- "$staging/app" "$staging/lib"
         cp -a -- "$root/sdk" "$staging/"
         tar -C "$root/lib" --exclude='./plugins' -cf - . | tar -C "$staging/lib" -xf -
+        mode=native
         if [[ -f "$project/surface.web.json" ]]; then
             cp -a -- "$root/surface-web.bin" "$root/php.bin" "$staging/"
-        else
+            source="$(web_source "$project")"
+            mode="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mode"])' "$project/surface.web.json")"
+            if [[ "$mode" == web ]]; then
+                stage_plugins "$source" "$staging/lib/plugins"
+                project_app_id "$source" > "$staging/app-id"
+            fi
+        fi
+        if [[ "$mode" != web ]]; then
             source_root="${SURFACE_SOURCE_ROOT:-}"
             if [[ -z "$source_root" && "$root" == */dist/surface-sdk-* && -f "$root/../../scripts/native-features.py" ]]; then
                 source_root="$root/../.."
@@ -321,7 +341,6 @@ case "${1:-help}" in
         # outputs (including nested Rust target directories in Composer packages),
         # version control and conventional local environment secrets.
         if [[ -f "$project/surface.web.json" ]]; then
-            source="$(web_source "$project")"
             [[ "$output" != "$source" && "$output" != "$source/"* ]] \
                 || fail "Output must be outside the website directory"
             tar -C "$source" --exclude='.git' --exclude='node_modules' \

@@ -17,7 +17,7 @@ abstract readonly class Node
         public string $class = '',
         array $data = [],
     ) {
-        if ($id === '' || trim($id) !== $id) {
+        if ($id === '' || trim($id) !== $id || str_contains($id, "\0")) {
             throw new InvalidArgumentException('Node IDs must be non-empty and have no surrounding whitespace.');
         }
         $this->data = self::normalizeData($data);

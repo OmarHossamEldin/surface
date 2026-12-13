@@ -27,7 +27,11 @@ final class NodeSnapshot
      */
     public static function encode(array $root, array $window): string
     {
-        return json_encode(['version' => 1, 'window' => $window, 'root' => $root], JSON_THROW_ON_ERROR);
+        return json_encode([
+            'version' => Protocol::SNAPSHOT,
+            'window' => $window,
+            'root' => $root,
+        ], JSON_THROW_ON_ERROR);
     }
 
     /**

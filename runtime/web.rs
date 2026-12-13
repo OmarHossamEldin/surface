@@ -1,4 +1,8 @@
 //! Linux system-WebKit launcher for existing PHP front-controller apps.
+#[cfg(target_os = "linux")]
+mod native_plugins;
+#[cfg(target_os = "linux")]
+mod web_plugins;
 use libloading::Library;
 use serde::Deserialize;
 use std::{
@@ -21,12 +25,16 @@ struct Config {
     public: PathBuf,
     entry: PathBuf,
     title: String,
+    #[serde(default)]
+    native: std::collections::BTreeSet<String>,
 }
 
 struct Backend {
     child: Child,
     host: String,
     token: String,
+    #[cfg(target_os = "linux")]
+    _bridge: Option<web_plugins::Bridge>,
 }
 
 impl Drop for Backend {
@@ -77,6 +85,15 @@ fn start_backend(project: &Path, config: &Config) -> Result<Backend> {
         let host = socket.local_addr()?.to_string();
         let token = random_token()?;
         let mut command = Command::new(&php);
+        command.env_remove("SURFACE_WEB_SOCKET");
+        #[cfg(target_os = "linux")]
+        let bridge = if config.native.is_empty() {
+            None
+        } else {
+            let bridge = web_plugins::Bridge::start(config.native.clone())?;
+            command.env("SURFACE_WEB_SOCKET", &bridge.socket);
+            Some(bridge)
+        };
         command
             .arg("-n")
             .arg("-S")
@@ -85,6 +102,8 @@ fn start_backend(project: &Path, config: &Config) -> Result<Backend> {
             .arg(&public)
             .arg(&router)
             .current_dir(project)
+            .env_remove("SURFACE_RELOAD_STATE_FILE")
+            .env_remove("SURFACE_HYBRID_URL")
             .env_remove("PHP_CLI_SERVER_WORKERS")
             .env("SURFACE_WEB_HOST", &host)
             .env("SURFACE_WEB_TOKEN", &token)
@@ -97,6 +116,8 @@ fn start_backend(project: &Path, config: &Config) -> Result<Backend> {
             child: command.spawn()?,
             host,
             token,
+            #[cfg(target_os = "linux")]
+            _bridge: bridge,
         };
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
@@ -357,10 +378,29 @@ fn run() -> Result<()> {
         .map(PathBuf::from)
         .unwrap_or_else(|| project.join("surface.web.json"));
     let config: Config = serde_json::from_slice(&fs::read(config_path)?)?;
-    if config.mode != "web" {
-        return Err("surface.web.json mode must be web".into());
+    if !matches!(config.mode.as_str(), "web" | "hybrid") {
+        return Err("surface.web.json mode must be web or hybrid".into());
     }
     let backend = start_backend(&project, &config)?;
+    if config.mode == "hybrid" {
+        let entry = within(&project, Path::new("app.php"))?;
+        let mut runner = Command::new(env::current_exe()?.with_file_name("surface.bin"));
+        runner.current_dir(&project).env(
+            "SURFACE_HYBRID_URL",
+            format!("http://{}{}", backend.host, launch_path(&backend.token)),
+        );
+        if headless {
+            check(&backend)?;
+            runner.arg("--check");
+        }
+        #[cfg(target_os = "linux")]
+        parent_death_signal(&mut runner);
+        let status = runner.arg(entry).status()?;
+        if !status.success() {
+            return Err(format!("Native hybrid host stopped: {status}").into());
+        }
+        return Ok(());
+    }
     if headless {
         check(&backend)
     } else {
@@ -408,9 +448,22 @@ echo $_SESSION['value'] ?? 'initial';
             public: "public".into(),
             entry: "index.php".into(),
             title: "Test".into(),
+            native: Default::default(),
         };
         let backend = start_backend(&project.0, &config).unwrap();
         check(&backend).unwrap();
+        for target in [
+            "%2F%2Fexample.org",
+            "%2F%5Cexample.org",
+            "%2F%0A",
+            "https://example.org",
+        ] {
+            let path = format!("{}?to={target}", launch_path(&backend.token));
+            assert_eq!(
+                status(&request(&backend, &path, None).unwrap()).unwrap(),
+                400
+            );
+        }
         let headers = request(&backend, &launch_path(&backend.token), None).unwrap();
         let gate = headers
             .lines()

@@ -42,6 +42,7 @@
         "check": [
             "@lint",
             "@analyze",
+            "@php tests/php-contract.php",
             "@test"
         ]
     },

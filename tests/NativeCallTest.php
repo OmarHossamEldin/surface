@@ -39,6 +39,7 @@ final class NativeCallTest extends TestCase
             ['device',  'missing',      'Unknown operation'],
             ['device',  'bad-json',     'invalid JSON'],
             ['device',  'bad-envelope', 'invalid response envelope'],
+            ['device',  'ambiguous',    'invalid response envelope'],
         ] as [$plugin, $operation, $message]) {
             try {
                 Native::call($plugin, $operation);

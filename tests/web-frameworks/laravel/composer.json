@@ -1,5 +1,5 @@
 {
     "name": "surfacephp/web-fixture-laravel",
-    "require": {"laravel/framework": "^12.0"},
+    "require": {"laravel/framework": "^12.0", "livewire/livewire": "^3.7"},
     "config": {"sort-packages": true}
 }

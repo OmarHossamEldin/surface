@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -25,10 +26,17 @@ def main():
     with tempfile.TemporaryDirectory(prefix="surface-web-gui-") as temporary:
         private = Path(temporary)
         project = private / "web-project"
-        shutil.copytree(ROOT / "tests/fixtures/web", project)
-        subprocess.run([str(SDK), "wrap", str(project), "--prepare"], check=True)
+        hybrid = "--hybrid" in sys.argv
+        if hybrid:
+            subprocess.run([SDK, "init", project, "--hybrid"], check=True)
+        else:
+            shutil.copytree(ROOT / "tests/fixtures/web", project)
+            subprocess.run([SDK, "wrap", project, "--prepare"], check=True)
         config = json.loads((project / "surface.web.json").read_text())
-        assert config["mode"] == "web" and config["public"] == "public", config
+        assert config["mode"] == ("hybrid" if hybrid else "web") and config["public"] == "public", config
+        bundle = private / "bundle"
+        subprocess.run([SDK, "build", project, bundle], check=True)
+        shutil.rmtree(project)
         print("Web project detected:", config)
         number = next(n for n in range(90, 110)
                       if not Path(f"/tmp/.X11-unix/X{n}").exists()
@@ -52,7 +60,7 @@ def main():
                 )
                 wait_until(lambda: Path(f"/tmp/.X11-unix/X{number}").exists())
                 connection = display.Display(name)
-                app = subprocess.Popen([str(SDK), "run", str(project)], env=environment,
+                app = subprocess.Popen([bundle / "surface"], env=environment,
                                        stdout=app_log, stderr=subprocess.STDOUT)
 
                 def find_window():
@@ -75,6 +83,13 @@ def main():
                         return text if expected.casefold() in text else None
                     return wait_until(check, timeout=15)
 
+                if hybrid:
+                    print(visible("native", "Native screen"))
+                    click(connection, window, *position(window, artifacts / "open.png", "website"))
+                    print(visible("page", "Local PHP page"))
+                    click(connection, window, *position(window, artifacts / "return.png", "Return"))
+                    print(visible("returned", "Native screen"))
+                    return
                 print("WEBVIEW:", visible("initial", "frontend javascript ready"))
                 x, y = position(window, artifacts / "initial.png", "Message")
                 click(connection, window, x + 100, y + 42)

@@ -32,4 +32,9 @@ mkdir "$work/minimal-path"
 ln -s "$(command -v bash)" "$work/minimal-path/bash"
 ln -s "$(command -v dirname)" "$work/minimal-path/dirname"
 PATH="$work/minimal-path" "$work/bundle/surface" --check
+"$sdk" init "$work/hybrid" --hybrid
+"$sdk" build "$work/hybrid" "$work/mixed"
+"$work/mixed/surface" --check > "$work/snapshots"
+grep -Fq '"component":"WebView"' "$work/snapshots"
+if grep -q '__surface_launch/' "$work/snapshots"; then exit 1; fi
 echo "Web Mode CLI and standalone packaging tests passed"

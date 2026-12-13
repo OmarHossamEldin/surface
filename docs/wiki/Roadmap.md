@@ -37,7 +37,9 @@ Source is hosted in private repositories. No public SDK release has been publish
 
 **Gate:** an invited developer can install the SDK, create an app and preview it on Android using published artifacts.
 
-## 0.1.2 — Platform verification
+## 0.3.0 — Core, PHP, Web and Hybrid
+
+### Platform verification
 
 - [x] Run macOS and iOS CI, fix build failures and validate Apple native samples ([successful run](https://github.com/SurfacePHP/surface/actions/runs/48234215737)).
 - [x] Build Android ARM64/x86_64 APK on GitHub Actions and verify emulator touch and background/resume behavior ([build](https://github.com/SurfacePHP/surface/actions/runs/48243081257), [successful emulator retry](https://github.com/SurfacePHP/surface/actions/runs/48256113778)).
@@ -49,22 +51,25 @@ Source is hosted in private repositories. No public SDK release has been publish
 
 **Gate:** every advertised preview target has reproducible build and runtime evidence.
 
-## 0.2.0 — Native SDK maturity
+### Native SDK maturity
 
 - [ ] Add functional regression coverage for the exposed NSH component, service, class and renderer APIs beyond dispatch coverage.
 - [ ] Improve focus, keyboard navigation, accessibility and adaptive layouts.
 - [ ] Add rendering and lifecycle regression coverage across supported platforms.
-- [ ] Establish versioned native protocol and plugin compatibility contracts.
+- [x] Expose snapshot, preview, plugin ABI and web transport versions; check the public PHP signature baseline in `composer check`.
 - [ ] Add a third-party plugin template and end-to-end install/build test.
 - [ ] Measure startup, memory and rendering performance across desktop and mobile targets.
 
 **Gate:** documented native APIs have representative functional coverage and independent plugins can be built using the SDK contract.
 
-## 0.3.0 — Advanced Web and hybrid applications
+### Advanced Web and hybrid applications
+
+[Hybrid and server-side plugin guide](Hybrid.md)
 
 - [ ] Extend existing Web Mode compatibility to packaged Blade/Livewire, Twig and JavaScript frontend projects across supported targets.
-- [ ] Add supported native plugin access from Web Mode.
-- [ ] Support native screens and WebView screens within the same application navigation flow.
+- [x] Exercise packaged PHP/JavaScript, Blade/Livewire and Twig in Linux WebKit, including POST and session state.
+- [x] Verify allowlisted native plugin access from Linux Web Mode with Device.
+- [x] Navigate between native screens and a local WebView inside one packaged Linux application.
 - [ ] Improve local backend lifecycle, asset handling, navigation and development reload.
 - [ ] Test offline packaged applications and document WebView-specific limitations.
 

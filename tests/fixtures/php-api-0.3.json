@@ -1,0 +1,548 @@
+{
+    "App": [
+        "final",
+        ""
+    ],
+    "App::colorScheme()": "public static(?string $scheme): void",
+    "App::container()": "public static(): Psr\\Container\\ContainerInterface",
+    "App::dispatch()": "public static(string $id, string $event, stdClass|array|string|int|float|bool|null $value=null): string",
+    "App::events()": "public static(): Psr\\EventDispatcher\\EventDispatcherInterface",
+    "App::logger()": "public static(): Psr\\Log\\LoggerInterface",
+    "App::run()": "public static(Surface\\Node|Closure $root, string $title=\"SurfacePHP\", int $width=1024, int $height=768): void",
+    "App::setContainer()": "public static(Psr\\Container\\ContainerInterface $container): void",
+    "App::setEventDispatcher()": "public static(Psr\\EventDispatcher\\EventDispatcherInterface $dispatcher): void",
+    "App::setLogger()": "public static(Psr\\Log\\LoggerInterface $logger): void",
+    "App::snapshot()": "public static(): string",
+    "Button": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Button::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Button::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Button::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Button::__construct()": "public(string $id, string $text, Closure $onClick, bool $disabled=false, string $class=\"\", array $data=[]): ",
+    "Button::handle()": "public(string $event, stdClass|array|string|int|float|bool|null $value): void",
+    "Button::props()": "public(): array",
+    "Button::type()": "public(): string",
+    "Checkbox": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Checkbox::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Checkbox::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Checkbox::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Checkbox::__construct()": "public(string $id, string $text, bool $value, Closure $onChange, string $class=\"\", array $data=[]): ",
+    "Checkbox::handle()": "public(string $event, stdClass|array|string|int|float|bool|null $value): void",
+    "Checkbox::props()": "public(): array",
+    "Checkbox::type()": "public(): string",
+    "Column": [
+        "final",
+        "readonly",
+        "Surface\\Layout"
+    ],
+    "Column::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Column::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Column::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Column::type()": "public(): string",
+    "Hybrid": [
+        "final",
+        ""
+    ],
+    "Hybrid::view()": "public static(string $id, string $path=\"\\\/\", array $actions=[], string $class=\"flex-1 w-full\"): Surface\\Nsh",
+    "Icon": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Icon::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Icon::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Icon::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Icon::__construct()": "public(string $id, string $path, int|float $size=24, int|float $viewBox=24, string $class=\"\", array $data=[]): ",
+    "Icon::props()": "public(): array",
+    "Icon::type()": "public(): string",
+    "Image": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Image::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Image::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Image::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Image::__construct()": "public(string $id, string $path, string $class=\"\", array $data=[]): ",
+    "Image::props()": "public(): array",
+    "Image::type()": "public(): string",
+    "Input": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Input::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Input::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Input::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Input::__construct()": "public(string $id, string $value, Closure $onChange, string $placeholder=\"\", string $class=\"\", array $data=[], bool $masked=false): ",
+    "Input::handle()": "public(string $event, stdClass|array|string|int|float|bool|null $value): void",
+    "Input::props()": "public(): array",
+    "Input::type()": "public(): string",
+    "Layout": [
+        "abstract",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Layout::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Layout::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Layout::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Layout::__construct()": "public(string $id, array $children=[], int|float $spacing=0, int|float $padding=0, string $class=\"\", array $data=[]): ",
+    "Layout::children()": "public(): array",
+    "Layout::props()": "public(): array",
+    "Native": [
+        "final",
+        ""
+    ],
+    "Native::call()": "public static(string $plugin, string $operation, array $payload=[]): stdClass|array|string|int|float|bool|null",
+    "Native::request()": "public static(string $plugin, string $operation, array $payload=[]): Surface\\NativeRequest",
+    "NativePluginException": [
+        "final",
+        "RuntimeException"
+    ],
+    "NativePluginException::$operation": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "NativePluginException::$plugin": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "NativePluginException::$reason": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "NativePluginException::__construct()": "public(string $plugin, string $operation, string $reason): ",
+    "NativeRequest": [
+        "final",
+        ""
+    ],
+    "NativeRequest::__construct()": "public(string $plugin, string $id, string $operation=\"request\"): ",
+    "NativeRequest::poll()": "public(): bool",
+    "NativeRequest::result()": "public(): stdClass|array|string|int|float|bool|null",
+    "NativeRequest::then()": "public(Closure $onSuccess, ?Closure $onError=null): Surface\\NativeRequest",
+    "Navigator": [
+        "final",
+        ""
+    ],
+    "Navigator::__construct()": "public(string $initialRoute=\"\\\/\"): ",
+    "Navigator::canPop()": "public(): bool",
+    "Navigator::current()": "public(): string",
+    "Navigator::pop()": "public(): string",
+    "Navigator::push()": "public(string $route): void",
+    "Navigator::replace()": "public(string $route): void",
+    "Node": [
+        "abstract",
+        "readonly",
+        ""
+    ],
+    "Node::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Node::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Node::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Node::__construct()": "public(string $id, string $class=\"\", array $data=[]): ",
+    "Node::children()": "public(): array",
+    "Node::handle()": "public(string $event, stdClass|array|string|int|float|bool|null $value): void",
+    "Node::props()": "abstract public(): array",
+    "Node::type()": "abstract public(): string",
+    "Nsh": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Nsh::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Nsh::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Nsh::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Nsh::__construct()": "public(string $id, string $component, array $attributes=[], array $children=[], string $class=\"\", array $data=[], array $handlers=[], array $slots=[], array $renderers=[], bool $componentRef=false): ",
+    "Nsh::call()": "public static(string $method, array $arguments=[], ?Closure $then=null): string",
+    "Nsh::callback()": "public static(Closure $callback): array",
+    "Nsh::children()": "public(): array",
+    "Nsh::componentRef()": "public static(string $id): Surface\\NshComponentRef",
+    "Nsh::constant()": "public static(string $module, string $name, Closure $then): string",
+    "Nsh::handle()": "public(string $event, stdClass|array|string|int|float|bool|null $value): void",
+    "Nsh::module()": "public static(string $module, string $method, array $arguments=[], ?Closure $then=null): string",
+    "Nsh::props()": "public(): array",
+    "Nsh::ref()": "public static(string $id): Surface\\NshRef",
+    "Nsh::releaseCallback()": "public static(array $handle): void",
+    "Nsh::slots()": "public(): array",
+    "Nsh::type()": "public(): string",
+    "NshClass": [
+        "final",
+        "readonly",
+        ""
+    ],
+    "NshClass::$handle": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "NshClass::__construct()": "public(array $handle): ",
+    "NshClass::call()": "public(string $method, array $arguments=[], ?Closure $then=null): string",
+    "NshClass::create()": "public static(string $class, array $arguments=[], ?Closure $then=null): string",
+    "NshClass::dispose()": "public(?Closure $then=null): string",
+    "NshClass::get()": "public(string $property, Closure $then): string",
+    "NshClass::set()": "public(string $property, stdClass|array|string|int|float|bool|null $value, ?Closure $then=null): string",
+    "NshClass::staticCall()": "public static(string $class, string $method, array $arguments=[], ?Closure $then=null): string",
+    "NshComponentRef": [
+        "final",
+        "readonly",
+        ""
+    ],
+    "NshComponentRef::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "NshComponentRef::__construct()": "public(string $id): ",
+    "NshComponentRef::call()": "public(string $method, array $arguments=[], ?Closure $then=null): string",
+    "NshRef": [
+        "final",
+        "readonly",
+        ""
+    ],
+    "NshRef::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "NshRef::__construct()": "public(string $id): ",
+    "NshRef::blur()": "public(?Closure $then=null): string",
+    "NshRef::call()": "public(string $method, array $arguments=[], ?Closure $then=null): string",
+    "NshRef::focus()": "public(?Closure $then=null): string",
+    "NshRef::handle()": "public(): array",
+    "NshRef::measure()": "public(Closure $then): string",
+    "NshRef::scrollTo()": "public(float $x, float $y, bool $animated=true, ?Closure $then=null): string",
+    "Progress": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Progress::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Progress::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Progress::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Progress::__construct()": "public(string $id, int|float $value, int|float $min=0, int|float $max=100, string $class=\"\", array $data=[]): ",
+    "Progress::props()": "public(): array",
+    "Progress::type()": "public(): string",
+    "Protocol": [
+        "final",
+        ""
+    ],
+    "Protocol::PLUGIN_ABI": 1,
+    "Protocol::PREVIEW": 1,
+    "Protocol::SNAPSHOT": 1,
+    "Protocol::WEB": 1,
+    "Row": [
+        "final",
+        "readonly",
+        "Surface\\Layout"
+    ],
+    "Row::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Row::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Row::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Row::type()": "public(): string",
+    "Signal": [
+        "final",
+        ""
+    ],
+    "Signal::$value": [
+        "public",
+        "object|array|string|int|float|bool|null"
+    ],
+    "Signal::__construct()": "public(object|array|string|int|float|bool|null $value, string|false|null $key=null): ",
+    "Signal::get()": "public(): object|array|string|int|float|bool|null",
+    "Signal::set()": "public(object|array|string|int|float|bool|null $value): void",
+    "Slider": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Slider::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Slider::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Slider::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Slider::__construct()": "public(string $id, int|float $value, Closure $onChange, int|float $min=0, int|float $max=100, int|float $step=1, string $class=\"\", array $data=[]): ",
+    "Slider::handle()": "public(string $event, stdClass|array|string|int|float|bool|null $value): void",
+    "Slider::props()": "public(): array",
+    "Slider::type()": "public(): string",
+    "Spacer": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Spacer::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Spacer::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Spacer::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Spacer::__construct()": "public(string $id, int|float $size=0, string $class=\"\", array $data=[]): ",
+    "Spacer::props()": "public(): array",
+    "Spacer::type()": "public(): string",
+    "Storage": [
+        "final",
+        ""
+    ],
+    "Storage::__construct()": "public(string $appId=\"SurfacePHP\"): ",
+    "Storage::delete()": "public(string $path): bool",
+    "Storage::directory()": "public(): string",
+    "Storage::exists()": "public(string $path): bool",
+    "Storage::read()": "public(string $path): string",
+    "Storage::readJson()": "public(string $path): stdClass|array|string|int|float|bool|null",
+    "Storage::write()": "public(string $path, string $contents): void",
+    "Storage::writeJson()": "public(string $path, object|array|string|int|float|bool|null $value): void",
+    "Text": [
+        "final",
+        "readonly",
+        "Surface\\Node"
+    ],
+    "Text::$class": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Text::$data": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Text::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Text::__construct()": "public(string $id, string $text, int|float|null $fontSize=null, string $class=\"\", array $data=[]): ",
+    "Text::props()": "public(): array",
+    "Text::type()": "public(): string",
+    "UiEvent": [
+        "final",
+        "readonly",
+        ""
+    ],
+    "UiEvent::$id": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "UiEvent::$name": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "UiEvent::$value": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "stdClass|array|string|int|float|bool|null"
+    ],
+    "UiEvent::__construct()": "public(string $id, string $name, stdClass|array|string|int|float|bool|null $value): "
+}

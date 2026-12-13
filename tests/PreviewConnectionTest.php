@@ -53,9 +53,9 @@ final class PreviewConnectionTest extends TestCase
     {
         $history = [];
         $handler = HandlerStack::create(new MockHandler([
-            new Response(200, [], '{"ok":true,"snapshot":{"root":{"id":"before"}}}'),
+            new Response(200, [], '{"ok":true,"snapshot":{"version":1,"root":{"id":"before"}}}'),
             new Response(503),
-            new Response(200, [], '{"ok":true,"snapshot":{"root":{"id":"after"}}}'),
+            new Response(200, [], '{"ok":true,"snapshot":{"version":1,"root":{"id":"after"}}}'),
         ]));
         $handler->push(Middleware::history($history));
         $session = new Surface\PreviewSession('http://localhost:8765', str_repeat('a', times: 43), true, new Client([
@@ -92,9 +92,9 @@ final class PreviewConnectionTest extends TestCase
             new Response(
                 200,
                 [],
-                '{"ok":true,"snapshot":{"root":{"id":"initial"},"calls":[{"id":"device-call","method":"Preview.plugin","arguments":["device","info",{}]}]}}',
+                '{"ok":true,"snapshot":{"version":1,"root":{"id":"initial"},"calls":[{"id":"device-call","method":"Preview.plugin","arguments":["device","info",{}]}]}}',
             ),
-            new Response(200, [], '{"ok":true,"snapshot":{"root":{"id":"updated"}}}'),
+            new Response(200, [], '{"ok":true,"snapshot":{"version":1,"root":{"id":"updated"}}}'),
         ]));
         $handler->push(Middleware::history($history));
         $connection = new PreviewConnection('http://127.0.0.1:8765', str_repeat('a', times: 43), new Client([

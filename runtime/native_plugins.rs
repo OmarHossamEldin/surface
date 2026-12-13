@@ -16,7 +16,7 @@ fn error(message: &str) -> Value {
     json!({"ok": false, "error": message})
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && id.as_bytes()[0].is_ascii_lowercase()
@@ -25,7 +25,7 @@ fn valid_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-fn valid_operation(operation: &str) -> bool {
+pub(crate) fn valid_operation(operation: &str) -> bool {
     !operation.is_empty()
         && operation.len() <= 128
         && operation.as_bytes()[0].is_ascii_alphabetic()
@@ -34,7 +34,12 @@ fn valid_operation(operation: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
 }
 
-fn dispatch(plugin: &[u8], operation: &[u8], payload: &[u8], directory: Option<&Path>) -> Value {
+pub(crate) fn dispatch(
+    plugin: &[u8],
+    operation: &[u8],
+    payload: &[u8],
+    directory: Option<&Path>,
+) -> Value {
     let (Ok(plugin), Ok(operation), Ok(payload)) = (
         std::str::from_utf8(plugin),
         std::str::from_utf8(operation),
@@ -95,7 +100,12 @@ fn apple_call(id: &str, operation: &CStr, payload: &CStr) -> Result<Option<Value
     let id = CString::new(id).unwrap();
     let mut response = std::ptr::null_mut();
     let status = unsafe {
-        surface_apple_plugin_call(id.as_ptr(), operation.as_ptr(), payload.as_ptr(), &mut response)
+        surface_apple_plugin_call(
+            id.as_ptr(),
+            operation.as_ptr(),
+            payload.as_ptr(),
+            &mut response,
+        )
     };
     let result = if response.is_null() {
         None
@@ -147,7 +157,12 @@ fn android_call(id: &str, operation: &CStr, payload: &CStr) -> Result<Option<Val
     let id = CString::new(id).unwrap();
     let mut response = std::ptr::null_mut();
     let status = unsafe {
-        surface_android_plugin_call(id.as_ptr(), operation.as_ptr(), payload.as_ptr(), &mut response)
+        surface_android_plugin_call(
+            id.as_ptr(),
+            operation.as_ptr(),
+            payload.as_ptr(),
+            &mut response,
+        )
     };
     match status {
         0 => Ok(None),
@@ -166,14 +181,24 @@ fn android_call(id: &str, operation: &CStr, payload: &CStr) -> Result<Option<Val
 
 fn validate_envelope(value: Value) -> Result<Value, &'static str> {
     match value.get("ok").and_then(Value::as_bool) {
-        Some(true) if value.get("value").is_some() => Ok(value),
-        Some(false) if value.get("error").and_then(Value::as_str).is_some() => Ok(value),
+        Some(true) if value.get("value").is_some() && value.get("error").is_none() => Ok(value),
+        Some(false)
+            if value.get("error").and_then(Value::as_str).is_some()
+                && value.get("value").is_none() =>
+        {
+            Ok(value)
+        }
         _ => Err("Invalid native plugin result envelope"),
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "windows"))]
-fn plugin_path(directory: &Path, id: &str) -> Result<PathBuf, &'static str> {
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "windows"
+))]
+pub(crate) fn plugin_path(directory: &Path, id: &str) -> Result<PathBuf, &'static str> {
     if !directory.is_absolute() {
         return Err("Native plugin directory must be absolute");
     }
@@ -247,7 +272,12 @@ fn prepared_library(path: &Path) -> Option<std::sync::Arc<libloading::Library>> 
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "windows"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "windows"
+))]
 fn load_call(
     directory: &Path,
     id: &str,
@@ -353,7 +383,8 @@ unsafe extern "C" fn surface_native_prepare_dispatch(
         if plugin.is_null() {
             return error("Missing native plugin argument");
         }
-        let Ok(id) = std::str::from_utf8(std::slice::from_raw_parts(plugin.cast::<u8>(), plugin_len))
+        let Ok(id) =
+            std::str::from_utf8(std::slice::from_raw_parts(plugin.cast::<u8>(), plugin_len))
         else {
             return error("Native plugin arguments must be UTF-8");
         };
@@ -374,7 +405,14 @@ unsafe extern "C" fn surface_native_prepare_dispatch(
         .unwrap_or(std::ptr::null_mut())
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "windows", target_os = "ios", target_os = "tvos")))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "ios",
+    target_os = "tvos"
+)))]
 fn load_call(_: &Path, _: &str, _: &CStr, _: &CStr) -> Result<Value, &'static str> {
     Err("Native plugins are unsupported on this platform")
 }

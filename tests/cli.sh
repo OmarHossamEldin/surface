@@ -5,6 +5,7 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 
 "$sdk" --version
+"$sdk" --nsh-api | python3 -c 'import json,sys; assert json.load(sys.stdin)["protocol"] == {"snapshot":1,"pluginAbi":1,"preview":1,"web":1}'
 "$sdk" --nsh-api | python3 -c 'import json, sys; names = {c["name"] for c in json.load(sys.stdin)["components"]}; assert {"NavStack", "NavPage", "Dialog", "List"} <= names; assert not names & {"Stack", "Screen", "Modal", "VirtualList"}'
 "$sdk" init --native "$work/explicit-native"
 [[ -f "$work/explicit-native/app.php" ]]

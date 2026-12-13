@@ -13,14 +13,22 @@ if (!$surfaceHost || !$surfaceToken || !$surfaceEntry || !$surfacePublic
 }
 
 $surfaceUri = $_SERVER['REQUEST_URI'] ?? '/';
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
-    && hash_equals('/__surface_launch/' . $surfaceToken, $surfaceUri)) {
+    && hash_equals('/__surface_launch/' . $surfaceToken, explode('?', $surfaceUri, 2)[0])) {
+    $target = $_GET['to'] ?? '/';
+    if (!is_string($target) || !str_starts_with($target, '/') || str_starts_with($target, '//')
+        || preg_match('/[\x00-\x20\x7f\\\\]/', $target) || str_starts_with($target, '/__surface_launch/')) {
+        http_response_code(400);
+        exit;
+    }
     header('Cache-Control: no-store');
     header('Referrer-Policy: no-referrer');
     setcookie($surfaceCookie, $surfaceToken, [
         'path' => '/', 'httponly' => true, 'samesite' => 'Strict',
     ]);
-    header('Location: /', true, 303);
+    header('Location: ' . $target, true, 303);
     exit;
 }
 if (!is_string($_COOKIE[$surfaceCookie] ?? null)
@@ -61,5 +69,39 @@ $_SERVER['SCRIPT_FILENAME'] = $surfaceEntry;
 $_SERVER['SCRIPT_NAME'] = substr($surfaceEntry, strlen($surfacePublic));
 $_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'];
 unset($_SERVER['PATH_INFO'], $_SERVER['PATH_TRANSLATED']);
+if (getenv('SURFACE_WEB_SOCKET') && PHP_OS_FAMILY === 'Linux') {
+    function surface_native_call(string $plugin, string $operation, string $payload): string
+    {
+        $request = json_encode([
+            'version' => \Surface\Protocol::WEB,
+            'plugin' => $plugin,
+            'operation' => $operation,
+            'payload' => json_decode($payload, false, 512, JSON_THROW_ON_ERROR),
+        ], JSON_THROW_ON_ERROR) . "\n";
+        if (strlen($request) > 1048576) {
+            throw new LengthException('Web plugin request exceeds 1 MiB.');
+        }
+        $stream = stream_socket_client('unix://' . getenv('SURFACE_WEB_SOCKET'), $errno, $message, 2);
+        if (!$stream) {
+            throw new RuntimeException('Web plugin host is unavailable.');
+        }
+        try {
+            stream_set_timeout($stream, 30);
+            for ($offset = 0; $offset < strlen($request); $offset += $written) {
+                $written = fwrite($stream, substr($request, $offset));
+                if (!$written) {
+                    throw new RuntimeException('Web plugin request interrupted.');
+                }
+            }
+            $response = fgets($stream, 8388609);
+            if (!$response || !str_ends_with($response, "\n")) {
+                throw new RuntimeException('Incomplete or oversized Web plugin response.');
+            }
+            return $response;
+        } finally {
+            fclose($stream);
+        }
+    }
+}
 chdir($surfacePublic);
 require $surfaceEntry;

@@ -57,12 +57,16 @@ fn validate_snapshot(raw: Value) -> Result<Snapshot, String> {
     fn validate(node: &Value, ids: &mut HashSet<String>) -> Result<(), String> {
         let id = node["id"]
             .as_str()
-            .filter(|id| !id.is_empty())
+            .filter(|id| !id.is_empty() && id.trim() == *id && !id.contains('\0'))
             .ok_or("Invalid node ID")?;
         if !ids.insert(id.to_owned()) {
             return Err(format!("Duplicate node ID '{id}'"));
         }
-        if node["type"].as_str().is_none() || !node["props"].is_object() {
+        if node["type"]
+            .as_str()
+            .is_none_or(|name| name.trim().is_empty())
+            || !node["props"].is_object()
+        {
             return Err(format!("Invalid node '{id}'"));
         }
         for child in node["children"].as_array().ok_or("Invalid node children")? {
@@ -131,7 +135,9 @@ impl Php {
                     Some(Value::String(s)) => (1, s.as_str(), 0.0),
                     Some(Value::Bool(false)) => (2, "", 0.0),
                     Some(Value::Bool(true)) => (3, "", 0.0),
-                    Some(Value::Number(n)) if n.is_f64() => (4, "", n.as_f64().ok_or("Invalid event number")?),
+                    Some(Value::Number(n)) if n.is_f64() => {
+                        (4, "", n.as_f64().ok_or("Invalid event number")?)
+                    }
                     Some(_) => (5, encoded.as_deref().unwrap_or_default(), 0.0),
                 };
                 unsafe {
@@ -229,10 +235,16 @@ fn start_runtime(path: PathBuf) -> Result<(Value, Dispatcher, RuntimeWorker), St
             };
             // Renderer replies are private subtrees, never the current app
             // snapshot (and must not replace its pending service requests).
-            if matches!(event.name, "__nsh_render" | "__nsh_release" | "__nsh_callback") {
-                let result = php.render(Some((&event.id, &event.name, event.value.as_ref())))
-                    .and_then(|snapshot| Node::from_json(&snapshot["root"])
-                        .ok_or("Invalid PHP renderer result".into()));
+            if matches!(
+                event.name,
+                "__nsh_render" | "__nsh_release" | "__nsh_callback"
+            ) {
+                let result = php
+                    .render(Some((&event.id, &event.name, event.value.as_ref())))
+                    .and_then(|snapshot| {
+                        Node::from_json(&snapshot["root"])
+                            .ok_or("Invalid PHP renderer result".into())
+                    });
                 let _ = reply.send(result);
                 continue;
             }
@@ -369,7 +381,13 @@ pub extern "system" fn Java_dev_surfacephp_app_SurfaceActivity_startSurface(
 }
 
 fn print_snapshot(snapshot: &Value) -> Result<bool, String> {
-    match writeln!(io::stdout().lock(), "{snapshot}") {
+    let mut output = snapshot.to_string();
+    if let Ok(url) = std::env::var("SURFACE_HYBRID_URL") {
+        if !url.is_empty() {
+            output = output.replace(&url, "[hybrid]");
+        }
+    }
+    match writeln!(io::stdout().lock(), "{output}") {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(false),
         Err(error) => Err(error.to_string()),
@@ -387,6 +405,7 @@ fn command() -> Result<ExitCode, String> {
     let args: Vec<_> = std::env::args_os().collect();
     if args.len() == 2 && args[1] == "--nsh-api" {
         print_snapshot(&serde_json::json!({
+            "protocol": {"snapshot": 1, "pluginAbi": 1, "preview": 1, "web": 1},
             "components": nsh_backend::component_catalog(),
             "services": nsh_backend::SERVICE_NAMES,
             "classes": nsh_backend::class_catalog(),

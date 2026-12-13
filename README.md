@@ -121,9 +121,7 @@ organized as [Wiki pages](docs/wiki/Home.md).
 | Version | Milestone |
 | --- | --- |
 | `0.1.1` | Current installable preview |
-| `0.1.2` | Platform verification |
-| `0.2.0` | Native SDK maturity |
-| `0.3.0` | Advanced Web and hybrid applications |
+| `0.3.0` | In development: native and PHP contracts, Web Mode and hybrid applications |
 | `0.4.0` | Mobile developer experience |
 | `0.8.0` | Private beta |
 | `0.9.0` | Public beta and API stabilization |

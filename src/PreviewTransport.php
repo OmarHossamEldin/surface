@@ -46,7 +46,7 @@ final readonly class PreviewTransport
                     $this->endpoint,
                     [
                         'Content-Type' => 'application/json',
-                        'Surface-Preview-Protocol' => '1',
+                        'Surface-Preview-Protocol' => (string) Protocol::PREVIEW,
                         'Authorization' => 'Bearer ' . $this->token,
                     ],
                     json_encode($payload, JSON_THROW_ON_ERROR),
@@ -64,7 +64,7 @@ final readonly class PreviewTransport
             if (
                 $response->getStatusCode() === 426
                 || $response->hasHeader('Surface-Preview-Protocol')
-                && $response->getHeaderLine('Surface-Preview-Protocol') !== '1'
+                && $response->getHeaderLine('Surface-Preview-Protocol') !== (string) Protocol::PREVIEW
             ) {
                 throw new RuntimeException('Incompatible preview protocol. Update Surface Go and the SDK.');
             }
@@ -98,7 +98,7 @@ final readonly class PreviewTransport
         if ($result->snapshot === null) {
             return null;
         }
-        if (!$result->snapshot instanceof \stdClass || ($result->snapshot->version ?? 1) !== 1) {
+        if (!$result->snapshot instanceof \stdClass || ($result->snapshot->version ?? null) !== Protocol::SNAPSHOT) {
             throw new RuntimeException('Invalid preview snapshot.');
         }
         return $result->snapshot;

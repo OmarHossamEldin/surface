@@ -54,7 +54,9 @@ def main():
                     config = json.loads((project / "surface.web.json").read_text())
                     assert config["framework"] == framework, config
                     with (artifacts / f"{framework}.log").open("w") as app_log:
-                        app = subprocess.Popen([str(SDK), "run", str(project)], env=environment,
+                        bundle = private / framework
+                        subprocess.run([SDK, "build", project, bundle], check=True)
+                        app = subprocess.Popen([bundle / "surface"], env=environment,
                                                stdout=app_log, stderr=subprocess.STDOUT)
 
                         def find_window():
@@ -82,6 +84,14 @@ def main():
                             click(connection, window, *position(
                                 window, artifacts / f"{framework}-{count - 1}.png", "Increment"))
                             print(f"{framework}: {rendered(count)}")
+                        if framework == "laravel":
+                            path = artifacts / "livewire.png"
+                            click(connection, window, *position(window, path, "Advance"))
+                            def updated():
+                                screenshot(window, path)
+                                text = " ".join(row["text"] for row in words(path))
+                                return text if "Livewire: 1" in text and "Count: 2" in text else None
+                            print(wait_until(updated, timeout=15))
                         terminate(app)
                         app = None
                 print("Laravel Blade and Symfony Twig WebView GUI tests passed")

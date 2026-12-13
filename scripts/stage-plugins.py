@@ -23,6 +23,9 @@ def discover(project):
         if not isinstance(surface, dict) or "plugin" not in surface:
             continue
         plugin = surface["plugin"]
+        abi = surface.get("abi", 1)
+        if type(abi) is not int or abi != 1:
+            raise ValueError(f"Unsupported native plugin ABI for {plugin!r}: {abi!r}")
         if not isinstance(plugin, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", plugin):
             raise ValueError(f"Invalid SurfacePHP plugin id: {plugin!r}")
         if plugin in plugins:

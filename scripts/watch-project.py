@@ -82,7 +82,12 @@ def main():
 
     state = None
     environment = os.environ.copy()
-    if not args.deploy and not (project / "surface.web.json").is_file():
+    config = project / "surface.web.json"
+    try:
+        native_ui = not config.is_file() or json.loads(config.read_text()).get("mode") == "hybrid"
+    except (OSError, ValueError, AttributeError):
+        native_ui = False
+    if not args.deploy and native_ui:
         state = tempfile.TemporaryDirectory(prefix="surface-reload-")
         environment["SURFACE_RELOAD_STATE_FILE"] = str(Path(state.name) / "signals.json")
     else:

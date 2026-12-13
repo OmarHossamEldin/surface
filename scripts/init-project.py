@@ -15,7 +15,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", nargs="?")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--mode", choices=("native", "web"))
+    modes.add_argument("--mode", choices=("native", "web", "hybrid"))
+    modes.add_argument("--hybrid", dest="mode", action="store_const", const="hybrid")
     modes.add_argument("--native", dest="mode", action="store_const", const="native")
     modes.add_argument("--web", dest="mode", action="store_const", const="web")
     parser.add_argument("--source")
@@ -26,13 +27,21 @@ def main():
     cli = root / "surface"
     mode = args.mode
     if mode is None:
-        print("1. Native App — PHP components and GPU rendering\n2. Web App — an existing PHP website")
+        print("1. Native App — PHP components and GPU rendering\n2. Web App — an existing PHP website\n3. Hybrid App — native screens and a local PHP website")
         candidate = Path(args.source or args.directory or ".").expanduser()
         existing_web = (candidate / "public/index.php").is_file() or (candidate / "index.php").is_file()
         choice = ask("Application mode", "2" if existing_web else "1")
-        mode = {"1": "native", "2": "web"}.get(choice)
+        mode = {"1": "native", "2": "web", "3": "hybrid"}.get(choice)
         if mode is None:
-            raise ValueError("Choose 1 or 2")
+            raise ValueError("Choose 1, 2 or 3")
+    if mode == "hybrid":
+        import shutil
+        if args.source or args.build_assets or args.title:
+            raise ValueError("Hybrid setup takes a new directory only")
+        destination = Path(args.directory or "my-hybrid-app").expanduser().resolve()
+        subprocess.run([str(cli), "new", str(destination)], check=True)
+        shutil.copytree(root / "templates/hybrid", destination, dirs_exist_ok=True)
+        return
     if mode == "native":
         destination = args.directory or ("my-app" if args.mode else ask("Application directory", "my-app"))
         subprocess.run([str(cli), "new", destination], check=True)

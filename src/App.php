@@ -141,7 +141,7 @@ final class App
 
         $nodes = [];
         $snapshot = [
-            'version' => 1,
+            'version' => Protocol::SNAPSHOT,
             'window' => self::$window,
             'root' => NodeSnapshot::serialize($root, $nodes),
         ];
