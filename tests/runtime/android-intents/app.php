@@ -20,17 +20,21 @@ use Surface\Text;
 $status = new Signal('Ready', key: false);
 $run = static function (NativeRequest $request) use ($status): void {
     $status->value = 'Pending';
-    $request->then(static function ($value) use ($status): void {
-        $status->value = match ($value) {
-            null => 'Cancelled',
-            true => 'Calendar opened',
-            'saved' => 'Saved',
-            'unconfirmed' => 'Editor closed. Save not confirmed.',
-            default => $value['name'] . ' ' . $value['phone'],
-        };
-    }, static function (Throwable $error) use ($status): void {
-        $status->value = $error->getMessage();
-    });
+    $request->then(
+        static function ($value) use ($status): void {
+            $status->value = match ($value) {
+                null => 'Cancelled',
+                true => 'Calendar opened',
+                'saved' => 'Saved',
+                // Some Android editors return the same result for save and cancel.
+                'unconfirmed' => 'Ready',
+                default => $value['name'] . ' ' . $value['phone'],
+            };
+        },
+        static function (Throwable $error) use ($status): void {
+            $status->value = $error->getMessage();
+        },
+    );
 };
 $services = new Signal([], key: false);
 $report = static fn(string $name, string $fallback) => static function ($value, $error) use (
@@ -40,8 +44,8 @@ $report = static fn(string $name, string $fallback) => static function ($value, 
 ): void {
     $services->value = [...$services->value, $name . ': ' . ($error ?? ($value ? 'available' : $fallback))];
 };
-Push::available($report('Push', 'no provider configured'));
-Speech::available($report('Speech', 'no recognition service'));
+Push::available($report('Push', fallback: 'no provider configured'));
+Speech::available($report('Speech', fallback: 'no recognition service'));
 $event = static function () use ($run): void {
     $start = time() + 3600;
     $run(Calendar::add('Surface Meeting', $start, $start + 1800, waitForResult: true));
