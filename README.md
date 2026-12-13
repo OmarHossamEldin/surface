@@ -10,6 +10,10 @@
 <p align="center">
   <a href="https://github.com/SurfacePHP/surface/releases/tag/v0.1.1"><img alt="Private preview 0.1.1" src="https://img.shields.io/badge/preview-0.1.1-444950?style=flat-square&amp;logo=github"></a>
   <img alt="PHP 8.4.1+" src="https://img.shields.io/badge/PHP-8.4.1%2B-777BB4?style=flat-square&amp;logo=php&amp;logoColor=white">
+  <a href="#packagist"><img alt="Packagist installs: not published" src="https://img.shields.io/badge/Packagist%20installs-not%20published-444950?style=flat-square&amp;logo=packagist&amp;logoColor=f28d1a"></a>
+  <!-- Replace the preview badge on publication:
+  <a href="https://packagist.org/packages/surfacephp/surface"><img alt="Packagist downloads" src="https://img.shields.io/packagist/dt/surfacephp/surface?style=flat-square&amp;logo=packagist&amp;logoColor=f28d1a&amp;label=downloads&amp;color=14765e"></a>
+  -->
   <a href="docs/plugins.md"><img alt="33 official plugins" src="https://img.shields.io/badge/plugins-33-14765e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-444950?style=flat-square"></a>
   <a href="#sponsors"><img alt="Sponsor: Layeron" src="https://img.shields.io/badge/Sponsor-Layeron-25272b?style=flat-square&amp;logo=githubsponsors&amp;logoColor=ff91c1"></a>
@@ -24,6 +28,8 @@
 </p>
 
 ## Choose how to build
+
+[![Native UI, a web page and a hybrid screen combining both](resources/branding/modes.png)](resources/branding/modes.figcraft)
 
 | [Native](docs/wiki/Native-API.md) | [Web](docs/wiki/Getting-Started.md) | [Hybrid](docs/wiki/Hybrid.md) |
 | :--- | :--- | :--- |
@@ -48,6 +54,16 @@ Keep the downloaded directory for local updates.
 
 [Windows x64 and macOS ARM64 downloads](https://github.com/SurfacePHP/surface/releases/tag/v0.1.1) · [First application](docs/wiki/Getting-Started.md) · [Build from source](docs/wiki/Development.md)
 
+### Packagist
+
+`surfacephp/surface` is not yet published on Packagist. Once available, add the PHP API to an existing Composer project with:
+
+```sh
+composer require surfacephp/surface
+```
+
+The native runtime and CLI come with the SDK. Projects created with `surface new` already use its PHP API. See [offline plugin installation](docs/plugins.md#offline-installation-in-private-candidate-sdks) for private development builds.
+
 ## Features
 
 - **Native controls** - 118 NSH components with Tailwind classes, themes and native events.
@@ -57,6 +73,8 @@ Keep the downloaded directory for local updates.
 - **Standalone builds** - ship the embedded runtime with your app. Users don't need PHP or Composer.
 
 ## Surface Go
+
+[![PHP code on a computer, native screens on Android and events flowing back](resources/branding/preview.png)](resources/branding/preview.figcraft)
 
 [Surface Go](https://github.com/SurfacePHP/go) previews native apps on Android. Run PHP on your computer, pair by QR code or token, and interact with native controls on your phone. The development client includes all 33 official packages.
 
