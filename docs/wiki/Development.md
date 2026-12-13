@@ -72,20 +72,17 @@ offline installation from the resulting ZIP. Use `surface_go` for Android.
 
 ### Private preview installation
 
-With `gh` authenticated to the private repository, download the current preview
-to an empty directory (Linux x64 example):
+With `gh` authenticated to the private repository, use the [one-line installer](../../README.md#installation).
+From a source checkout, the equivalent command is:
 
 ```sh
-gh release download v0.1.1 -R SurfacePHP/surface -D preview-011 \
-  -p install.sh -p '*linux-x64*' -p release-index.json
-SURFACE_RELEASE_BASE="file://$PWD/preview-011" sh preview-011/install.sh
-export PATH="$HOME/.surfacephp/sdk:$PATH"
+sh installer/install.sh --private
 surface new hello
 surface check hello
 ```
 
-For macOS ARM64 use `*macos-arm64*`. For Windows x64 use Git Bash,
-`*windows-x64*` and `surface.cmd`. Download the next release to another
+Linux and macOS use `~/.local/bin/surface`. For Windows x64 use Git Bash
+and `~/.surfacephp/sdk/surface.cmd`. Download the next release to another
 directory, then set `SURFACE_RELEASE_INDEX` to that directory's absolute
 `file://` URL ending in `/release-index.json` before `surface update`.
 Use `surface update --rollback` to restore the previous installation.

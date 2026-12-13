@@ -30,6 +30,15 @@ else
     fail "A SHA-256 checksum tool is required"
 fi
 
+private=false
+case "${1:-}" in
+    --private)
+        command -v gh >/dev/null 2>&1 || fail "Private previews require GitHub CLI. Run gh auth login first."
+        private=true
+        ;;
+    '') ;;
+    *) fail "Usage: install.sh [--private]" ;;
+esac
 base="${SURFACE_RELEASE_BASE:-https://github.com/surfacephp/surface/releases/latest/download}"
 base="${base%/}"
 case "$base" in
@@ -38,6 +47,10 @@ case "$base" in
     *) fail "Release URLs must use HTTPS" ;;
 esac
 fetch() {
+    if [ "$private" = true ]; then
+        gh release download v0.1.1 -R SurfacePHP/surface -p "${1##*/}" -O "$2"
+        return
+    fi
     curl -fsSL --proto "$protocol" --proto-redir "$protocol" "$1" -o "$2"
 }
 
@@ -100,7 +113,32 @@ case "$system" in
 esac
 [ -f "$sdk/$launcher" ] && [ -f "$sdk/$runtime" ] && [ -f "$sdk/sdk-version" ] || fail "Incomplete SDK archive"
 [ "$(cat "$sdk/sdk-version")" = "$version" ] || fail "SDK version mismatch"
-printf '%s\n' "$base/release-index.json" > "$sdk/release-index-url"
+if [ "$private" = true ]; then
+    fetch "$base/release-index.json" "$temporary/release-index.json"
+    cache="$(mktemp -d "$parent/preview-$version.XXXXXX")"
+    mv "$temporary/sdk.zip" "$cache/surface-sdk-$target.zip"
+    mv "$temporary/release-index.json" "$cache/"
+    printf '%s\n' "$cache/release-index.json" > "$sdk/release-index-url"
+else
+    printf '%s\n' "$base/release-index.json" > "$sdk/release-index-url"
+fi
 [ ! -e "$destination" ] && [ ! -L "$destination" ] || fail "SDK directory already exists"
 mv "$sdk" "$destination"
-printf 'Installed SurfacePHP %s at %s\nAdd this directory to PATH, then run surface --version.\n' "$version" "$destination"
+printf 'Installed SurfacePHP %s at %s\n' "$version" "$destination"
+if [ -z "${SURFACE_INSTALL_DIR:-}" ] && [ "$system" != windows ]; then
+    bin="$HOME/.local/bin"
+    mkdir -p "$bin"
+    # The SDK launcher resolves its resources relative to its own file.
+    wrapper="$temporary/surface"
+    printf '%s\n' '#!/bin/sh' 'exec "$HOME/.surfacephp/sdk/surface" "$@"' > "$wrapper"
+    chmod 755 "$wrapper"
+    if ln "$wrapper" "$bin/surface" 2>/dev/null || cmp -s "$wrapper" "$bin/surface"; then
+        case ":$PATH:" in
+            *":$bin:"*) ;;
+            *) printf 'Add %s to PATH to use surface from any directory.\n' "$bin" ;;
+        esac
+        "$bin/surface" --version
+        exit 0
+    fi
+fi
+printf 'Add %s to PATH, then run surface --version.\n' "$destination"

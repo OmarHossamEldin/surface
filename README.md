@@ -29,7 +29,9 @@
 
 ## Choose how to build
 
-[![Native UI, a web page and a hybrid screen combining both](resources/branding/modes.png)](resources/branding/modes.png)
+[![Plain PHP, Laravel, Symfony and WordPress through SurfacePHP to desktop, tablet and phone](resources/branding/modes.png)](resources/branding/modes.png)
+
+Use plain PHP or bring an existing framework. Laravel and Symfony have been tested on Linux. WordPress compatibility is still unverified.
 
 | [Native](docs/wiki/Native-API.md) | [Web](docs/wiki/Getting-Started.md) | [Hybrid](docs/wiki/Hybrid.md) |
 | :--- | :--- | :--- |
@@ -39,18 +41,13 @@
 
 ## Installation
 
-Sign in to GitHub CLI with access to the private repository. For Linux x64:
+For the private preview, sign in to GitHub CLI with repository access. Run once on Linux x64, macOS ARM64 or Windows x64 (Git Bash):
 
 ```sh
-gh release download v0.1.1 -R SurfacePHP/surface -D surface-sdk \
-  -p install.sh -p install-linux-x64.txt -p surface-sdk-linux-x64.zip -p release-index.json
-SURFACE_RELEASE_BASE="file://$PWD/surface-sdk" sh surface-sdk/install.sh
-export PATH="$HOME/.surfacephp/sdk:$PATH"
-surface --version
+curl -fsSL "$(gh api 'repos/SurfacePHP/surface/contents/installer/install.sh?ref=feat/free-native-plugins' -q .download_url)" | sh -s -- --private
 ```
 
-The installer verifies the archive's SHA-256 checksum. The SDK includes PHP.
-Keep the downloaded directory for local updates.
+The installer detects your platform, verifies SHA-256 and installs the SDK with embedded PHP.
 
 [Windows x64 and macOS ARM64 downloads](https://github.com/SurfacePHP/surface/releases/tag/v0.1.1) · [First application](docs/wiki/Getting-Started.md) · [Build from source](docs/wiki/Development.md)
 
@@ -82,7 +79,7 @@ The native runtime and CLI come with the SDK. Projects created with `surface new
 
 ## Documentation
 
-Editable FigCraft illustrations: [App modes](resources/branding/modes.figcraft) · [Surface Go](resources/branding/preview.figcraft)
+Editable FigCraft illustrations: [PHP to devices](resources/branding/modes.figcraft) · [Surface Go](resources/branding/preview.figcraft). Framework marks via [Simple Icons](https://simpleicons.org/).
 
 | Guide | Topics |
 | :--- | :--- |
