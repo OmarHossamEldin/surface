@@ -29,7 +29,7 @@
 
 ## Choose how to build
 
-[![Native UI, a web page and a hybrid screen combining both](resources/branding/modes.png)](resources/branding/modes.figcraft)
+[![Native UI, a web page and a hybrid screen combining both](resources/branding/modes.png)](resources/branding/modes.png)
 
 | [Native](docs/wiki/Native-API.md) | [Web](docs/wiki/Getting-Started.md) | [Hybrid](docs/wiki/Hybrid.md) |
 | :--- | :--- | :--- |
@@ -74,13 +74,15 @@ The native runtime and CLI come with the SDK. Projects created with `surface new
 
 ## Surface Go
 
-[![PHP code on a computer, native screens on Android and events flowing back](resources/branding/preview.png)](resources/branding/preview.figcraft)
+[![PHP code on a computer, native screens on Android and events flowing back](resources/branding/preview.png)](resources/branding/preview.png)
 
 [Surface Go](https://github.com/SurfacePHP/go) previews native apps on Android. Run PHP on your computer, pair by QR code or token, and interact with native controls on your phone. The development client includes all 33 official packages.
 
 **[Pair an Android device →](docs/wiki/Surface-Go.md)**
 
 ## Documentation
+
+Editable FigCraft illustrations: [App modes](resources/branding/modes.figcraft) · [Surface Go](resources/branding/preview.figcraft)
 
 | Guide | Topics |
 | :--- | :--- |
