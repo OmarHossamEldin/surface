@@ -29,6 +29,18 @@ available. The Hybrid WebView is private; do not depend on cookies surviving
 unmount or restart. Native signals participate in development reload.
 The web backend is a separate PHP process and does not share PHP objects.
 
+## Web Mode verification
+
+Linux WebKitGTK and Android x86_64 WebView ran packaged Laravel Livewire
+and Symfony UX fixtures, including login across restarts, multipart uploads
+and authenticated CSV/PDF downloads. Android's Livewire 3 fixture opts into
+`SURFACE_ANDROID_WEB_ALLOW_EVAL=1` for the Alpine expression evaluator.
+
+[Windows WebView2, macOS WKWebView and iOS Simulator WKWebView](https://github.com/SurfacePHP/surface/actions/runs/49290717079)
+ran a plain PHP form in test hosts. Each submitted twice through the shared
+router and verified JavaScript, CSRF, redirects and session state. PHP ran
+on the CI host. These probes do not establish standalone packaging support.
+
 ## Standalone Linux Web Mode
 
 WebKit stores persistent cookies in an isolated profile under

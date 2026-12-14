@@ -79,7 +79,8 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 
 - [x] Verify Linux Web Mode session restoration, CSRF, Livewire and Symfony UX Live Components, multipart uploads and CSV/PDF downloads.
 - [x] Exercise Laravel Livewire and Symfony UX in Android x86_64 WebView, including persistent login and CSV/PDF exports.
-- [x] Verify plain PHP forms and session redirects in test hosts for Windows WebView2 and macOS WKWebView.
+- [x] Verify plain PHP forms and session redirects in test hosts for Windows WebView2, macOS WKWebView and iOS Simulator WKWebView.
+- [x] Verify native button labels, roles, bounds and navigation through the Android emulator accessibility tree.
 - [x] Add opt-out safe areas, keyboard avoidance and reactive screen measurements.
 - [x] Exercise rotation, keyboard visibility and immersive mode on the Android emulator.
 - [ ] Verify the updated safe areas, status bar and idle timer on iOS.
