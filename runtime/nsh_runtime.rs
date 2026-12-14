@@ -36,14 +36,13 @@ struct WindowConfig {
 }
 
 #[derive(Deserialize)]
-struct Snapshot {
+struct SnapshotHeader {
     version: u32,
     window: WindowConfig,
-    root: Value,
 }
 
-fn validate_snapshot(raw: Value) -> Result<Snapshot, String> {
-    let snapshot: Snapshot = serde_json::from_value(raw).map_err(|e| e.to_string())?;
+fn validate_snapshot(raw: &Value) -> Result<(), String> {
+    let snapshot = SnapshotHeader::deserialize(raw).map_err(|e| e.to_string())?;
     if snapshot.version != 1 {
         return Err(format!("Unsupported snapshot version {}", snapshot.version));
     }
@@ -54,12 +53,12 @@ fn validate_snapshot(raw: Value) -> Result<Snapshot, String> {
     {
         return Err("Invalid window title or dimensions".into());
     }
-    fn validate(node: &Value, ids: &mut HashSet<String>) -> Result<(), String> {
+    fn validate<'a>(node: &'a Value, ids: &mut HashSet<&'a str>) -> Result<(), String> {
         let id = node["id"]
             .as_str()
             .filter(|id| !id.is_empty() && id.trim() == *id && !id.contains('\0'))
             .ok_or("Invalid node ID")?;
-        if !ids.insert(id.to_owned()) {
+        if !ids.insert(id) {
             return Err(format!("Duplicate node ID '{id}'"));
         }
         if node["type"]
@@ -74,8 +73,7 @@ fn validate_snapshot(raw: Value) -> Result<Snapshot, String> {
         }
         Ok(())
     }
-    validate(&snapshot.root, &mut HashSet::new())?;
-    Ok(snapshot)
+    validate(&raw["root"], &mut HashSet::new())
 }
 
 static PHP_SESSION_LOCK: Mutex<()> = Mutex::new(());
@@ -104,7 +102,7 @@ impl Php {
             }
         };
         let path = CString::new(path.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
-        native_plugins::configure();
+        let _ = native_plugins::configure();
         if unsafe { surface_php_start(path.as_ptr()) } == 0 {
             return Err("Failed to start PHP application".into());
         }
@@ -118,7 +116,7 @@ impl Php {
         let result = unsafe { serde_json::from_slice(CStr::from_ptr(raw).to_bytes()) };
         unsafe { surface_php_free(raw) };
         let value: Value = result.map_err(|e| e.to_string())?;
-        validate_snapshot(value.clone())?;
+        validate_snapshot(&value)?;
         Ok(value)
     }
 
@@ -211,7 +209,7 @@ impl RuntimeWorker {
     }
 }
 
-fn start_runtime(path: PathBuf) -> Result<(Value, Dispatcher, RuntimeWorker), String> {
+fn start_runtime(path: PathBuf) -> Result<(Arc<Value>, Dispatcher, RuntimeWorker), String> {
     let (request_tx, request_rx) = mpsc::channel::<Request>();
     let (initial_tx, initial_rx) = mpsc::sync_channel(0);
     let worker = std::thread::spawn(move || {
@@ -225,8 +223,8 @@ fn start_runtime(path: PathBuf) -> Result<(Value, Dispatcher, RuntimeWorker), St
                 return;
             }
         };
-        let mut current = initial.clone();
-        if initial_tx.send(Ok(initial)).is_err() {
+        let mut current = Arc::new(initial);
+        if initial_tx.send(Ok(Arc::clone(&current))).is_err() {
             return;
         }
         for request in request_rx {
@@ -240,7 +238,7 @@ fn start_runtime(path: PathBuf) -> Result<(Value, Dispatcher, RuntimeWorker), St
                 "__nsh_render" | "__nsh_release" | "__nsh_callback"
             ) {
                 let result = php
-                    .render(Some((&event.id, &event.name, event.value.as_ref())))
+                    .render(Some((&event.id, event.name, event.value.as_ref())))
                     .and_then(|snapshot| {
                         Node::from_json(&snapshot["root"])
                             .ok_or("Invalid PHP renderer result".into())
@@ -251,12 +249,12 @@ fn start_runtime(path: PathBuf) -> Result<(Value, Dispatcher, RuntimeWorker), St
             let result = if event.id.is_empty() && event.name == "__tick" {
                 php.tick()
             } else {
-                php.render(Some((&event.id, &event.name, event.value.as_ref())))
+                php.render(Some((&event.id, event.name, event.value.as_ref())))
                     .map(Some)
             };
             let result = result.and_then(|updated| {
                 if let Some(snapshot) = updated {
-                    current = snapshot;
+                    current = Arc::new(snapshot);
                 }
                 node(&current)
             });
@@ -294,19 +292,20 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
         .ok_or("Application directory unavailable")?
         .to_path_buf();
     let (initial, dispatcher, worker) = start_runtime(path)?;
-    let snapshot = validate_snapshot(initial.clone())?;
+    let window = WindowConfig::deserialize(&initial["window"]).map_err(|e| e.to_string())?;
     let root = nsh_backend::root_with_runtime(
         node(&initial)?,
         dispatcher,
         initial["colorScheme"].as_str(),
     );
+    drop(initial);
     let code = platform::run_app(
         platform::AppSource::Rust(root),
         platform::AppOptions {
-            title: snapshot.window.title,
+            title: window.title,
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             app_id: std::env::var("SURFACE_APP_ID").unwrap_or_else(|_| "dev.surfacephp.app".into()),
-            size: (snapshot.window.width, snapshot.window.height),
+            size: (window.width, window.height),
             asset_base: Some(platform::AssetBase::Directory(assets)),
             ..Default::default()
         },
@@ -333,6 +332,7 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
         dispatcher,
         initial["colorScheme"].as_str(),
     );
+    drop(initial);
     nsh_platform_ios::run_app(
         nsh_platform_ios::AppSource::Rust(root),
         nsh_platform_ios::AppOptions {
@@ -369,6 +369,7 @@ pub extern "system" fn Java_dev_surfacephp_app_SurfaceActivity_startSurface(
             dispatcher,
             initial["colorScheme"].as_str(),
         );
+        drop(initial);
         nsh::run_root(handle, root);
         Ok(())
     })();

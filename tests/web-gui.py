@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-from Xlib import X, display
+from Xlib import X, display, protocol
 from gui import SDK, click, position, screenshot, terminate, type_text, verify_runtime, wait_until, words
 
 
@@ -101,6 +101,13 @@ def main():
                 text = visible("submitted", "saved: surface test")
                 assert "submissions: 1" in text, text
                 print("POST + session:", text)
+                # Exercise GTK shutdown rather than terminating WebKit mid-session.
+                window.send_event(protocol.event.ClientMessage(
+                    window=window, client_type=connection.intern_atom("WM_PROTOCOLS"),
+                    data=(32, [connection.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0]),
+                ))
+                connection.flush()
+                assert app.wait(timeout=10) == 0, f"Web Mode exited with {app.returncode}"
                 print("Web Mode GUI integration tests passed")
             finally:
                 if connection:

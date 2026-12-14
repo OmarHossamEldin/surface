@@ -283,9 +283,12 @@ fn window(backend: &Backend, title: &str) -> Result<()> {
         launch_path(&backend.token)
     ))?;
     unsafe {
-        let gtk = Library::new("libgtk-3.so.0")?;
-        let webkit = Library::new("libwebkit2gtk-4.1.so.0")?;
-        let gobject = Library::new("libgobject-2.0.so.0")?;
+        // GTK's main loop can return while WebKit's VBlankMonitor and other
+        // workers are still running. Keep their code mapped until process exit.
+        use std::mem::ManuallyDrop;
+        let gtk = ManuallyDrop::new(Library::new("libgtk-3.so.0")?);
+        let webkit = ManuallyDrop::new(Library::new("libwebkit2gtk-4.1.so.0")?);
+        let gobject = ManuallyDrop::new(Library::new("libgobject-2.0.so.0")?);
         let init: unsafe extern "C" fn(Ptr, Ptr) -> c_int = symbol(&gtk, b"gtk_init_check")?;
         if init(std::ptr::null_mut(), std::ptr::null_mut()) == 0 {
             return Err("GTK display unavailable (use --check for headless checks)".into());

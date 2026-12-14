@@ -30,14 +30,13 @@ struct Request {
 
 impl Bridge {
     pub fn start(allowed: BTreeSet<String>) -> Result<Self> {
-        let directory =
-            PathBuf::from(env::var_os("SURFACE_PLUGIN_DIR").ok_or("Missing plugin directory")?);
+        let directory = native_plugins::configure().ok_or("Missing plugin directory")?;
         for route in &allowed {
             let (id, op) = route.split_once('.').ok_or("Expected plugin.operation")?;
             if !native_plugins::valid_id(id) || !native_plugins::valid_operation(op) {
                 return Err(format!("Invalid Web Mode operation: {route}").into());
             }
-            native_plugins::plugin_path(&directory, id)?;
+            native_plugins::plugin_path(directory, id)?;
         }
         let dir = env::temp_dir().join(format!("surface-{}", &random_token()?[..24]));
         fs::DirBuilder::new().mode(0o700).create(&dir)?;
@@ -49,7 +48,7 @@ impl Bridge {
             .name("surface-web-plugins".into())
             .spawn(move || {
                 for stream in listener.incoming().flatten() {
-                    let _ = serve(stream, &allowed, &directory);
+                    let _ = serve(stream, &allowed, directory);
                 }
             })?;
         Ok(bridge)

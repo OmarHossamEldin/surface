@@ -8,8 +8,10 @@ use std::{
 
 static PLUGIN_DIRECTORY: OnceLock<Option<PathBuf>> = OnceLock::new();
 
-pub(crate) fn configure() {
-    PLUGIN_DIRECTORY.get_or_init(|| std::env::var_os("SURFACE_PLUGIN_DIR").map(PathBuf::from));
+pub(crate) fn configure() -> Option<&'static Path> {
+    PLUGIN_DIRECTORY
+        .get_or_init(|| std::env::var_os("SURFACE_PLUGIN_DIR").map(PathBuf::from))
+        .as_deref()
 }
 
 fn error(message: &str) -> Value {

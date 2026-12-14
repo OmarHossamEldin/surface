@@ -135,7 +135,10 @@ project_app_id() {
     else
         local digest
         digest="$(printf '%s' "$1" | sha256sum)"
-        printf 'dev.surfacephp.%s\n' "${digest:0:32}"
+        # GApplication rejects a component starting with a digit.
+        digest="${digest:0:32}"
+        if [[ "$digest" == [0-9]* ]]; then digest="app$digest"; fi
+        printf 'dev.surfacephp.%s\n' "$digest"
     fi
 }
 

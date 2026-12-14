@@ -21,6 +21,7 @@ if "$sdk" new "$work/project"; then
 fi
 "$sdk" check "$work/project" | grep -F 'Count: 2'
 "$sdk" build "$work/project" "$work/bundle"
+grep -Eq '^dev\.surfacephp\.[a-z][a-z0-9]*$' "$work/bundle/app-id"
 if [[ "${SURFACE_TEST_CORE:-0}" == 1 ]]; then
     LD_LIBRARY_PATH="$work/bundle/lib" python3 "$(dirname "$0")/native-features.py" "$work/bundle/surface.bin"
     [[ -z "$(find "$work/bundle/lib" -name 'libsurface_plugin_*.so' -print -quit)" ]]

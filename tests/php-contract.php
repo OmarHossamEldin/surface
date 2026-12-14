@@ -20,9 +20,13 @@ foreach (glob(dirname(__DIR__) . '/src/*.php') as $file) {
     foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
         // PHP 8.4 omits asymmetric setter visibility from getModifierNames().
         $modifiers = Reflection::getModifierNames($property->getModifiers());
-        $setter = $property->isProtectedSet() ? 'protected(set)' : ($property->isPrivateSet() ? 'private(set)' : null);
-        if ($setter !== null && !in_array($setter, $modifiers, true)) {
-            array_splice($modifiers, 1, 0, [$setter]);
+        $setter = match (true) {
+            $property->isProtectedSet() => 'protected(set)',
+            $property->isPrivateSet() => 'private(set)',
+            default => null,
+        };
+        if ($setter !== null && !in_array($setter, $modifiers, strict: true)) {
+            array_splice($modifiers, offset: 1, length: 0, replacement: [$setter]);
         }
         $api[$name . '::$' . $property->getName()] = [...$modifiers, (string) $property->getType()];
     }
