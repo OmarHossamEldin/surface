@@ -1,4 +1,4 @@
-# Hybrid and Web Mode — 0.3.0 development builds
+# Hybrid and Web Mode — 0.4.0 development builds
 
 Linux x64 supports a native PHP shell and a local PHP website in one window.
 Use GTK 4 with WebKitGTK 6.0 for Hybrid. Standalone Web Mode uses GTK 3 and
@@ -25,9 +25,23 @@ Hybrid::view('cart', '/cart?step=1', actions: [
 
 On the trusted local page, `window.nsh.postMessage('done')` invokes the
 named callback. Other messages are ignored. Keep native back navigation
-available. The WebView is private; do not depend on cookies surviving
+available. The Hybrid WebView is private; do not depend on cookies surviving
 unmount or restart. Native signals participate in development reload.
 The web backend is a separate PHP process and does not share PHP objects.
+
+## Standalone Linux Web Mode
+
+WebKit stores persistent cookies in an isolated profile under
+`$XDG_DATA_HOME/surfacephp/web` (default `~/.local/share/surfacephp/web`).
+The profile key is the canonical project path, so moving a bundle starts a
+fresh profile. Session-only cookies still expire on close. To stay signed in,
+the framework must issue a persistent cookie and retain its server-side session.
+The private launch cookie is renewed on every start. The loopback port can
+change; do not rely on origin-bound local storage surviving a restart.
+
+The Linux PHP web server allows up to 64 MiB per uploaded file and 72 MiB
+per POST including multipart overhead. Framework limits may be lower.
+Use `Content-Disposition: attachment` for generated downloads.
 
 ## Server-side plugins
 

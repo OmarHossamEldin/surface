@@ -18,11 +18,18 @@ mkdir -p "$stage"/{assets,classes,dex,lib}
 python3 "$here/stage-project.py" "$project" "$output" "$stage" "$SURFACE_ANDROID_APP_ID" "$SURFACE_ANDROID_LABEL"
 cp "${SURFACE_ANDROID_WEB_ROUTER:-$root/runtime/web-router.php}" "$stage/assets/web-router.php"
 cp "$here/router.php" "$stage/assets/router.php"
+if [[ "${SURFACE_ANDROID_WEB_ALLOW_EVAL:-0}" == 1 ]]; then
+    # Livewire 3's bundled Alpine compiles directive expressions at runtime.
+    sed -i "s/script-src 'self' 'unsafe-inline'/script-src 'self' 'unsafe-inline' 'unsafe-eval'/" "$stage/assets/router.php"
+fi
 abis=("$@")
 if [[ ${#abis[@]} -eq 0 ]]; then abis=(arm64-v8a x86_64); fi
 for abi in "${abis[@]}"; do
     case "$abi" in arm64-v8a|x86_64) ;; *) echo "Unsupported ABI: $abi" >&2; exit 1;; esac
     binary="$cli_root/$abi/install/lib/libsurface_php_cli.so"
+    for license in "$cli_root/$abi/install/licenses/"*.txt; do
+        if [[ -f "$license" ]]; then cp "$license" "$stage/assets/"; fi
+    done
     ANDROID_NDK_HOME="$ndk" python3 "${SURFACE_ANDROID_WEB_VERIFY:-$root/platform/android/verify-php-symbols.py}" "$abi" "$binary"
     install -Dm755 "$binary" "$stage/lib/$abi/libsurface_php_cli.so"
     "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$stage/lib/$abi/libsurface_php_cli.so"

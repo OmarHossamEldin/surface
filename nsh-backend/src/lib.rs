@@ -269,6 +269,7 @@ pub fn render_with_events(node: &Node, sink: &EventSink) -> AnyElement {
             let sink = sink.clone();
             nsh_base::button()
                 .key(key)
+                .accessibility_label(node.text.clone().map(SharedString::from))
                 .disabled(disabled)
                 .app_class(class.or_else(|| Some("bg-blue-600 text-white rounded-md px-4 py-2 hover:bg-blue-700 disabled:opacity-50".into())))
                 .children(kids)
@@ -725,8 +726,10 @@ fn render_stable_node(sig: nsh_core::element::ReadSignal<Node>, sink: &EventSink
             let disabled = sig.clone();
             let label = sig.clone();
             let kids_empty = sig.clone();
+            let caption = sig.clone();
             let default_class = "bg-blue-600 text-white rounded-md px-4 py-2 hover:bg-blue-700 disabled:opacity-50";
             nsh_base::button()
+                .accessibility_label(Prop::bind(move || caption.with(|n| n.text.clone().map(SharedString::from))))
                 .disabled(move || disabled_sig(&disabled))
                 .app_class(move || class.with(|n| classes(n)).or_else(|| Some(default_class.into())))
                 .children([stable_children(&sig, &sink)])

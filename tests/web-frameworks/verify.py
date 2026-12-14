@@ -51,11 +51,21 @@ def verify(framework, heading):
 
             _, page = request('/')
             assert heading in page and 'Count: 0' in page, page
-            fields = {}
-            if framework == 'laravel':
-                match = re.search(r'name="_token"\s+value="([^"]+)"', page)
-                assert match, 'Missing Blade CSRF token'
-                fields['_token'] = match.group(1)
+            match = re.search(r'name="_token"\s+value="([^"]+)"', page)
+            assert match, 'Missing CSRF token'
+            fields = {'_token': match.group(1)}
+            for path, body, status in [
+                ('/increment', b'_token=invalid', 419 if framework == 'laravel' else 403),
+                ('/login', urllib.parse.urlencode({**fields, 'pin': 'wrong'}).encode(), 403),
+                ('/export', None, 403),
+                ('/report', None, 403),
+            ]:
+                try:
+                    client.open(base + path, data=body, timeout=15)
+                except urllib.error.HTTPError as error:
+                    assert error.code == status, (path, error.code)
+                else:
+                    raise AssertionError(f'Unexpected access to {path}')
             url, page = request('/increment', urllib.parse.urlencode(fields).encode())
             assert url == base + '/' and 'Count: 1' in page, page
             assert len(cookies), 'No session cookie'

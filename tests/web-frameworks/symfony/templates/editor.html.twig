@@ -1,0 +1,6 @@
+<form {{ attributes }} method="post" data-action="live#action:prevent" data-live-action-param="save">
+    <label for="draft">Draft</label>
+    <input name="draft" id="draft" data-model="debounce(150)|draft" value="{{ draft }}">
+    <button type="submit">Save</button>
+    <output>Preview: {{ draft }}</output>
+</form>

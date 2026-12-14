@@ -2,5 +2,25 @@
 <html lang="en"><head><title>Surface Symfony</title></head><body>
 <h1>Symfony Twig fixture</h1>
 <p id="count">Count: {{ count }}</p>
-<form method="post" action="/increment"><button>Increment</button></form>
+<form method="post" action="/increment"><input type="hidden" name="_token" value="{{ csrf_token('fixture') }}"><button>Increment</button></form>
+<form method="post" action="/login"><input type="hidden" name="_token" value="{{ csrf_token('fixture') }}">
+    <label for="pin">Passcode</label>
+    <input id="pin" name="pin" type="password" autocomplete="current-password" required>
+    <button>Login</button>
+</form>
+<p>User: {{ app.session.get('user', 'Guest') }} Saved: {{ app.session.get('saved') }}</p>
+{{ component('Editor') }}
+<script type="importmap">{"imports":{"@hotwired/stimulus":"/stimulus.js"}}</script>
+<script type="module">
+import { Application } from '@hotwired/stimulus';
+import Live from '/live.js';
+Application.start().register('live', Live);
+</script>
+<form method="post" action="/upload" enctype="multipart/form-data">
+    <input type="hidden" name="_token" value="{{ csrf_token('fixture') }}">
+    <label for="document">Document</label><input id="document" name="document" type="file" required>
+    <button>Upload</button>
+</form>
+<p><a href="/export">Export</a></p>
+<p><a href="/report">Report</a></p>
 </body></html>

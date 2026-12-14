@@ -76,6 +76,28 @@ if [[ -n "$data" && -n "${SURFACE_GO_TEST_APK:-}" ]]; then
     done
 fi
 case "${1:-counter}" in
+    accessibility)
+        python3 "$root/tests/android-accessibility.py" "$serial" "$port" "${2:?Pass the Window APK}"
+        ;;
+    web-app)
+        python3 "$root/tests/android-web.py" "$serial" "$port" "${2:?Pass the Web Mode APK}" "$work" "${3:-symfony}"
+        ;;
+    web-probe)
+        device=(adb -P "$port" -s "$serial")
+        "${device[@]}" install -r "${2:?Pass the web probe APK}"
+        "${device[@]}" logcat -c
+        "${device[@]}" shell am start -W -n dev.surfacephp.webprobe/.ProbeActivity
+        timeout 30 "${device[@]}" logcat -m 1 -e 'PROBE (PASS|FAIL)' -s SurfaceWebProbe > "$work/web-probe.log"
+        grep 'PROBE PASS' "$work/web-probe.log"
+        for attempt in {1..20}; do
+            "${device[@]}" exec-out screencap -p > "$work/web-probe.png"
+            if tesseract "$work/web-probe.png" stdout --psm 11 2>/dev/null | grep -i '8.5.12'; then
+                exit 0
+            fi
+            sleep 0.5
+        done
+        exit 1
+        ;;
     checks)
         python3 "$root/tests/android-checks.py" "${2:?Pass the checks APK}" "$work/fixture.apk"
         ;;

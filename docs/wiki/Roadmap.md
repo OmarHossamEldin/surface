@@ -77,6 +77,8 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 
 ## 0.4.0 — Mobile developer experience
 
+- [x] Verify Linux Web Mode session restoration, CSRF, Livewire and Symfony UX Live Components, multipart uploads and CSV/PDF downloads.
+
 - [x] Add opt-out safe areas, keyboard avoidance and reactive screen measurements.
 - [x] Exercise rotation, keyboard visibility and immersive mode on the Android emulator.
 - [ ] Verify the updated safe areas, status bar and idle timer on iOS.

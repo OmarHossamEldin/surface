@@ -96,6 +96,7 @@ fn start_backend(project: &Path, config: &Config) -> Result<Backend> {
         };
         command
             .arg("-n")
+            .args(["-d", "upload_max_filesize=64M", "-d", "post_max_size=72M"])
             .arg("-S")
             .arg(&host)
             .arg("-t")
@@ -275,7 +276,67 @@ unsafe fn symbol<T: Copy>(library: &Library, name: &[u8]) -> Result<T> {
     Ok(*library.get::<T>(name)?)
 }
 
-fn window(backend: &Backend, title: &str) -> Result<()> {
+// Loopback cookies are not scoped to a port. Never share a cookie jar
+// between applications, even if they have the same title or cookie name.
+unsafe fn web_context(webkit: &Library, gobject: &Library, project: &Path) -> Result<Ptr> {
+    #[cfg(unix)]
+    use std::os::unix::fs::DirBuilderExt;
+    let data = env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+        .ok_or("missing application data directory")?;
+    let digest: unsafe extern "C" fn(c_int, *const u8, isize) -> *mut c_char =
+        symbol(gobject, b"g_compute_checksum_for_data")?;
+    let free: unsafe extern "C" fn(*mut c_char) = symbol(gobject, b"g_free")?;
+    let path = project.as_os_str().as_encoded_bytes();
+    let hash = digest(2, path.as_ptr(), path.len() as isize); // G_CHECKSUM_SHA256
+    if hash.is_null() {
+        return Err("cannot identify WebKit profile".into());
+    }
+    let profile = data
+        .join("surfacephp/web")
+        .join(CStr::from_ptr(hash).to_string_lossy().as_ref());
+    free(hash);
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    builder.recursive(true).create(&profile)?;
+    let base = CString::new(profile.as_os_str().as_encoded_bytes())?;
+    let cache = CString::new(profile.join("cache").as_os_str().as_encoded_bytes())?;
+    let cookies = CString::new(
+        profile
+            .join("cookies.sqlite")
+            .as_os_str()
+            .as_encoded_bytes(),
+    )?;
+    let manager: unsafe extern "C" fn(*const c_char, ...) -> Ptr =
+        symbol(webkit, b"webkit_website_data_manager_new")?;
+    let create: GetPtr = symbol(webkit, b"webkit_web_context_new_with_website_data_manager")?;
+    let cookie_manager: GetPtr = symbol(webkit, b"webkit_web_context_get_cookie_manager")?;
+    let persist: unsafe extern "C" fn(Ptr, *const c_char, c_int) =
+        symbol(webkit, b"webkit_cookie_manager_set_persistent_storage")?;
+    let unref: unsafe extern "C" fn(Ptr) = symbol(gobject, b"g_object_unref")?;
+    let store = manager(
+        c"base-data-directory".as_ptr(),
+        base.as_ptr(),
+        c"base-cache-directory".as_ptr(),
+        cache.as_ptr(),
+        std::ptr::null::<c_char>(),
+    );
+    if store.is_null() {
+        return Err("cannot create WebKit storage".into());
+    }
+    let context = create(store);
+    unref(store);
+    if context.is_null() {
+        return Err("cannot create WebKit context".into());
+    }
+    persist(cookie_manager(context), cookies.as_ptr(), 1); // WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE
+    Ok(context)
+}
+
+fn window(backend: &Backend, title: &str, project: &Path) -> Result<()> {
     let title = CString::new(title)?;
     let url = CString::new(format!(
         "http://{}{}",
@@ -298,8 +359,6 @@ fn window(backend: &Backend, title: &str) -> Result<()> {
             symbol(&gtk, b"gtk_window_set_title")?;
         let set_size: unsafe extern "C" fn(Ptr, c_int, c_int) =
             symbol(&gtk, b"gtk_window_set_default_size")?;
-        let new_context: unsafe extern "C" fn() -> Ptr =
-            symbol(&webkit, b"webkit_web_context_new_ephemeral")?;
         let new_view: GetPtr = symbol(&webkit, b"webkit_web_view_new_with_context")?;
         let unref: unsafe extern "C" fn(Ptr) = symbol(&gobject, b"g_object_unref")?;
         let load: unsafe extern "C" fn(Ptr, *const c_char) =
@@ -327,10 +386,7 @@ fn window(backend: &Backend, title: &str) -> Result<()> {
             ignore: symbol(&webkit, b"webkit_policy_decision_ignore")?,
         };
         let window = new_window(0);
-        let context = new_context();
-        if context.is_null() {
-            return Err("could not create ephemeral WebKit context".into());
-        }
+        let context = web_context(&webkit, &gobject, project)?;
         let view = new_view(context);
         unref(context);
         if window.is_null() || view.is_null() {
@@ -407,7 +463,7 @@ fn run() -> Result<()> {
     if headless {
         check(&backend)
     } else {
-        window(&backend, &config.title)
+        window(&backend, &config.title, &project)
     }
 }
 

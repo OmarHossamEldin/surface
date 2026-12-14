@@ -14,16 +14,22 @@ PHP's bundled server is a **development server**, single-threaded by default. It
 
 ## Extension work
 
-The existing embed build deliberately excludes most optional extensions. Laravel generally requires ctype, curl, DOM, fileinfo, filter, hash, mbstring, OpenSSL, PCRE, PDO, session, tokenizer and XML; Symfony requirements vary by installed packages (often ctype, iconv or polyfill, PCRE, session, XML). Composer platform requirements of the actual bundled app are authoritative. SQLite requires `pdo_sqlite`/`sqlite3`; never silently depend on Android's private SQLite library. Additional ABI-specific builds are needed for libxml2, SQLite, OpenSSL, libcurl and potentially oniguruma, ICU/intl, iconv or zlib. Do not use host pkg-config results or unsupported private Bionic libraries. mbstring here uses bundled libmbfl with mbregex disabled (no oniguruma).
+Composer platform requirements of the bundled app are authoritative. SQLite requires `pdo_sqlite`/`sqlite3`; never depend on Android's private SQLite library. Applications using SQLite, libcurl, ICU/intl, iconv or zlib need additional ABI-specific builds. Do not use host pkg-config results or unsupported private Bionic libraries.
 
 ## Isolated CLI build
+
+Dynamic JavaScript evaluation is blocked by default. For Livewire 3 with the
+standard Alpine evaluator, set `SURFACE_ANDROID_WEB_ALLOW_EVAL=1` when running
+`build-apk.sh`. This adds `'unsafe-eval'` to the script policy for the whole app.
 
 ```sh
 ANDROID_NDK_HOME=/path/to/android-ndk-r25c bash platform/android/web/build-cli.sh x86_64
 ANDROID_NDK_HOME=/path/to/android-ndk-r25c bash platform/android/web/build-cli.sh arm64-v8a
 ```
 
-Uses the same pinned PHP 8.5.12 archive and API 33 compiler as `../build-php.sh`, reuses the existing Bionic workarounds, but enables CLI, sessions, mbstring, fileinfo and PDO. Output defaults to `${TMPDIR:-/tmp/opencode}/surfacephp-web-php/<ABI>/install/lib/libsurface_php_cli.so`; override `ANDROID_PHP_WORK` for a separate build. This is a minimal HTTP proof, not yet a complete Laravel/Symfony extension bundle.
+Uses the same pinned PHP 8.5.12 archive and API 33 compiler as `../build-php.sh`, reuses the existing Bionic workarounds, and enables CLI, sessions, mbstring with mbregex, fileinfo, PDO, DOM, XML and OpenSSL. The script verifies and statically builds OpenSSL 3.5.10, libxml2 2.15.4 and Oniguruma 6.9.10. Set `OPENSSL_SOURCE_ARCHIVE`, `LIBXML_SOURCE_ARCHIVE` and `ONIG_SOURCE_ARCHIVE` for offline sources. Output defaults to `${TMPDIR:-/tmp/opencode}/surfacephp-web-php/<ABI>/install/lib/libsurface_php_cli.so`; override `ANDROID_PHP_WORK` for a separate build.
+
+Android Web Mode flushes persistent cookies on navigation and stop, and clears session-only cookies at process startup. File input uses the Android document picker. The PHP limits are 64 MiB per file and 72 MiB per POST. Use repeatable same-origin GET routes for downloads: the user chooses a destination and the host fetches the content again with the app cookies and redirects disabled. One-shot URLs, POST responses and blob downloads are not supported.
 
 ### Verified compile/package evidence (2026-12-03)
 
@@ -76,4 +82,4 @@ adb -P 5038 -s emulator-5560 logcat -d -s SurfaceWeb
 ```
 
 3. Real WebView screenshot showed CSS and `Frontend JavaScript ready`, `Saved: none`, `Submissions: 0`. Entered form value by emulator input and submitted twice; screenshot showed `Saved: second`, `Submissions: 2`. After force-stop and updated APK with the shared hardened router + local-only CSP, page still showed session data (`Saved: second`, `Submissions: 2`). Third actual WebView POST succeeded under the hardened policy (`Saved: hardening`, `Submissions: 3`), confirming form CSRF, cookie/session, 303 redirect and JS. Screenshot: `/tmp/opencode/surface-web-fixture-final-post.png`.
-4. `adb -P 5038 -s emulator-5560 shell am force-stop dev.surfacephp.webfixture` removed both app and PHP child from `ps -A`. Probe also stopped. ARM64 is compile/package verified only; Android Laravel/Symfony support remains unverified pending extension builds and framework-specific state setup.
+4. `adb -P 5038 -s emulator-5560 shell am force-stop dev.surfacephp.webfixture` removed both app and PHP child from `ps -A`. Probe also stopped. See `tests/web-frameworks/README.md` for the separate x86_64 framework acceptance tests.
