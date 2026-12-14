@@ -290,6 +290,23 @@ def main():
                             return window
                 return None
 
+            if os.environ.get("SURFACE_CONTRACTS_ONLY") == "1":
+                catalog = private / "catalog.json"
+                catalog.write_bytes(subprocess.check_output([runtime or SDK, "--nsh-api"]))
+                environment.update(SURFACE_DATA_DIR=str(artifacts), SURFACE_CATALOG=str(catalog))
+                report = artifacts / "contracts.jsonl"
+                report.unlink(missing_ok=True)
+                app = launch(ROOT / "tests/runtime/native-contract/app.php")
+                def finished():
+                    if app.poll() is not None:
+                        raise RuntimeError(f"Native probe exited: {app.returncode}")
+                    return report.exists() and '["complete",true,null]' in report.read_text()
+                wait_until(finished, timeout=40)
+                results = [json.loads(line) for line in report.read_text().splitlines()][:-1]
+                failures = [row for row in results if not row[1]]
+                assert not failures, failures
+                print(f"{len(results)} native calls passed ({len(set(row[0] for row in results))} distinct checks)")
+                return
             if os.environ.get("SURFACE_PLUGINS_ONLY") == "1":
                 environment["SURFACE_DATA_DIR"] = str(artifacts)
                 report = artifacts / "results.jsonl"

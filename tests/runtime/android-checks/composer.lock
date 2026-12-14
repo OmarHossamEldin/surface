@@ -4,15 +4,15 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "626b3ca32bd03e4276a8332b9bae2a4b",
+    "content-hash": "d348eae0a206b76aa4f1f3de9972207b",
     "packages": [
         {
             "name": "surfacephp/background-tasks",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/background-tasks",
-                "reference": "4d5d0e49a59a3a4cd0e3812bc8f103f1b9010974"
+                "reference": "73dd0c78e00782be3bf890d1ecdc7fdc0bce04b8"
             },
             "require": {
                 "php": "^8.4",
@@ -51,7 +51,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/biometrics",
-                "reference": "d282c46697d9709a45ba4a4202b388416e9a03cc"
+                "reference": "ef5a0de83f3bad6a095e9e317149287cafb7b891"
             },
             "require": {
                 "php": "^8.4",
@@ -91,11 +91,11 @@
         },
         {
             "name": "surfacephp/ble",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/ble",
-                "reference": "84129c2118e33f6b5a06fe5c2f1e568625d47aee"
+                "reference": "d5fa54ca53dbd3d9ae46c949abfb36dc29d1ccd4"
             },
             "require": {
                 "php": "^8.4",
@@ -134,11 +134,11 @@
         },
         {
             "name": "surfacephp/camera",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/camera",
-                "reference": "9e049266940de72dd3b0179dfb2a6fafb30c0aca"
+                "reference": "0b76d9987eb33429b80bba9421d54d6c9e68b939"
             },
             "require": {
                 "php": "^8.4",
@@ -182,11 +182,11 @@
         },
         {
             "name": "surfacephp/force-update",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/force-update",
-                "reference": "4d0f37c86f6130230f91b72630f1660567fa5679"
+                "reference": "f5c31dbcf4fd80b91e570b00c6cc6c8429764f74"
             },
             "require": {
                 "php": "^8.4",
@@ -223,7 +223,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/haptics",
-                "reference": "4847d7d733e20bcdd8546cfb5e3616d2e1792555"
+                "reference": "1f7d9c970cc1230ebba35461297a759213263b2c"
             },
             "require": {
                 "php": "^8.4",
@@ -258,11 +258,11 @@
         },
         {
             "name": "surfacephp/location",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/location",
-                "reference": "6eb84607e2b9d62b777b79348b89c2d42adbc471"
+                "reference": "b9ab25ba093decb01bb26ceea36026c4be89165c"
             },
             "require": {
                 "php": "^8.4",
@@ -298,11 +298,11 @@
         },
         {
             "name": "surfacephp/native-maps",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/native-maps",
-                "reference": "d2bf9eebfcba6685185d3f6573f5fb40753f324b"
+                "reference": "b39f1de20156a6cbfd4419066287d10e9f284891"
             },
             "require": {
                 "php": "^8.4",
@@ -335,11 +335,11 @@
         },
         {
             "name": "surfacephp/nfc",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/nfc",
-                "reference": "009a661d21f2c1fa8114890d5baad8f7a2d42c05"
+                "reference": "d2d38fc01d9729ff271271f050ea9fabbcb99739"
             },
             "require": {
                 "php": "^8.4",
@@ -377,11 +377,11 @@
         },
         {
             "name": "surfacephp/permissions",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/permissions",
-                "reference": "98ac0b89f8d7a638af5c2fd44378a8d42aede412"
+                "reference": "860c2699d09ded4538a8d73068dcf24f9f1a7cc4"
             },
             "require": {
                 "php": "^8.4",
@@ -414,11 +414,11 @@
         },
         {
             "name": "surfacephp/qr-scanner",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/qr-scanner",
-                "reference": "c4a44770d90d0a49a9e5e86ccc5d27e312675243"
+                "reference": "9820ef6fca60a2c27ba51176596d805dc8a76f85"
             },
             "require": {
                 "php": "^8.4",
@@ -463,7 +463,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/share",
-                "reference": "3a95112f7c5f332480a5ebb08e95481afa50341d"
+                "reference": "54d5293bda27d35e38a4961bcda62dd7b616b5f7"
             },
             "require": {
                 "php": "^8.4",
@@ -496,11 +496,11 @@
         },
         {
             "name": "surfacephp/shortcuts",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/shortcuts",
-                "reference": "eb87e3d9c60c1d5b39c543ceb290565357e60a2c"
+                "reference": "7e26c1c14feaa0f75b210ee1b6a9a81449da7400"
             },
             "require": {
                 "php": "^8.4",

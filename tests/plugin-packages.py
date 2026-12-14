@@ -31,7 +31,7 @@ for slug, package in packages.items():
     installed = go / "vendor/surfacephp" / slug
     assert package["name"] == "surfacephp/" + slug and package["license"] == "MIT", slug
     assert (source / "LICENSE").is_file() and (source / "README.md").is_file(), slug
-    for folder in ("src", "android"):
+    for folder in ("src", "android", "native/apple-mobile"):
         assert files(source, folder) == files(installed, folder), f"Stale Surface Go copy: {slug}/{folder}"
     for path in (source / "src").rglob("*.php"):
         for plugin, operation in re.findall(r"Native::(?:call|request)\(\s*'([^']+)',\s*'([^']+)'", path.read_text()):
@@ -47,6 +47,8 @@ assert features == {"speech", "photos", "files", "push", "editor", "rich-editor"
                     "math", "highlight", "charts", "emoji-picker"}, features
 plugins = discover(go)
 assert len(plugins) == 23, plugins.keys()
+apple = subprocess.check_output([sys.executable, root / "platform/apple/plugins/select.py", go], text=True)
+assert {line.split("=", 1)[0] for line in apple.splitlines()} == set(plugins)
 assert {"background_tasks", "ble", "calendar", "contacts", "force_update", "native_maps",
         "nfc", "screenshots", "shortcuts", "text_to_speech"} <= plugins.keys()
 with tempfile.TemporaryDirectory() as work:

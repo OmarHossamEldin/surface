@@ -2,40 +2,48 @@
     "name": "surfacephp/android-checks",
     "type": "project",
     "repositories": [
-        {"type": "path", "url": "../../../plugins/*", "options": {
-            "symlink": false,
-            "versions": {
-                "surfacephp/camera": "0.1.0",
-                "surfacephp/permissions": "0.1.0",
-                "surfacephp/biometrics": "0.1.0",
-                "surfacephp/location": "0.1.0",
-                "surfacephp/haptics": "0.1.0",
-                "surfacephp/qr-scanner": "0.1.0",
-                "surfacephp/share": "0.1.0",
-                "surfacephp/native-maps": "0.1.0",
-                "surfacephp/force-update": "0.1.0",
-                "surfacephp/shortcuts": "0.1.0",
-                "surfacephp/background-tasks": "0.1.0",
-                "surfacephp/ble": "0.1.0",
-                "surfacephp/nfc": "0.1.0"
+        {
+            "type": "path",
+            "url": "../../../plugins/*",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "surfacephp/camera": "0.2.0",
+                    "surfacephp/permissions": "0.2.0",
+                    "surfacephp/biometrics": "0.1.0",
+                    "surfacephp/location": "0.2.0",
+                    "surfacephp/haptics": "0.1.0",
+                    "surfacephp/qr-scanner": "0.2.0",
+                    "surfacephp/share": "0.1.0",
+                    "surfacephp/native-maps": "0.2.0",
+                    "surfacephp/force-update": "0.2.0",
+                    "surfacephp/shortcuts": "0.2.0",
+                    "surfacephp/background-tasks": "0.2.0",
+                    "surfacephp/ble": "0.2.0",
+                    "surfacephp/nfc": "0.2.0"
+                }
             }
-        }},
-        {"packagist.org": false}
+        },
+        {
+            "packagist.org": false
+        }
     ],
     "require": {
-        "surfacephp/camera": "0.1.0",
-        "surfacephp/permissions": "0.1.0",
+        "surfacephp/camera": "0.2.0",
+        "surfacephp/permissions": "0.2.0",
         "surfacephp/biometrics": "0.1.0",
-        "surfacephp/location": "0.1.0",
+        "surfacephp/location": "0.2.0",
         "surfacephp/haptics": "0.1.0",
-        "surfacephp/qr-scanner": "0.1.0",
+        "surfacephp/qr-scanner": "0.2.0",
         "surfacephp/share": "0.1.0",
-        "surfacephp/native-maps": "0.1.0",
-        "surfacephp/force-update": "0.1.0",
-        "surfacephp/shortcuts": "0.1.0",
-        "surfacephp/background-tasks": "0.1.0",
-        "surfacephp/ble": "0.1.0",
-        "surfacephp/nfc": "0.1.0"
+        "surfacephp/native-maps": "0.2.0",
+        "surfacephp/force-update": "0.2.0",
+        "surfacephp/shortcuts": "0.2.0",
+        "surfacephp/background-tasks": "0.2.0",
+        "surfacephp/ble": "0.2.0",
+        "surfacephp/nfc": "0.2.0"
     },
-    "provide": {"surfacephp/surface": "0.1.1"}
+    "provide": {
+        "surfacephp/surface": "0.4.0"
+    }
 }
