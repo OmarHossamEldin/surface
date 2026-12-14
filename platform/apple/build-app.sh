@@ -8,6 +8,7 @@ if [[ "$family" == tvos ]]; then
     exit 1
 fi
 project="${2:-}"
+overlay_args=()
 if [[ -n "$project" ]]; then
     project="$(cd -- "$project" && pwd)"
 fi
@@ -28,11 +29,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/apple}"
 cd "$root"
 
 if [[ -n "$project" ]]; then
-    selection_args=("$project")
-    if [[ "${SURFACE_APPLE_GO:-0}" == 1 ]]; then
-        selection_args+=(--available-only)
-    fi
-    selection="$(python3 "$root/platform/apple/plugins/select.py" "${selection_args[@]}")"
+    selection="$(python3 "$root/platform/apple/plugins/select.py" "$project")"
     if [[ -n "$selection" ]]; then
         plugin_sources=()
         while IFS= read -r line; do plugin_sources+=("$line"); done <<< "$selection"
@@ -50,6 +47,16 @@ if [[ -n "$project" ]]; then
                 haptics) PHP_LINK_LIBS+=" framework=CoreHaptics" ;;
                 notifications) PHP_LINK_LIBS+=" framework=UserNotifications" ;;
                 qr_scanner) PHP_LINK_LIBS+=" framework=AVFoundation framework=QuartzCore" ;;
+                camera|text_to_speech) PHP_LINK_LIBS+=" framework=AVFoundation" ;;
+                permissions) PHP_LINK_LIBS+=" framework=AVFoundation framework=Contacts framework=UserNotifications" ;;
+                contacts) PHP_LINK_LIBS+=" framework=Contacts framework=ContactsUI" ;;
+                location) PHP_LINK_LIBS+=" framework=CoreLocation" ;;
+                native_maps) PHP_LINK_LIBS+=" framework=MapKit framework=CoreLocation" ;;
+                calendar) PHP_LINK_LIBS+=" framework=EventKit framework=EventKitUI" ;;
+                ble) PHP_LINK_LIBS+=" framework=CoreBluetooth" ;;
+                nfc) PHP_LINK_LIBS+=" framework=CoreNFC" ;;
+                background_tasks) PHP_LINK_LIBS+=" framework=BackgroundTasks framework=UserNotifications" ;;
+                shortcuts) overlay_args+=(--ios-shortcuts) ;;
             esac
         done
         export PHP_LINK_LIBS
@@ -70,8 +77,12 @@ if ! rustup target list --toolchain "$toolchain" --installed | grep -Fxq "$targe
 fi
 if [[ -n "$project" && "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
     features="$(python3 "$root/scripts/native-features.py" "$project")"
-    overlay="$(python3 "$root/scripts/prepare-nsh.py" --features "$features")"
-    cargo_args+=(--config "paths=$overlay" --no-default-features --features "$features")
+    overlay_args+=(--features "$features")
+    cargo_args+=(--no-default-features --features "$features")
+fi
+if (( ${#overlay_args[@]} )); then
+    overlay="$(python3 "$root/scripts/prepare-nsh.py" "${overlay_args[@]}")"
+    cargo_args+=(--config "paths=$overlay")
 fi
 rustup run "$toolchain" cargo build --locked --release --target "$target" --bin surface ${cargo_args[@]+"${cargo_args[@]}"}
 

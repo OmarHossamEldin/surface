@@ -87,8 +87,15 @@ if platform.startswith("iPhone"):
                     enabled.add(plugin)
     if "qr_scanner" in enabled:
         info["NSCameraUsageDescription"] = os.environ.get(
-            "SURFACE_APPLE_NSCameraUsageDescription", f"{label} uses the camera to scan QR codes and barcodes."
+            "SURFACE_APPLE_NSCameraUsageDescription", f"{label} uses the camera to scan codes"
+            + (" and take photos." if "camera" in enabled else ".")
         )
+    if "force_update" in enabled and os.environ.get("SURFACE_APP_STORE_ID"):
+        info["SurfaceAppStoreID"] = os.environ["SURFACE_APP_STORE_ID"]
+    if "permissions" in enabled:
+        for key in ("NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSContactsUsageDescription"):
+            if os.environ.get("SURFACE_APPLE_" + key):
+                info[key] = os.environ["SURFACE_APPLE_" + key]
     if os.environ.get("SURFACE_APPLE_GO") == "1":
         info["NSLocalNetworkUsageDescription"] = "Connect to your SurfacePHP development server over the local network."
         info["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True}
@@ -96,6 +103,9 @@ if platform.startswith("iPhone"):
         info["CFBundleVersion"] = os.environ["SURFACE_GO_BUILD"]
     for capability, key, default in (
         ("camera", "NSCameraUsageDescription", f"{label} takes photos you choose to capture."),
+        ("ble", "NSBluetoothAlwaysUsageDescription", f"{label} connects to nearby Bluetooth devices you select."),
+        ("nfc", "NFCReaderUsageDescription", f"{label} reads and writes tags when you start a scan."),
+        ("contacts", "NSContactsUsageDescription", f"{label} lets you select or add a contact."),
         ("photos", "NSPhotoLibraryUsageDescription", f"{label} lets you select photos from your library."),
         ("location", "NSLocationWhenInUseUsageDescription", f"{label} uses your location while you use the app."),
         ("speech", "NSMicrophoneUsageDescription", f"{label} listens when you start speech recognition."),
@@ -105,6 +115,9 @@ if platform.startswith("iPhone"):
             info[key] = os.environ.get("SURFACE_APPLE_" + key, default)
     if "push" in enabled:
         info["UIBackgroundModes"] = ["remote-notification"]
+    if "background_tasks" in enabled:
+        info.setdefault("UIBackgroundModes", []).append("fetch")
+        info["BGTaskSchedulerPermittedIdentifiers"] = [identifier + ".refresh"]
     info["UIApplicationSupportsMultipleScenes"] = False
     info["UIApplicationSceneManifest"] = {
         "UIApplicationSupportsMultipleScenes": False,

@@ -16,6 +16,10 @@ typedef struct {
     char *(*call)(const char *, const char *);
     void (*free)(char *);
 } Plugin;""")
+print("void surface_apple_plugins_start(void) {")
+if "background_tasks" in ids:
+    print("    extern void surface_background_start(void); surface_background_start();")
+print("}")
 for i in ids:
     print(f"""extern uint32_t surface_plugin_{i}_abi_version(void);
 extern const char *surface_plugin_{i}_id(void);

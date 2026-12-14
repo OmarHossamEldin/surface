@@ -323,6 +323,11 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
 
 #[cfg(target_os = "ios")]
 fn run_app(path: &Path) -> Result<ExitCode, String> {
+    unsafe extern "C" {
+        fn surface_apple_plugins_start();
+    }
+    // Register selected background handlers on the main thread before launch.
+    unsafe { surface_apple_plugins_start() };
     nsh_backend::install_native_modules();
     #[cfg(any(feature = "photos", feature = "full"))]
     nsh_platform_ios::set_components(nsh_backend::register_ios_components);

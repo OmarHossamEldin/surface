@@ -71,6 +71,8 @@ def overlay(package_name, excluded=()):
         host = next(line.split(": ", 1)[1] for line in subprocess.check_output(
             ["rustc", "-vV"], text=True
         ).splitlines() if line.startswith("host: "))
+        if package_name == "nsh-platform-ios":
+            host = "aarch64-apple-ios-sim"
         metadata = json.loads(subprocess.check_output(
             ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", host],
             cwd=ROOT, encoding="utf-8",
@@ -93,6 +95,21 @@ def overlay(package_name, excluded=()):
                 for patch in PATCHES:
                     subprocess.run(["patch", "--batch", "-p1", "-i", str(patch)],
                                    cwd=stage, check=True, stdout=subprocess.DEVNULL)
+            elif package_name == "nsh-platform-ios":
+                app = stage / "src/app.rs"
+                text = app.read_text()
+                anchor = "unsafe { config.setDelegateClass(Some(SceneDelegate::class())) };"
+                if text.count(anchor) != 1:
+                    raise RuntimeError("Unexpected NSH scene delegate setup")
+                app.write_text(text.replace(anchor, """unsafe extern "C" {
+                fn surface_register_shortcuts(delegate: *const std::ffi::c_void, options: *const std::ffi::c_void);
+            }
+            // SAFETY: both Objective-C objects are borrowed only during the call.
+            unsafe {
+                surface_register_shortcuts(std::ptr::from_ref(SceneDelegate::class()).cast(),
+                                           std::ptr::from_ref(_options).cast());
+            }
+            """ + anchor))
             else:
                 # NSH 0.9 registers these Rust modules without feature flags.
                 # Drop only their scripting adapters, not UI platform primitives.
@@ -116,10 +133,13 @@ def overlay(package_name, excluded=()):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--linux", action="store_true")
+    parser.add_argument("--ios-shortcuts", action="store_true")
     parser.add_argument("--features", default="full")
     options = parser.parse_args()
     enabled = set(options.features.split(","))
     paths = [overlay("nsh-platform-linux")] if options.linux else []
+    if options.ios_shortcuts:
+        paths.append(overlay("nsh-platform-ios"))
     if "full" not in enabled:
         excluded = [module for module in ("clipboard", "haptics", "notifications", "picker")
                     if ("files" if module == "picker" else module) not in enabled]
