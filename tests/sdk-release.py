@@ -11,7 +11,10 @@ import tempfile
 
 def verify_catalog(catalog):
     services = catalog["services"]
-    assert len(services) == len(set(services)) == 178
+    assert len(services) == len(set(services)) == 187
+    assert {"Screen.keepAwake", "Screen.navigationBar", "Screen.immersive", "Screen.brightness",
+            "Screen.gestureExclusion", "Screen.pictureInPicture", "Screen.preventScreenshots",
+            "Screen.privacyShield", "Screen.homeIndicatorAutoHidden"} <= set(services)
     for group, field, expected, total in (
         ("components", "methods", 118, 120),
         ("classes", "members", 50, 212),

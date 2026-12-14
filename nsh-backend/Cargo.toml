@@ -32,6 +32,9 @@ nsh-extra = { git = "https://github.com/longbridge/nsh", rev = "24aaed6cad66d445
 base64 = "0.22"
 serde_json = "1"
 
+[target.'cfg(target_os = "android")'.dependencies]
+tokio = { version = "1", features = ["sync"] }
+
 [dev-dependencies]
 nsh-testing = { git = "https://github.com/longbridge/nsh", version = "0.9.0", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0" }
 nsh-engine = { git = "https://github.com/longbridge/nsh", version = "0.9.0", rev = "24aaed6cad66d4456cbaae5145694dd9c1aafae0" }

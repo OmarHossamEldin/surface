@@ -33,6 +33,8 @@ final class PreviewConnectionTest extends TestCase
         self::assertCount(2, $history);
         $request = $history[1]['request'];
         self::assertSame('1', $request->getHeaderLine('Surface-Preview-Protocol'));
+        self::assertStringContainsString('adaptive-ui', $request->getHeaderLine('Surface-Preview-Features'));
+        self::assertStringContainsString('window-controls', $request->getHeaderLine('Surface-Preview-Features'));
         self::assertSame('Bearer ' . $token, $request->getHeaderLine('Authorization'));
         self::assertSame(
             ['action' => 'event', 'id' => 'button', 'event' => 'click', 'value' => null],
@@ -45,7 +47,7 @@ final class PreviewConnectionTest extends TestCase
         $client = new Client(['handler' => new MockHandler([
             new Response(200, ['Surface-Preview-Protocol' => '2'], '{"ok":true,"snapshot":{}}'),
         ])]);
-        $this->expectExceptionMessage('Incompatible preview protocol');
+        $this->expectExceptionMessage('Incompatible preview protocol (SDK: 2, client: 1)');
         new PreviewConnection('http://127.0.0.1:8765', str_repeat('a', times: 43), $client);
     }
 
@@ -71,6 +73,36 @@ final class PreviewConnectionTest extends TestCase
         self::assertSame('snapshot', json_decode((string) $history[2]['request']->getBody())->action);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testHomeRestoresWindowOverridesWithoutReplayingActions(): void
+    {
+        $snapshot = [
+            'version' => 1,
+            'root' => ['id' => 'preview'],
+            'calls' => [
+                ['method' => 'Screen.brightness', 'arguments' => [0.3]],
+                ['method' => 'Screen.privacyShield', 'arguments' => [true]],
+                ['method' => 'Screen.pictureInPicture', 'arguments' => [16, 9]],
+            ],
+        ];
+        $response = new Response(200, [], json_encode(['ok' => true, 'snapshot' => $snapshot], JSON_THROW_ON_ERROR));
+        Surface\App::run(new Surface\Text('launcher', 'Home'));
+        Surface\App::connectPreview('http://localhost:8765', str_repeat('a', times: 43), true, new Client([
+            'handler' => new MockHandler([$response]),
+        ]));
+        $home = json_decode(Surface\App::snapshot())->root->children[0]->children[1]->id;
+        $launcher = json_decode(Surface\App::dispatch($home, 'click'), associative: true);
+        self::assertSame('launcher', $launcher['root']['id']);
+        self::assertSame(
+            [
+                'Screen.brightness' => [null],
+                'Screen.privacyShield' => [false],
+            ],
+            array_column($launcher['calls'], 'arguments', 'method'),
+        );
+    }
+
     public function testOversizedResponsesAreRejected(): void
     {
         $client = new Client(['handler' => new MockHandler([new Response(
@@ -78,7 +110,7 @@ final class PreviewConnectionTest extends TestCase
             [],
             str_repeat('x', (8 * 1024 * 1024) + 1),
         )])]);
-        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Preview response exceeds 8 MiB');
         new PreviewConnection('http://127.0.0.1:8765', str_repeat('a', times: 43), $client);
     }
 

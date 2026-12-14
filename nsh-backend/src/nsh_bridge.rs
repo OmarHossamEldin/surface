@@ -362,6 +362,7 @@ impl JsHost for JsonHost {
 // ---------------------------------------------------------------------------
 
 struct BuildCtx {
+    accessibility: AccessibilityProps,
     attributes: serde_json::Map<String, serde_json::Value>,
     children: Vec<AnyElement>,
     slots: Vec<(&'static str, AnyElement)>,
@@ -945,6 +946,7 @@ fn primitive_events(component: &str) -> Vec<&'static str> {
         return vec!["scroll", "loadMore", "loadMoreAtStart", "viewableItemsChange"];
     }
     let mut events = match component {
+        "View" => vec!["backProgress"],
         "Input" => vec!["change", "submit"],
         "Scroll" => vec!["scroll"],
         "WebView" => vec!["load", "error", "message"],
@@ -952,6 +954,7 @@ fn primitive_events(component: &str) -> Vec<&'static str> {
         "Image" => vec!["loadStart", "load", "loadEnd", "error", "progress"],
         "Native" | "GpuView" => vec!["native"],
         "Dialog" => vec!["cancel"],
+        "NavPage" => vec!["backPress", "dismiss"],
         "Window" => return vec![],
         _ => vec![],
     };
@@ -959,7 +962,62 @@ fn primitive_events(component: &str) -> Vec<&'static str> {
     events
 }
 
-const COMMON_PRIMITIVE_PROPS: &[&str] = &["style", "testID", "disabled", "focusable", "animations"];
+const COMMON_PRIMITIVE_PROPS: &[&str] = &["style", "testID", "disabled", "focusable", "animations",
+    "accessible", "accessibilityLabel", "accessibilityHint", "accessibilityElementsHidden",
+    "accessibilityRole", "accessibilityState", "accessibilityLiveRegion", "accessibilityDescription"];
+
+#[derive(Default)]
+struct AccessibilityProps {
+    role: Option<nsh_core::AccessibilityRole>,
+    state: Option<nsh_core::AccessibilityState>,
+    live: Option<nsh_core::LiveRegion>,
+}
+
+fn accessibility_props(attrs: &serde_json::Map<String, serde_json::Value>) -> Result<AccessibilityProps, String> {
+    use nsh_core::{AccessibilityCurrent as Current, AccessibilityState, Checked};
+    use serde_json::Value;
+    let mut props = AccessibilityProps::default();
+    if let Some(role) = attrs.get("accessibilityRole") {
+        props.role = Some(nsh_core::element::from_json(role).map_err(|e| e.to_string())?);
+    }
+    if let Some(live) = attrs.get("accessibilityLiveRegion") {
+        props.live = Some(nsh_core::element::from_json(live).map_err(|e| e.to_string())?);
+    }
+    if let Some(value) = attrs.get("accessibilityState") {
+        let mut state = AccessibilityState::default();
+        for (key, value) in value.as_object().ok_or("Expected accessibilityState object")? {
+            let flag = || value.as_bool().ok_or_else(|| format!("Expected boolean for {key}"));
+            match key.as_str() {
+                "disabled" => state.disabled = flag()?,
+                "selected" => state.selected = flag()?,
+                "expanded" => state.expanded = Some(flag()?),
+                "busy" => state.busy = flag()?,
+                "invalid" => state.invalid = flag()?,
+                "hasPopup" => state.has_popup = flag()?,
+                "checked" | "pressed" => {
+                    let checked = match value {
+                        Value::Bool(true) => Checked::True,
+                        Value::Bool(false) => Checked::False,
+                        _ if value == "mixed" => Checked::Mixed,
+                        _ => return Err(format!("Expected boolean or mixed for {key}")),
+                    };
+                    if key == "checked" { state.checked = Some(checked); } else { state.pressed = Some(checked); }
+                }
+                "current" => state.current = match value.as_str() {
+                    Some("page") => Some(Current::Page),
+                    Some("step") => Some(Current::Step),
+                    Some("location") => Some(Current::Location),
+                    Some("date") => Some(Current::Date),
+                    Some("time") => Some(Current::Time),
+                    _ => flag()?.then_some(Current::True),
+                },
+                _ => return Err(format!("Unknown accessibility state {key}")),
+            }
+        }
+        props.state = Some(state);
+    }
+    Ok(props)
+}
 
 fn primitive_props(component: &str) -> &'static [&'static str] {
     match component {
@@ -970,8 +1028,8 @@ fn primitive_props(component: &str) -> &'static [&'static str] {
         "Svg" | "Image" => &["src", "path"],
         "WebView" => &["url", "src", "html", "baseUrl", "javaScriptEnabled", "scrollable", "userAgent", "allowOrigin", "allowNavigation", "injectedJavaScript", "injectedJavaScriptBeforeContent", "incognito", "zoomable"],
         "Video" => &["url", "src", "poster", "paused", "muted", "volume", "rate", "repeat", "controls", "progressInterval", "audioSession"],
-        "NavPage" => &["title", "headerVisible", "headerLargeTitle", "headerTransparent"],
-        "Dialog" => &["open", "animation", "presentation", "closeOnEscape", "closeOnBackdropPress", "autoFocus"],
+        "NavPage" => &["title", "headerVisible", "headerLargeTitle", "headerTransparent", "supportedOrientations", "statusBar", "popOnBack", "popOnSwipe"],
+        "Dialog" => &["open", "animation", "presentation", "closeOnEscape", "closeOnBackdropPress", "autoFocus", "supportedOrientations", "statusBar"],
         "Window" => &["title", "id", "open", "width", "height"],
         "GpuView" => &["renderer", "name", "rendererName", "props"],
         "ShaderView" => &["source", "shader", "uniforms", "paused"],
@@ -988,7 +1046,15 @@ fn subscribed(ctx: &BuildCtx, name: &str) -> bool {
     ctx.subscribed.as_ref().is_none_or(|names| names.iter().any(|n| n == name))
 }
 
-fn apply_primitive_common<E: Element + Interactive>(mut el: E, ctx: &BuildCtx) -> E {
+fn apply_primitive_common<E: Element + Interactive + nsh_core::element::Accessible>(mut el: E, ctx: &BuildCtx) -> E {
+    if let Some(role) = ctx.accessibility.role { el = el.role(role); }
+    if let Some(state) = ctx.accessibility.state { el = el.accessibility_state(state); }
+    if let Some(live) = ctx.accessibility.live { el = el.accessibility_live_region(move || live); }
+    if let Some(v) = ctx.attributes.get("accessibilityDescription").and_then(|v| v.as_str()) { el = el.accessibility_description(SharedString::from(v.to_owned())); }
+    if let Some(v) = ctx.attributes.get("accessible").and_then(|v| v.as_bool()) { el = el.accessible(v); }
+    if let Some(v) = ctx.attributes.get("accessibilityLabel").and_then(|v| v.as_str()) { el = el.label(SharedString::from(v.to_owned())); }
+    if let Some(v) = ctx.attributes.get("accessibilityHint").and_then(|v| v.as_str()) { el = el.hint(SharedString::from(v.to_owned())); }
+    if let Some(v) = ctx.attributes.get("accessibilityElementsHidden").and_then(|v| v.as_bool()) { el = el.accessibility_elements_hidden(v); }
     // The attributes are validated before the primitive builder is called.
     el = crate::animations::bind(el, ctx.attributes.get("animations"))
         .expect("validated animation bindings");
@@ -1052,6 +1118,32 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
         };
     }
 
+    macro_rules! screen_props {
+        ($el:ident) => {
+            if let Some(value) = attrs.get("statusBar") {
+                let (bar, errors) = nsh_core::StatusBarSetting::from_json_lenient(value);
+                if !errors.is_empty() { return Some(error_element(errors.join("; "))); }
+                $el = $el.status_bar(bar);
+            }
+            if let Some(value) = attrs.get("supportedOrientations") {
+                let Some(list) = value.as_array().filter(|list| !list.is_empty()) else {
+                    return Some(error_element("Expected a non-empty orientation list"));
+                };
+                let mut orientations = Vec::new();
+                for item in list {
+                    orientations.push(match item.as_str() {
+                        Some("portrait") => e::Orientation::Portrait,
+                        Some("portraitUpsideDown") => e::Orientation::PortraitUpsideDown,
+                        Some("landscape") => e::Orientation::Landscape,
+                        Some("landscapeLeft") => e::Orientation::LandscapeLeft,
+                        Some("landscapeRight") => e::Orientation::LandscapeRight,
+                        _ => return Some(error_element(format!("Invalid orientation: {item}"))),
+                    });
+                }
+                $el = $el.supported_orientations(orientations);
+            }
+        };
+    }
     // supported attributes per primitive (unknown rejected visibly)
     if component != "Native" {
         if let Err(e) = check_primitive_attrs(component, &attrs, primitive_props(component)) { return Some(e); }
@@ -1069,6 +1161,18 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
     match component {
         "View" => {
             let mut el = e::view();
+            // Register only on explicit subscription: the listener takes over
+            // the system's predictive pop preview while its owner exists.
+            if ctx.subscribed.is_some() && event_allowed("backProgress") {
+                let (sink, id) = (sink.clone(), id.clone());
+                e::on_back_progress(move |event| sink(SurfaceEvent {
+                    id: id.clone(), name: "backProgress",
+                    value: Some(serde_json::json!({
+                        "phase":event.phase.name(), "progress":event.progress.0,
+                        "edge":event.edge.map(|edge| format!("{edge:?}").to_lowercase())
+                    })),
+                }));
+            }
             if let Some(key) = attrs.get("sharedElement").and_then(|value| value.as_str()) {
                 el = el.shared_element(Some(std::sync::Arc::<str>::from(key)));
             }
@@ -1185,6 +1289,16 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
         }
         "NavPage" => {
             let mut el = nsh_base::nav_page();
+            screen_props!(el);
+            el = el.pop_on_back(get_bool("popOnBack", true)).pop_on_swipe(get_bool("popOnSwipe", true));
+            if event_allowed("backPress") {
+                let (sink, id) = (sink.clone(), id.clone());
+                el = el.on_back_press(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "backPress", value: None }));
+            }
+            if event_allowed("dismiss") {
+                let (sink, id) = (sink.clone(), id.clone());
+                el = el.on_dismiss(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "dismiss", value: None }));
+            }
             if let Some(title) = attrs.get("title").and_then(|v| v.as_str()) { el = el.title(SharedString::from(title.to_owned())); }
             el = el.header_visible(get_bool("headerVisible", true)).header_large_title(get_bool("headerLargeTitle", false)).header_transparent(get_bool("headerTransparent", false));
             Some(apply_primitive_common(el, &ctx).children(kids).into_element())
@@ -1197,6 +1311,7 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
                 .auto_focus(get_bool("autoFocus", true));
             enum_prop!(el, "animation", animation, nsh_core::ModalAnimation);
             enum_prop!(el, "presentation", presentation, nsh_core::ModalPresentation);
+            screen_props!(el);
             if event_allowed("cancel") { let sink = sink.clone(); let id = id.clone(); el = el.on_cancel(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "cancel", value: None })); }
             Some(apply_primitive_common(el, &ctx).children(kids).into_element())
         }
@@ -1408,6 +1523,10 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
             return error_element(format!("NSH core primitive '{component}' does not accept render callbacks"));
         }
         let ctx = BuildCtx {
+            accessibility: match accessibility_props(&attributes) {
+                Ok(props) => props,
+                Err(error) => return error_element(error),
+            },
             attributes: attributes.clone(),
             children: std::mem::take(&mut children),
             slots: Vec::new(),
@@ -1435,6 +1554,7 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
     };
 
     (factory.build)(BuildCtx {
+        accessibility: AccessibilityProps::default(),
         attributes,
         children,
         slots,

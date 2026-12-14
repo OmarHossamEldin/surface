@@ -26,4 +26,38 @@ client build. Local project assets are not yet transported to the client.
 Connections are token-authenticated but unencrypted; use USB or a trusted
 local network.
 
+### Compatibility in development builds
+
+The SDK chooses a shared preview protocol from `Surface-Preview-Protocol`
+and returns `Surface-SDK-Version`. Clients advertise optional renderer
+features with `Surface-Preview-Features`. Protocol 1 clients without that
+header can still preview apps that do not request the new APIs.
+If a snapshot needs unavailable screen, window, accessibility or navigation
+features, the preview names the missing API and asks for a client update.
+The server retains undelivered startup calls until a compatible client
+connects or the source changes. Returning Home resets window overrides
+requested by the preview, including brightness and privacy shielding.
+This check also runs after edits. An HTTP 426 means there is no shared
+protocol version. Update the SDK and Surface Go, then pair again.
+
+The desktop terminal identifies failing plugin operations and window
+commands without logging their arguments. A supported API may still
+be unavailable on a specific device or OS.
+
+### iOS development build
+
+From a source checkout with the Go and plugin submodules, on macOS with
+Xcode and the simulator PHP runtime built:
+
+```sh
+bash apps/surface-go/build-ios.sh aarch64-apple-ios-sim
+```
+
+The iOS-only Apple workflow also stages `SurfaceGo.app.zip` for simulator
+testing. Use manual pairing on a simulator without a camera. On a device,
+use the development machine's LAN address. The build includes the PHP
+packages and links only plugins with an Apple mobile backend. Missing
+backends are listed at build time. Signing a device build requires an
+Apple identity and matching provisioning profile.
+
 See [Surface Go](https://github.com/SurfacePHP/go) for build instructions.

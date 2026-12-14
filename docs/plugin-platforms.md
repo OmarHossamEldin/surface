@@ -24,7 +24,7 @@ and never simulates success.
 | Plugin | Android | Linux | Windows | macOS | iOS/iPadOS | tvOS |
 | --- | --- | --- | --- | --- | --- | --- |
 | Device | Verified | Verified | Verified | Source | Source | Source |
-| QR Scanner | QR and barcodes (ZXing) | Unavailable | Unavailable | Unavailable | Pending | Unavailable |
+| QR Scanner | QR and barcodes (ZXing) | Unavailable | Unavailable | Unavailable | AVFoundation (unverified) | Unavailable |
 | Clipboard | Implemented | Wayland/X11 | Read/write verified; RDP clipboard contention observed | NSPasteboard | UIKit | Unavailable |
 | Files | Document picker | Zenity/KDialog | Picker opened and cancellation verified | Open panel | Document picker | Unavailable |
 | Notifications | Local | Desktop service | Local toast accepted by Windows; desktop identity registered | UserNotifications | Local | Unavailable |

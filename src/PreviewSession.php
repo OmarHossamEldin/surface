@@ -13,6 +13,19 @@ final class PreviewSession
     private readonly PreviewConnection $connection;
     private readonly ?string $homeId;
     private ?string $shownFailure = null;
+    /** @var array<string, true> */
+    private array $windowOverrides = [];
+
+    private const WINDOW_DEFAULTS = [
+        'Screen.keepAwake' => false,
+        'Screen.brightness' => null,
+        'Screen.immersive' => false,
+        'Screen.navigationBar' => true,
+        'Screen.preventScreenshots' => false,
+        'Screen.privacyShield' => false,
+        'Screen.homeIndicatorAutoHidden' => false,
+        'Screen.gestureExclusion' => [],
+    ];
 
     public function __construct(
         string $url,
@@ -28,6 +41,13 @@ final class PreviewSession
     public function isHomeEvent(string $id, string $event): bool
     {
         return $id === $this->homeId && $event === 'click';
+    }
+
+    public function restoreWindow(): void
+    {
+        foreach ($this->windowOverrides as $method => $_) {
+            Nsh::call($method, [self::WINDOW_DEFAULTS[$method]]);
+        }
     }
 
     public function snapshot(): string
@@ -73,6 +93,15 @@ final class PreviewSession
             throw new UnexpectedValueException('Invalid preview application snapshot.');
         }
         $id = $this->homeId;
+        if (is_array($data->calls ?? null)) {
+            foreach (Json::items($data->calls) as $call) {
+                if ($call instanceof \stdClass && is_string($call->method ?? null)) {
+                    if (array_key_exists($call->method, self::WINDOW_DEFAULTS)) {
+                        $this->windowOverrides[$call->method] = true;
+                    }
+                }
+            }
+        }
         $home = new Row(
             $id . '-toolbar',
             [

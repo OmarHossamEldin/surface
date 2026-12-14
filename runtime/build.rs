@@ -9,6 +9,10 @@ fn main() {
         println!("cargo:rustc-link-lib=dylib=log");
     }
     let mut build = cc::Build::new();
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
+        println!("cargo:rerun-if-changed=runtime/ios_screen.m");
+        cc::Build::new().file("runtime/ios_screen.m").flag("-fobjc-arc").flag("-fblocks").compile("surface_ios_screen");
+    }
     build.file("runtime/php_bridge.c");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
         build.file("runtime/android_plugins.c");

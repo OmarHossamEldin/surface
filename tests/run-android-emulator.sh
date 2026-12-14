@@ -90,6 +90,9 @@ case "${1:-counter}" in
         uv run --no-project --with bumble==0.0.236 "$root/tests/android-ble.py" \
             "$serial" "$port" "${2:?Pass the Android radio probe APK}"
         ;;
+    adaptive|window)
+        python3 "$root/tests/android-adaptive.py" "$port" "$serial" "${2:?Pass the example APK}" "$1"
+        ;;
     counter)
         python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
             --apk "${2:-$root/dist/surface-android.apk}" --package "${3:-dev.surfacephp.app}"

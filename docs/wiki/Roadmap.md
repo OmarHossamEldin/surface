@@ -14,19 +14,19 @@ The SDK already includes Native Mode, Web Mode, Surface Go and the official plug
 | Area | Current status |
 | --- | --- |
 | Runtime | Embedded Zend Engine, NSH native renderer, reactive PHP UI, signals and native callbacks |
-| Native API | NSH 0.9.0: 118 components, 178 native services and 50 native classes exposed; functional coverage is incomplete |
+| Native API | NSH 0.9.0: 118 components, 187 native services and 50 native classes exposed; functional coverage is incomplete |
 | CLI | Native/Web project scaffolding, build, check, live reload, state restoration and versioned update/rollback |
 | Desktop | Linux verified; Windows x64 and macOS ARM64 native smoke tests passed |
 | Mobile | Android ARM64 and x86_64 APKs built; emulator UI and lifecycle tested; iOS ARM64 simulator smoke passed |
 | Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
 | Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
 | Plugins | [33 pinned packages](../plugins.md), with [platform-specific limitations](../plugin-platforms.md) |
-| Distribution | [Private 0.1.1 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.1.1) for Linux x64, Windows x64 and macOS ARM64 |
-| Quality | 36 PHPUnit tests; NSH headless mount checks for 118 components |
+| Distribution | [Public 0.3.1 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.3.1) for Linux x64, Windows x64 and macOS ARM64 |
+| Quality | 42 PHPUnit tests; NSH headless mount checks for 118 components |
 
-Source is hosted in private repositories. No public SDK release has been published.
+The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.com/SurfacePHP/go) and plugins are public and versioned independently.
 
-## 0.1.1 — Current installable preview
+## 0.1.1 — Initial installable preview
 
 - [x] Publish private Linux SDK archive, installer manifest and release index.
 - [x] Build private Linux, Windows and macOS SDK artifacts with installer manifests in GitHub Actions ([desktop CI](https://github.com/SurfacePHP/surface/actions/runs/48238711730), [Apple CI](https://github.com/SurfacePHP/surface/actions/runs/48234215737)).
@@ -77,11 +77,20 @@ Source is hosted in private repositories. No public SDK release has been publish
 
 ## 0.4.0 — Mobile developer experience
 
+- [x] Add opt-out safe areas, keyboard avoidance and reactive screen measurements.
+- [x] Exercise rotation, keyboard visibility and immersive mode on the Android emulator.
+- [ ] Verify the updated safe areas, status bar and idle timer on iOS.
+- [x] Verify hinge and fold updates through Android 15 Window Extensions on the emulator.
+- [x] Scale native content automatically with `autoScale: true`.
+- [x] Add adaptive panes, accessibility roles, live regions and state.
+- [x] Expose system window controls and Android predictive back progress.
+- [ ] Verify iPad multitasking, home indicator requests, brightness and capture shielding.
+- [ ] Exercise TalkBack, VoiceOver and predictive back gestures on hardware.
 - [ ] Bring the existing Surface Go preview workflow to iOS.
 - [x] Recover Surface Go after a temporary network interruption and restore the snapshot.
 - [x] Verify Android Go recovery after PHP worker termination, including restored signals, plugin dispatch and new input.
-- [ ] Add SDK/client protocol negotiation and compatibility messages.
-- [ ] Expand preview diagnostics and plugin error feedback.
+- [x] Add SDK/client protocol negotiation and compatibility messages.
+- [x] Expand preview diagnostics and plugin error feedback.
 - [ ] Validate signed client distribution and preview sessions on physical devices.
 
 **Gate:** developers can use the same PHP preview workflow on supported Android and iOS devices, without rebuilding the client for ordinary PHP edits.

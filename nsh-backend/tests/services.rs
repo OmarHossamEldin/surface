@@ -4,6 +4,66 @@ use surface_nsh_backend::{Dispatcher, Node, root_with_dispatcher};
 use serde_json::json;
 
 #[test]
+fn first_screen_update_preserves_startup_calls() {
+    let snapshot = |text: &str| Node::from_snapshot(&json!({
+        "watchScreen": true,
+        "root": {"id":"root","type":"text","props":{"text":text}}
+    })).ok_or_else(|| "Invalid snapshot".to_owned());
+    let mut initial = snapshot("Waiting").unwrap();
+    initial.props.insert("_surfaceCalls".into(), json!([
+        {"id":"startup","method":"Dimensions.get","arguments":[]}
+    ]));
+    let dispatcher = Dispatcher(Arc::new(move |event| {
+        if event.name == "__screen" {
+            return snapshot("Measured");
+        }
+        assert_eq!(event.name, "__service_result");
+        assert_eq!(event.value.unwrap()["id"], "startup");
+        snapshot("Answered")
+    }));
+    let mut app = nsh_testing::Headless::start(EngineConfig::new(
+        root_with_dispatcher(initial, Some(dispatcher))
+    )).unwrap();
+    app.wait_for("Answered").unwrap();
+}
+
+#[test]
+fn pairing_keeps_calls_when_screen_subscription_starts() {
+    let launcher = Node::from_json(&json!({
+        "id":"pair","type":"button","props":{"text":"Pair"}
+    })).unwrap();
+    let dispatcher = Dispatcher(Arc::new(move |event| {
+        let mut frame = Node::from_snapshot(&json!({
+            "watchScreen": true,
+            "root":{"id":"remote","type":"text","props":{"text":"Waiting"}}
+        })).unwrap();
+        match event.name {
+            "click" => {
+                frame.props.insert("_surfaceCalls".into(), json!([
+                    {"id":"paired","method":"Dimensions.get","arguments":[]}
+                ]));
+            }
+            "__screen" => {}
+            "__service_result" => {
+                assert_eq!(event.value.unwrap()["id"], "paired");
+                return Ok(Node::from_snapshot(&json!({
+                    "watchScreen":true,
+                    "root":{"id":"remote","type":"text","props":{"text":"Paired"}}
+                })).unwrap());
+            }
+            other => panic!("Unexpected event: {other}"),
+        }
+        Ok(frame)
+    }));
+    let mut app = nsh_testing::Headless::start(EngineConfig::new(
+        root_with_dispatcher(launcher, Some(dispatcher))
+    )).unwrap();
+    app.wait_for("Pair").unwrap();
+    app.press("Pair").unwrap();
+    app.wait_for("Paired").unwrap();
+}
+
+#[test]
 fn native_service_result_reaches_dispatcher_once() {
     let initial = Node::from_json(&json!({
         "id": "root", "type": "text",

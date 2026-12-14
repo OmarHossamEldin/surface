@@ -160,6 +160,7 @@ done
 javac --release 8 -classpath "$classpath" -d "$stage/classes" \
     "$nsh_java"/*.java \
     "$root/platform/android/SurfaceActivity.java" \
+    "$root/platform/android/SurfaceFolds.java" \
     "$root/platform/android/SurfacePlugin.java" \
     "$root/platform/android/SurfaceBridge.java" "${plugin_sources[@]}"
 mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)

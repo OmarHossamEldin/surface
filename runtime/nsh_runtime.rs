@@ -43,6 +43,11 @@ struct SnapshotHeader {
 
 fn validate_snapshot(raw: &Value) -> Result<(), String> {
     let snapshot = SnapshotHeader::deserialize(raw).map_err(|e| e.to_string())?;
+    for flag in ["safeArea", "avoidKeyboard", "watchScreen", "autoScale"] {
+        if raw.get(flag).is_some_and(|value| !value.is_boolean()) {
+            return Err(format!("Invalid {flag} flag"));
+        }
+    }
     if snapshot.version != 1 {
         return Err(format!("Unsupported snapshot version {}", snapshot.version));
     }
@@ -175,7 +180,7 @@ impl Drop for Php {
 }
 
 fn node(snapshot: &Value) -> Result<Node, String> {
-    let mut node = Node::from_json(&snapshot["root"]).ok_or("Invalid PHP snapshot")?;
+    let mut node = Node::from_snapshot(snapshot).ok_or("Invalid PHP snapshot")?;
     node.props.insert(
         "_surfaceColorScheme".into(),
         Value::String(
@@ -350,6 +355,34 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
 )))]
 fn run_app(_: &Path) -> Result<ExitCode, String> {
     Err("The NSH application runner is unavailable for this target".into())
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_surfacephp_app_SurfaceActivity_nativeWindowMode(
+    _: nsh::jni::JNIEnv<'_>,
+    _: nsh::jni::objects::JObject<'_>,
+    multi: nsh::jni::sys::jboolean,
+    pip: nsh::jni::sys::jboolean,
+) {
+    nsh_backend::update_window_mode(multi != 0, pip != 0);
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_surfacephp_app_SurfaceActivity_nativeFolds(
+    env: nsh::jni::JNIEnv<'_>,
+    _: nsh::jni::objects::JObject<'_>,
+    values: nsh::jni::objects::JIntArray<'_>,
+) {
+    let Ok(len) = env.get_array_length(&values) else { return };
+    if len > 6 * 32 || len % 6 != 0 {
+        return;
+    }
+    let mut data = vec![0; len as usize];
+    if env.get_int_array_region(&values, 0, &mut data).is_ok() {
+        nsh_backend::update_folds(data);
+    }
 }
 
 #[cfg(target_os = "android")]

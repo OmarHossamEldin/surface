@@ -108,7 +108,9 @@ final class PreviewPlugins
             $operation = $call->arguments[1];
             $payload = $call->arguments[2];
             if (!in_array($operation, self::PLUGINS[$plugin] ?? [], strict: true)) {
-                throw new InvalidArgumentException('Unsupported preview plugin operation');
+                throw new InvalidArgumentException(
+                    "Surface Go does not support {$plugin}.{$operation}. Update the client or build a client with this plugin.",
+                );
             }
             Native::request($plugin, $operation, Json::items(get_object_vars($payload)))->then(
                 static fn(array|\stdClass|string|int|float|bool|null $value) => $complete($value, error: null),

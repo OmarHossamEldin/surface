@@ -9,6 +9,7 @@ use GuzzleHttp\Handler\StreamHandler;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 
 /** @internal Authenticated, bounded HTTP transport for preview snapshots. */
@@ -47,6 +48,7 @@ final readonly class PreviewTransport
                     [
                         'Content-Type' => 'application/json',
                         'Surface-Preview-Protocol' => (string) Protocol::PREVIEW,
+                        'Surface-Preview-Features' => 'adaptive-ui, window-controls, navigation-events, accessibility',
                         'Authorization' => 'Bearer ' . $this->token,
                     ],
                     json_encode($payload, JSON_THROW_ON_ERROR),
@@ -58,19 +60,7 @@ final readonly class PreviewTransport
         $stream = $response->getBody();
         $body = '';
         try {
-            if ($response->getStatusCode() === 401) {
-                throw new RuntimeException('Pairing expired or invalid. Get a new token from surface go.');
-            }
-            if (
-                $response->getStatusCode() === 426
-                || $response->hasHeader('Surface-Preview-Protocol')
-                && $response->getHeaderLine('Surface-Preview-Protocol') !== (string) Protocol::PREVIEW
-            ) {
-                throw new RuntimeException('Incompatible preview protocol. Update Surface Go and the SDK.');
-            }
-            if ($response->getStatusCode() !== 200) {
-                throw new RuntimeException('Cannot reach the Surface Go preview server.');
-            }
+            self::validateResponse($response);
             while (strlen($body) <= self::MAX_MESSAGE) {
                 $chunk = $stream->read(min(65_536, self::MAX_MESSAGE + 1 - strlen($body)));
                 if ($chunk === '') {
@@ -85,7 +75,7 @@ final readonly class PreviewTransport
             $stream->close();
         }
         if (strlen($body) > self::MAX_MESSAGE) {
-            throw new RuntimeException('Cannot reach the Surface Go preview server.');
+            throw new RuntimeException('Preview response exceeds 8 MiB. Reduce the snapshot size.');
         }
         $result = Json::decode($body, associative: false);
         if (!$result instanceof \stdClass || ($result->ok ?? false) !== true || !property_exists($result, 'snapshot')) {
@@ -102,5 +92,26 @@ final readonly class PreviewTransport
             throw new RuntimeException('Invalid preview snapshot.');
         }
         return $result->snapshot;
+    }
+
+    private static function validateResponse(ResponseInterface $response): void
+    {
+        $status = $response->getStatusCode();
+        if ($status === 401) {
+            throw new RuntimeException('Pairing expired or invalid. Get a new token from surface go.');
+        }
+        $server = $response->getHeaderLine('Surface-Preview-Protocol');
+        if (
+            $status === 426
+            || $response->hasHeader('Surface-Preview-Protocol') && $server !== (string) Protocol::PREVIEW
+        ) {
+            $reason = ctype_digit($server) && strlen($server) <= 5
+                ? ' (SDK: ' . $server . ', client: ' . Protocol::PREVIEW . ')'
+                : '';
+            throw new RuntimeException("Incompatible preview protocol{$reason}. Update Surface Go and the SDK.");
+        }
+        if ($status !== 200) {
+            throw new RuntimeException('Cannot reach the Surface Go preview server.');
+        }
     }
 }

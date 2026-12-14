@@ -1,5 +1,138 @@
 # Native API
 
+## Mobile safe area
+
+On iOS and Android, `App::run($root)` keeps native content inside the system
+insets by default. Insets follow rotation and are added outside your layout's
+own padding. Desktop layout is unchanged.
+
+Use `App::run($root, safeArea: false)` for edge-to-edge content or if your
+layout already handles the insets. This does not hide the system bars.
+
+`App::run($root, avoidKeyboard: true)` reserves the larger of the bottom
+inset and the on-screen keyboard height on mobile. It resizes the root;
+use a scroll container for content that may no longer fit.
+
+### Adaptive layouts (unreleased)
+
+```php
+use Surface\App;
+use Surface\Text;
+
+App::run(static function (): Text {
+    $screen = App::screen();
+    return new Text('layout', $screen?->breakpoint() ?? 'Starting');
+}, avoidKeyboard: true, autoScale: true);
+```
+
+Reading `App::screen()` subscribes until the next `App::run()`. It returns
+`null` before the first measurement. Changes dispatch a `Surface\Screen`
+PSR-14 event and rebuild the root. See `examples/adaptive/app.php`.
+
+- `width`, `height`, `safeArea`, `keyboardHeight` are logical points;
+  `keyboardDuration` is milliseconds. `availableHeight(true)` accounts for
+  the keyboard. `landscape()` compares window dimensions, not sensor rotation.
+- `breakpoint()` uses available width: compact below 600, medium from 600,
+  expanded from 840, large from 1200. `scaled(16)` scales a measurement
+  against a 390-point design, clamped to 0.8–1.3×.
+- `autoScale: true` applies that ratio once to the entire native content tree,
+  including text, spacing and controls. It defaults to `false`. The layout
+  viewport shrinks or grows inversely, so a full-width row still fits.
+  Insets and keyboard avoidance remain in window points. Use plain dimensions
+  instead of calling `scaled()` again. `uiScale` is the content multiplier,
+  distinct from device pixel density (`scale`) and accessibility `fontScale`.
+  For manual layouts divide window distances by `uiScale` after subtracting
+  the relevant insets. OS-owned controls and separate windows are independent.
+- `horizontalSizeClass`, `verticalSizeClass`, `scale`, `fontScale`, `dark`,
+  `rtl`, `screenReader`, `reduceMotion` and `lifecycle` reflect NSH state.
+  `reservedRegions` contains reported `division` or `occlusion` rectangles;
+  an empty list does not establish whether the device folds.
+
+### Foldable displays
+
+On Android, `$screen->foldingFeatures` reports
+`Surface\FoldingFeature` objects from the optional system Window Extensions
+library. The list is empty when the provider is unavailable or no feature
+intersects the current window. A posture change can trigger a new screen
+event without a resize.
+
+```php
+$screen = App::screen();
+foreach ($screen?->foldingFeatures ?? [] as $feature) {
+    if ($feature->separating && $feature->vertical()) {
+        $leftPane = max(0, $feature->x - $screen->safeArea['left']) / $screen->uiScale;
+        $gap = $feature->width / $screen->uiScale;
+    }
+}
+```
+
+`type` is `fold` or `hinge`, `state` is `flat` or `halfOpened`. Coordinates
+`x`, `y`, `width`, `height` are window points. A flat, continuous fold does
+not split content. A hinge or half-open fold also appears in `reservedRegions`
+as an `occlusion` (physical gap) or `division` (zero-thickness line).
+
+Pass `Screen::presentation('light', orientations: ['portrait'])` as `attributes`
+on `NavPage` or `Dialog` to set status bar and orientation preferences.
+On `NavPage`, `'popOnBack' => false` lets a `backPress`
+handler decide when to remove the page. `dismiss` reports a native pop.
+`popOnSwipe` controls swipe navigation.
+
+`Screen::dismissKeyboard()` and `Screen::announce($message)` queue native calls.
+Primitives accept `accessible`, `accessibilityLabel`, `accessibilityHint` and
+`accessibilityElementsHidden`. `Screen::keepAwake(bool)` targets Android and
+iOS. `Screen::navigationBar(bool $visible)` and `Screen::immersive(bool $enabled)`
+target Android only. Call these from event handlers, not on every render.
+Pass `then: fn($value, ?string $error) => ...` to handle unsupported platforms.
+Window commands run on the platform UI thread. A successful request does
+not guarantee the OS will keep a bar hidden.
+
+### Adaptive panes and system windows
+
+```php
+use Surface\AdaptivePane;
+use Surface\App;
+use Surface\Text;
+
+App::run(static fn() => AdaptivePane::layout(
+    'mail', new Text('list', 'Inbox'), new Text('message', 'Message'),
+    showDetail: false,
+));
+```
+
+Use `AdaptivePane::layout()` at the safe-area root. A separating fold takes
+priority: panes sit on opposite sides of the first usable hinge, with its
+width or height reserved. At 600 available points and up, tablets and wide
+windows show both panes. Narrow windows show one, selected by `showDetail`.
+`App::screen()` reports `tablet`, `multiWindow` and `pictureInPicture`.
+Android reports multi-window mode including PiP; on iPad a smaller window
+than the display is reported as windowed. The OS controls split-screen
+placement. This does not create additional application instances.
+
+`Surface\SystemWindow` methods accept a final optional completion
+`function ($value, ?string $error): void`. Unsupported operations return
+an error. See `examples/window/app.php`.
+
+| Method | Android | iOS / iPadOS |
+| --- | --- | --- |
+| `brightness(0.3)` / `brightness(null)` | Window override / system default | Display brightness / restore; restored while inactive |
+| `preventScreenshots(true)` | `FLAG_SECURE` | Unsupported |
+| `privacyShield(true)` | `FLAG_SECURE` | Opaque cover while inactive or captured; does not prevent still screenshots |
+| `pictureInPicture(16, 9)` | Request activity PiP on supported devices | Unsupported for arbitrary app UI |
+| `gestureExclusion($rectangles)` | Up to 32 window-point rectangles (`x`, `y`, `width`, `height`); `[]` clears. OS limits apply. | Unsupported |
+| `homeIndicatorAutoHidden(true)` | Unsupported | Request auto-hide on the root controller |
+
+On Android 14+, subscribe to `backProgress` on one mounted NSH `View`
+to drive a custom predictive back preview. The payload contains `phase`
+(`start`, `move`, `cancel`, `end`), `progress` (0–1) and nullable `edge`.
+This replaces the native stack preview while subscribed. Commit navigation
+on `backPress` or `dismiss`, not on progress.
+
+NSH primitives such as `View` and `Text` accept `accessibilityRole`,
+`accessibilityDescription`, `accessibilityLiveRegion` (`none`, `polite`,
+`assertive`) and `accessibilityState`. State keys include `disabled`,
+`selected`, `busy`, `expanded`, `invalid`, `hasPopup`, `current`, `checked`
+and `pressed`. The last two also accept `"mixed"`.
+
 ## NSH components
 
 Use explicit width, height and flex utilities for native controls. NSH 0.9
@@ -39,7 +172,7 @@ are available through native classes.
 Use `sharedElement` or `sharedBounds` on native `View` nodes to identify
 matching views across commits. `Dialog` supports the `autoFocus` attribute.
 
-The runtime registers 118 components and 178 native service methods,
+The development runtime registers 118 components and 187 native service methods,
 plus 120 component-specific methods exposed through component references.
 The catalog also enumerates 50 native classes (212 members) and 35 modules
 (211 functions). All 39 Base render callback properties

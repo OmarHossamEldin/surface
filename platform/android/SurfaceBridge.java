@@ -19,7 +19,8 @@ public final class SurfaceBridge {
     }
 
     /** NSH {@code ownSystemBars} is package-private; SurfacePHP apps want edge-to-edge. */
-    public static void ownSystemBars(NshView view) {
+    public static void ownSystemBars(android.app.Activity activity, NshView view) {
+        DevActivity.edgeToEdge(activity);
         view.ownSystemBars();
     }
 

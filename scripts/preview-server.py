@@ -20,6 +20,57 @@ from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent
 MAX_MESSAGE = 8 * 1024 * 1024
+PROTOCOLS = ("1",)
+SDK_VERSION = (ROOT / "sdk-version").read_text().strip() if (ROOT / "sdk-version").is_file() else "development"
+
+
+def negotiate(offered):
+    versions = {v.strip() for v in offered.split(",")}
+    return next((version for version in PROTOCOLS if version in versions), None)
+
+
+def requirements(snapshot):
+    """Only require extensions explicitly used by this app, including after reload."""
+    required = {}
+    for flag in ("safeArea", "avoidKeyboard", "autoScale", "watchScreen"):
+        if flag in snapshot:
+            required["adaptive-ui"] = "App::screen()" if flag == "watchScreen" else flag
+    for call in snapshot.get("calls", []):
+        method = call.get("method", "")
+        if method.startswith("Screen."):
+            required["window-controls"] = method
+    pending = [snapshot.get("root")]
+    while pending:
+        node = pending.pop()
+        if not isinstance(node, dict):
+            continue
+        pending.extend(node.get("children", []))
+        props = node.get("props", {})
+        if not isinstance(props, dict) or not props.get("component"):
+            continue
+        if props["component"] in ("View", "NavPage", "Dialog"):
+            for name in props.get("events", []):
+                if name in ("backProgress", "backPress", "dismiss"):
+                    required["navigation-events"] = name
+            for key in props.get("attributes", {}):
+                if key in ("statusBar", "supportedOrientations", "popOnBack", "popOnSwipe"):
+                    required["navigation-events"] = key
+        for key in props.get("attributes", {}):
+            if key in ("accessible", "accessibilityLabel", "accessibilityHint", "accessibilityElementsHidden",
+                       "accessibilityRole", "accessibilityState", "accessibilityLiveRegion", "accessibilityDescription"):
+                required["accessibility"] = key
+    return required
+
+
+def check_client(result, offered):
+    if not result.get("ok") or not result.get("snapshot"):
+        return result
+    features = {name.strip() for name in offered.split(",")}
+    for feature, api in requirements(result["snapshot"]).items():
+        if feature not in features:
+            return {"ok": False, "error": f"Update Surface Go: this app uses {api} ({feature}), "
+                    f"which the connected client does not support. SDK: {SDK_VERSION}."}
+    return result
 
 
 def log(level, message):
@@ -42,7 +93,9 @@ class Preview:
         self.files = None
         self.lock = threading.Lock()
         self.last_scan = 0
-        self.plugin_calls = {}
+        self.pending_calls = {}
+        self.screen = None
+        self.blocked = None
 
     def stop(self):
         if self.process is not None:
@@ -60,13 +113,16 @@ class Preview:
             for call in snapshot.get("calls", []):
                 if call.get("method") == "Preview.plugin":
                     plugin, operation, _ = call["arguments"]
-                    self.plugin_calls[call["id"]] = f"{plugin}.{operation}"
+                    self.pending_calls[call["id"]] = f"{plugin}.{operation}"
                     log("INFO", f"{plugin}.{operation} requested")
+                elif call.get("method", "").startswith("Screen."):
+                    self.pending_calls[call["id"]] = call["method"]
         return response
 
     def start(self, files):
         self.stop()
-        self.plugin_calls.clear()
+        self.blocked = None
+        self.pending_calls.clear()
         env = {**os.environ, "SURFACE_RELOAD_STATE_FILE": str(self.state), "SURFACE_PREVIEW_HOST": "1"}
         options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         self.process = subprocess.Popen(
@@ -75,32 +131,56 @@ class Preview:
             **options,
         )
         response = self.read()
+        # A fresh PHP worker needs the last geometry even if the phone didn't rotate.
+        if self.screen is not None and (response.get("snapshot") or {}).get("watchScreen"):
+            initial_calls = response["snapshot"].get("calls", [])
+            response = self.exchange({"action": "event", "id": "", "event": "__screen", "value": self.screen})
+            if initial_calls and response.get("ok"):
+                response["snapshot"].setdefault("calls", [])[:0] = initial_calls
         self.files = files
         return response
 
-    def request(self, body):
+    def exchange(self, body):
+        self.process.stdin.write(json.dumps(body).encode() + b"\n")
+        self.process.stdin.flush()
+        return self.read()
+
+    def request(self, body, features):
         with self.lock:
-            unavailable = self.process is None or self.process.poll() is not None
-            if body["action"] in ("snapshot", "tick") and (unavailable or time.monotonic() - self.last_scan >= watch.INTERVAL):
-                self.last_scan = time.monotonic()
-                files = watch.snapshot(self.project)
-                if files != self.files or unavailable:
-                    return self.start(files)
-            if unavailable:
-                raise RuntimeError("Preview worker is restarting; wait for the next refresh")
+            response = self.next_response(body)
+            result = check_client(response, features)
+            # PHP drains queued calls when serializing. Keep an incompatible frame
+            # until a capable client receives it or the project is reloaded.
+            self.blocked = response if result is not response else None
+            return result
+
+    def next_response(self, body):
+        unavailable = self.process is None or self.process.poll() is not None
+        if body["action"] in ("snapshot", "tick") and (unavailable or time.monotonic() - self.last_scan >= watch.INTERVAL):
+            self.last_scan = time.monotonic()
+            files = watch.snapshot(self.project)
+            if files != self.files or unavailable:
+                return self.start(files)
+        if unavailable:
+            raise RuntimeError("Preview worker is restarting; wait for the next refresh")
+        if self.blocked is not None:
+            return self.blocked
+        if body["action"] == "event":
             if body.get("event") == "__service_result":
                 result = body.get("value")
                 if isinstance(result, dict) and isinstance(result.get("id"), str):
-                    name = self.plugin_calls.pop(result["id"], None)
+                    name = self.pending_calls.pop(result["id"], None)
                     if name is not None:
                         if result.get("ok") is True:
-                            outcome = "returned no result or was declined" if result.get("value") is None or result.get("value") is False else "completed"
+                            outcome = "completed" if name.startswith("Screen.") or result.get("value") not in (None, False) else "returned no result or was declined"
                             log("INFO", f"{name} {outcome}")
                         else:
                             log("ERROR", f"{name}: {result.get('error', 'Unknown error')}")
-            self.process.stdin.write(json.dumps(body).encode() + b"\n")
-            self.process.stdin.flush()
-            return self.read()
+        response = self.exchange(body)
+        if (body.get("action") == "event" and body.get("event") == "__screen"
+                and body.get("id") == "" and response.get("ok") is True):
+            self.screen = body.get("value")
+        return response
 
 
 def main():
@@ -140,8 +220,12 @@ def main():
                 if not supplied.isascii() or not secrets.compare_digest(supplied, "Bearer " + token):
                     self.send_error(401)
                     return
-                if self.headers.get("Surface-Preview-Protocol", "1") != "1":
-                    self.send_error(426, "Unsupported Surface Go protocol")
+                protocol = negotiate(self.headers.get("Surface-Preview-Protocol", "1"))
+                if protocol is None:
+                    self.send_response(426)
+                    self.send_header("Surface-Preview-Protocol", PROTOCOLS[0])
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
                     return
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
@@ -152,14 +236,15 @@ def main():
                         raise ValueError("Invalid preview action")
                     if body["action"] == "event" and (not isinstance(body.get("id"), str) or not isinstance(body.get("event"), str)):
                         raise ValueError("Invalid preview event")
-                    result = preview.request(body)
+                    result = preview.request(body, self.headers.get("Surface-Preview-Features", ""))
                 except (ValueError, OSError, RuntimeError) as error:
                     result = {"ok": False, "error": str(error)}
                 if not result.get("ok"):
                     log("ERROR", result.get("error", "Unknown preview error"))
                 encoded = json.dumps(result, ensure_ascii=False).encode()
                 self.send_response(200)
-                self.send_header("Surface-Preview-Protocol", "1")
+                self.send_header("Surface-Preview-Protocol", protocol)
+                self.send_header("Surface-SDK-Version", SDK_VERSION)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(encoded)))

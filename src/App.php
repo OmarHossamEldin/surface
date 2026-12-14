@@ -27,6 +27,9 @@ final class App
     /** @var array<string, Node>|null */
     private static ?array $nodes = null;
     private static ?string $colorScheme = null;
+    /** @var array<string, bool> */
+    private static array $screenOptions = [];
+    private static ?Screen $screen = null;
     private static ?PreviewSession $preview = null;
     private static ?LoggerInterface $logger = null;
     private static ?EventDispatcherInterface $events = null;
@@ -108,12 +111,22 @@ final class App
         self::$colorScheme = $scheme;
     }
 
+    /** Subscribe to native screen changes. The first frame has no measurements yet. */
+    public static function screen(): ?Screen
+    {
+        self::$screenOptions['watchScreen'] = true;
+        return self::$screen;
+    }
+
     /** @param Node|Closure(): Node $root */
     public static function run(
         Node|Closure $root,
         string $title = 'SurfacePHP',
         int $width = 1024,
         int $height = 768,
+        bool $safeArea = true,
+        bool $avoidKeyboard = false,
+        bool $autoScale = false,
     ): void {
         if (
             trim($title) === ''
@@ -126,6 +139,8 @@ final class App
             throw new InvalidArgumentException('Window title or dimensions are invalid.');
         }
         self::$root = $root;
+        self::$screenOptions = ScreenData::options($safeArea, $avoidKeyboard, $autoScale);
+        self::$screen = null;
         self::$window = ['title' => $title, 'width' => $width, 'height' => $height];
         self::$nodes = null;
     }
@@ -145,6 +160,7 @@ final class App
             'window' => self::$window,
             'root' => NodeSnapshot::serialize($root, $nodes),
         ];
+        $snapshot += self::$screenOptions;
         if (self::$colorScheme !== null) {
             $snapshot['colorScheme'] = self::$colorScheme;
         }
@@ -168,10 +184,17 @@ final class App
     ): string {
         if (self::$preview !== null) {
             if (self::$preview->isHomeEvent($id, $event)) {
+                self::$preview->restoreWindow();
                 self::$preview = null;
                 return self::snapshot();
             }
             return self::$preview->dispatch($id, $event, $value);
+        }
+        if ($id === '' && $event === '__screen') {
+            $screen = Screen::fromNative($value, self::$screenOptions['watchScreen'] ?? false);
+            self::$screen = $screen;
+            self::events()->dispatch($screen);
+            return self::snapshot();
         }
         if ($id === '' && $event === '__service_result') {
             NshCallbacks::complete($value);

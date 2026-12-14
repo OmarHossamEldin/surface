@@ -33,6 +33,11 @@ import org.json.JSONException;
 public final class SurfaceActivity extends Activity {
     private NshView view;
     private native void nativeInstallPluginHost(boolean install);
+    private native void nativeFolds(int[] geometry);
+    private native void nativeWindowMode(boolean multiWindow, boolean pictureInPicture);
+    private boolean secureWindow;
+    private boolean privacyShield;
+    private SurfaceFolds folds;
     // SurfacePHP runtime (NSH Android, libnsh.so): finish PHP app setup, then start
     // NSH on this view's live handle. `entryPath` is the staged app.php entry.
     // Returns false (with a logged diagnostic) if PHP/NSH startup fails.
@@ -133,16 +138,78 @@ public final class SurfaceActivity extends Activity {
 
     // Called from JNI. Null means this id is not registered as a Java plugin.
     public byte[] dispatchSurfacePlugin(String id, String operation, byte[] json) {
-        if (id.equals("$surface.nsh") && operation.equals("exitApp")) {
-            boolean posted = new Handler(Looper.getMainLooper()).post(() -> {
-                if (view != null) SurfaceBridge.exitApp(view);
-            });
-            return (posted ? "{\"ok\":true,\"value\":null}" : error("Android UI is unavailable"))
-                .getBytes(StandardCharsets.UTF_8);
+        if (id.equals("$surface.nsh")) {
+            try {
+                if (operation.equals("exitApp")) {
+                    runOnUiThread(() -> { if (view != null) SurfaceBridge.exitApp(view); });
+                } else {
+                    windowCommand(operation, new JSONArray(new String(json, StandardCharsets.UTF_8)));
+                }
+                return "{\"ok\":true,\"value\":null}".getBytes(StandardCharsets.UTF_8);
+            } catch (JSONException | RuntimeException failure) {
+                return error(failure.toString()).getBytes(StandardCharsets.UTF_8);
+            }
         }
         SurfacePlugin plugin = plugins.get(id);
         if (plugin == null) return null;
         return dispatchPlugin(id, plugin, operation, json).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void windowCommand(String operation, JSONArray args) throws JSONException {
+        if (Looper.myLooper() != Looper.getMainLooper() || view == null || isDestroyed())
+            throw new IllegalStateException("Android UI is unavailable");
+        switch (operation) {
+            case "keepAwake":
+                view.setKeepScreenOn(args.getBoolean(0));
+                return;
+            case "preventScreenshots":
+            case "privacyShield":
+                if (operation.equals("privacyShield")) privacyShield = args.getBoolean(0);
+                else secureWindow = args.getBoolean(0);
+                int secure = android.view.WindowManager.LayoutParams.FLAG_SECURE;
+                if (secureWindow || privacyShield) getWindow().addFlags(secure);
+                else getWindow().clearFlags(secure);
+                return;
+            case "brightness":
+                android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+                params.screenBrightness = args.isNull(0) ? -1f : (float) args.getDouble(0);
+                getWindow().setAttributes(params);
+                return;
+            case "pictureInPicture":
+                if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                        || !enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+                            .setAspectRatio(new android.util.Rational(args.getInt(0), args.getInt(1))).build()))
+                    throw new IllegalStateException("Picture-in-picture not available");
+                return;
+            case "gestureExclusion":
+                JSONArray areas = args.getJSONArray(0);
+                java.util.List<android.graphics.Rect> rects = new java.util.ArrayList<>();
+                float density = getResources().getDisplayMetrics().density;
+                for (int i = 0; i < areas.length(); i++) {
+                    JSONObject area = areas.getJSONObject(i);
+                    double x = area.getDouble("x"), y = area.getDouble("y");
+                    rects.add(new android.graphics.Rect((int)(x * density), (int)(y * density),
+                        (int)Math.ceil((x + area.getDouble("width")) * density),
+                        (int)Math.ceil((y + area.getDouble("height")) * density)));
+                }
+                view.setSystemGestureExclusionRects(rects);
+                return;
+            case "navigationBar":
+            case "immersive":
+                android.view.WindowInsetsController bars = getWindow().getInsetsController();
+                if (bars == null) throw new IllegalStateException("Window not attached");
+                boolean enabled = args.getBoolean(0);
+                boolean immersive = operation.equals("immersive");
+                int mask = immersive ? android.view.WindowInsets.Type.systemBars()
+                    : android.view.WindowInsets.Type.navigationBars();
+                if (immersive) bars.setSystemBarsBehavior(enabled
+                    ? android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    : android.view.WindowInsetsController.BEHAVIOR_DEFAULT);
+                if (immersive == enabled) bars.hide(mask); else bars.show(mask);
+                return;
+            default:
+                throw new UnsupportedOperationException(operation);
+        }
     }
 
     private String dispatchPlugin(String id, SurfacePlugin plugin, String operation, byte[] json) {
@@ -280,10 +347,12 @@ public final class SurfaceActivity extends Activity {
         view = new NshView(new android.content.MutableContextWrapper(this));
         // Install the native plugin host before PHP/NSH start.
         nativeInstallPluginHost(true);
-        SurfaceBridge.ownSystemBars(view);
+        SurfaceBridge.ownSystemBars(this, view);
         File project = new File(cache, "app/project");
         SurfaceBridge.useAppAssets(view, (project.isDirectory() ? project : new File(cache, "app")).getAbsolutePath());
         setContentView(view);
+        folds = new SurfaceFolds(this, view, this::nativeFolds);
+        nativeWindowMode(isInMultiWindowMode(), isInPictureInPictureMode());
         String entry = new File(cache, "app/main.php").getAbsolutePath();
         if (!startSurface(SurfaceBridge.handleOf(view), entry)) {
             throw new IllegalStateException("SurfacePHP failed to start PHP on the NSH backend");
@@ -310,6 +379,18 @@ public final class SurfaceActivity extends Activity {
     }
 
     @Override
+    public void onMultiWindowModeChanged(boolean active, Configuration config) {
+        super.onMultiWindowModeChanged(active, config);
+        if (view != null) nativeWindowMode(active, isInPictureInPictureMode());
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean active, Configuration config) {
+        super.onPictureInPictureModeChanged(active, config);
+        if (view != null) nativeWindowMode(isInMultiWindowMode(), active);
+    }
+
+    @Override
     public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
         Log.d("SurfacePHP", "Activity configuration changed without recreation");
@@ -330,6 +411,7 @@ public final class SurfaceActivity extends Activity {
     @Override
     protected void onDestroy() {
         Log.d("SurfacePHP", "Activity destroy");
+        if (folds != null) folds.close();
         if (view != null) {
             view.destroy();
             view = null;

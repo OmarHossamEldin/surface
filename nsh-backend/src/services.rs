@@ -19,6 +19,9 @@ pub const SERVICES: &[&str] = &[
     "Accessibility.announce", "Accessibility.isScreenReaderEnabled",
     "Accessibility.isReduceMotionEnabled", "Appearance.getColorScheme",
     "Appearance.setColorScheme", "Platform.info", "Dimensions.get",
+    "Screen.keepAwake", "Screen.navigationBar", "Screen.immersive",
+    "Screen.brightness", "Screen.preventScreenshots", "Screen.privacyShield",
+    "Screen.homeIndicatorAutoHidden", "Screen.pictureInPicture", "Screen.gestureExclusion",
     "Locale.get", "Locale.set", "Image.getSize", "WebView.isAvailable",
     #[cfg(feature = "files")] "FileDialog.open",
     #[cfg(feature = "files")] "FileDialog.save",
@@ -317,13 +320,10 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             };
             info
         }
-        "Dimensions.get" => {
-            let window = e::window();
-            let insets = e::safe_area();
-            json!({"width": window.width.0, "height": window.height.0,
-                "scale": e::pixel_ratio(), "fontScale": e::font_scale(),
-                "safeArea": {"top": insets.top.0, "right": insets.right.0,
-                    "bottom": insets.bottom.0, "left": insets.left.0}})
+        "Dimensions.get" => crate::screen::dimensions(),
+        name if name.starts_with("Screen.") && SERVICES.contains(&name) => {
+            crate::screen::configure(method, args).await?;
+            Value::Null
         }
         "Locale.get" => json!(e::locale().as_str()),
         "Locale.set" => {

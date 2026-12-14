@@ -1,4 +1,9 @@
 {
+    "AdaptivePane": [
+        "final",
+        ""
+    ],
+    "AdaptivePane::layout()": "public static(string $id, Surface\\Node $primary, Surface\\Node $detail, bool $showDetail=false): Surface\\Node",
     "App": [
         "final",
         ""
@@ -8,7 +13,8 @@
     "App::dispatch()": "public static(string $id, string $event, stdClass|array|string|int|float|bool|null $value=null): string",
     "App::events()": "public static(): Psr\\EventDispatcher\\EventDispatcherInterface",
     "App::logger()": "public static(): Psr\\Log\\LoggerInterface",
-    "App::run()": "public static(Surface\\Node|Closure $root, string $title=\"SurfacePHP\", int $width=1024, int $height=768): void",
+    "App::run()": "public static(Surface\\Node|Closure $root, string $title=\"SurfacePHP\", int $width=1024, int $height=768, bool $safeArea=true, bool $avoidKeyboard=false, bool $autoScale=false): void",
+    "App::screen()": "public static(): ?Surface\\Screen",
     "App::setContainer()": "public static(Psr\\Container\\ContainerInterface $container): void",
     "App::setEventDispatcher()": "public static(Psr\\EventDispatcher\\EventDispatcherInterface $dispatcher): void",
     "App::setLogger()": "public static(Psr\\Log\\LoggerInterface $logger): void",
@@ -91,6 +97,54 @@
         "string"
     ],
     "Column::type()": "public(): string",
+    "FoldingFeature": [
+        "final",
+        "readonly",
+        ""
+    ],
+    "FoldingFeature::$height": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "FoldingFeature::$separating": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "FoldingFeature::$state": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "FoldingFeature::$type": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "FoldingFeature::$width": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "FoldingFeature::$x": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "FoldingFeature::$y": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "FoldingFeature::vertical()": "public(): bool",
     "Hybrid": [
         "final",
         ""
@@ -419,6 +473,142 @@
         "string"
     ],
     "Row::type()": "public(): string",
+    "Screen": [
+        "final",
+        "readonly",
+        ""
+    ],
+    "Screen::$dark": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "Screen::$foldingFeatures": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Screen::$fontScale": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "Screen::$height": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "Screen::$horizontalSizeClass": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Screen::$keyboardDuration": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "Screen::$keyboardHeight": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "Screen::$lifecycle": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Screen::$multiWindow": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "Screen::$pictureInPicture": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "Screen::$reduceMotion": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "Screen::$reservedRegions": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Screen::$rtl": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "Screen::$safeArea": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "array"
+    ],
+    "Screen::$scale": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "Screen::$screenReader": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "Screen::$tablet": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "bool"
+    ],
+    "Screen::$uiScale": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "Screen::$verticalSizeClass": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "string"
+    ],
+    "Screen::$width": [
+        "public",
+        "protected(set)",
+        "readonly",
+        "float"
+    ],
+    "Screen::announce()": "public static(string $message, ?Closure $then=null): string",
+    "Screen::availableHeight()": "public(bool $avoidKeyboard=false): float",
+    "Screen::availableWidth()": "public(): float",
+    "Screen::breakpoint()": "public(): string",
+    "Screen::dismissKeyboard()": "public static(?Closure $then=null): string",
+    "Screen::immersive()": "public static(bool $enabled, ?Closure $then=null): string",
+    "Screen::keepAwake()": "public static(bool $enabled, ?Closure $then=null): string",
+    "Screen::landscape()": "public(): bool",
+    "Screen::navigationBar()": "public static(bool $visible, ?Closure $then=null): string",
+    "Screen::presentation()": "public static(string $statusBar=\"auto\", bool $hidden=false, array $orientations=[]): array",
+    "Screen::scaled()": "public(float $points, float $designWidth=390, float $min=0.8, float $max=1.3): float",
     "Signal": [
         "final",
         ""
@@ -495,6 +685,16 @@
     "Storage::readJson()": "public(string $path): stdClass|array|string|int|float|bool|null",
     "Storage::write()": "public(string $path, string $contents): void",
     "Storage::writeJson()": "public(string $path, object|array|string|int|float|bool|null $value): void",
+    "SystemWindow": [
+        "final",
+        ""
+    ],
+    "SystemWindow::brightness()": "public static(?float $level, ?Closure $then=null): string",
+    "SystemWindow::gestureExclusion()": "public static(array $rectangles, ?Closure $then=null): string",
+    "SystemWindow::homeIndicatorAutoHidden()": "public static(bool $hidden, ?Closure $then=null): string",
+    "SystemWindow::pictureInPicture()": "public static(int $width=16, int $height=9, ?Closure $then=null): string",
+    "SystemWindow::preventScreenshots()": "public static(bool $enabled, ?Closure $then=null): string",
+    "SystemWindow::privacyShield()": "public static(bool $enabled, ?Closure $then=null): string",
     "Text": [
         "final",
         "readonly",

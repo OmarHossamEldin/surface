@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Surface\AdaptivePane;
 use Surface\App;
 use Surface\Button;
 use Surface\Checkbox;
@@ -17,10 +18,12 @@ use Surface\Navigator;
 use Surface\Nsh;
 use Surface\Progress;
 use Surface\Row;
+use Surface\Screen;
 use Surface\Signal;
 use Surface\Slider;
 use Surface\Spacer;
 use Surface\Storage;
+use Surface\SystemWindow;
 use Surface\Text;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -61,6 +64,115 @@ final class SdkTest extends TestCase
             json_decode(App::snapshot(), associative: true)['window'],
         );
         self::assertThrows(InvalidArgumentException::class, static fn() => App::run(new Text('x', 'x'), width: 0));
+    }
+
+    public function testSafeAreaOptOutSurvivesEventsAndResetsForNewApps(): void
+    {
+        $button = new Button('edge', 'Tap', static fn() => null);
+        App::run($button, safeArea: false);
+        self::assertFalse(json_decode(App::snapshot(), associative: true)['safeArea']);
+        self::assertFalse(json_decode(App::dispatch('edge', 'click'), associative: true)['safeArea']);
+        App::run($button);
+        self::assertArrayNotHasKey('safeArea', json_decode(App::snapshot(), associative: true));
+    }
+
+    public function testScreenChangesDriveAdaptiveLayouts(): void
+    {
+        App::run(
+            static fn() => new Text('layout', App::screen()?->breakpoint() ?? 'Initial'),
+            avoidKeyboard: true,
+            autoScale: true,
+        );
+        $first = json_decode(App::snapshot(), associative: true);
+        self::assertTrue($first['watchScreen']);
+        self::assertTrue($first['avoidKeyboard']);
+        self::assertTrue($first['autoScale']);
+        $state = [
+            'width' => 390,
+            'height' => 844,
+            'scale' => 3,
+            'fontScale' => 1,
+            'safeArea' => ['top' => 59, 'right' => 0, 'bottom' => 34, 'left' => 0],
+            'reservedRegions' => [],
+            'horizontalSizeClass' => 'compact',
+            'verticalSizeClass' => 'regular',
+            'keyboardHeight' => 300,
+            'keyboardDuration' => 250,
+            'lifecycle' => 'active',
+            'dark' => true,
+            'rtl' => false,
+            'screenReader' => false,
+            'reduceMotion' => true,
+        ];
+        self::assertStringContainsString('"text":"compact"', App::dispatch('', '__screen', $state));
+        $screen = App::screen();
+        self::assertNotNull($screen);
+        self::assertSame(751.0, $screen->availableHeight());
+        self::assertSame(485.0, $screen->availableHeight(avoidKeyboard: true));
+        $state['width'] = 1_000;
+        $state['uiScale'] = 1.3;
+        $bounds = ['x' => 490, 'y' => 0, 'width' => 20, 'height' => 844];
+        $state['reservedRegions'][] = ['kind' => 'occlusion'] + $bounds;
+        $state['foldingFeatures'][] = ['type' => 'hinge', 'state' => 'flat', 'separating' => true] + $bounds;
+        self::assertStringContainsString('"text":"expanded"', App::dispatch('', '__screen', $state));
+        self::assertTrue(App::screen()?->landscape());
+        self::assertSame(26.0, App::screen()?->scaled(20));
+        self::assertSame('occlusion', App::screen()?->reservedRegions[0]['kind']);
+        self::assertSame(1.3, App::screen()?->uiScale);
+        self::assertTrue(App::screen()?->foldingFeatures[0]->vertical());
+        $primary = new Text('first', 'First');
+        $detail = new Text('second', 'Second');
+        $split = AdaptivePane::layout('split', $primary, $detail);
+        self::assertInstanceOf(Row::class, $split);
+        self::assertEqualsWithDelta(20 / 1.3, $split->props()['spacing'], 0.001);
+        self::assertSame($detail, $split->children()[1]->children()[0]);
+        $state['rtl'] = true;
+        $state['safeArea']['right'] = 20;
+        $state['foldingFeatures'][0]['x'] = 375;
+        App::dispatch('', '__screen', $state);
+        $rtl = AdaptivePane::layout('rtl', $primary, $detail);
+        self::assertStringContainsString('w-[450px]', $rtl->children()[0]->class);
+        $state['foldingFeatures'][0]['separating'] = false;
+        self::assertThrows(InvalidArgumentException::class, static fn() => App::dispatch('', '__screen', $state));
+        $state['foldingFeatures'] = [];
+        App::dispatch('', '__screen', $state);
+        self::assertSame([], App::screen()?->foldingFeatures);
+        self::assertInstanceOf(Row::class, AdaptivePane::layout('wide', $primary, $detail));
+        $state['width'] = 390;
+        $state['multiWindow'] = true;
+        $state['tablet'] = true;
+        App::dispatch('', '__screen', $state);
+        self::assertTrue(App::screen()?->tablet);
+        self::assertTrue(App::screen()?->multiWindow);
+        self::assertSame([$detail], AdaptivePane::layout('narrow', $primary, $detail, showDetail: true)->children());
+        $state['foldingFeatures'] = [[
+            'type' => 'fold',
+            'state' => 'halfOpened',
+            'separating' => true,
+            'x' => 0,
+            'y' => 390,
+            'width' => 390,
+            'height' => 0,
+        ]];
+        App::dispatch('', '__screen', $state);
+        $tabletop = AdaptivePane::layout('tabletop', $primary, $detail);
+        self::assertInstanceOf(Column::class, $tabletop);
+        self::assertCount(2, $tabletop->children());
+        $state['safeArea']['top'] = -1;
+        self::assertThrows(InvalidArgumentException::class, static fn() => App::dispatch('', '__screen', $state));
+        self::assertThrows(InvalidArgumentException::class, static fn() => Screen::presentation(orientations: ['up']));
+    }
+
+    public function testInvalidWindowCommandsNeverReachThePlatform(): void
+    {
+        App::run(new Text('home', 'Home'));
+        self::assertThrows(InvalidArgumentException::class, static fn() => SystemWindow::brightness(NAN));
+        self::assertThrows(InvalidArgumentException::class, static fn() => SystemWindow::brightness(1.1));
+        self::assertThrows(InvalidArgumentException::class, static fn() => SystemWindow::pictureInPicture(24, 10));
+        self::assertThrows(InvalidArgumentException::class, static fn() => SystemWindow::gestureExclusion([
+            ['x' => 0, 'y' => 0, 'width' => 0, 'height' => 20],
+        ]));
+        self::assertArrayNotHasKey('calls', json_decode(App::snapshot(), associative: true));
     }
 
     public function testGenericNshComponentEvents(): void

@@ -85,6 +85,15 @@ if platform.startswith("iPhone"):
                 plugin = extra.get("surfacephp", {}).get("plugin")
                 if isinstance(plugin, str):
                     enabled.add(plugin)
+    if "qr_scanner" in enabled:
+        info["NSCameraUsageDescription"] = os.environ.get(
+            "SURFACE_APPLE_NSCameraUsageDescription", f"{label} uses the camera to scan QR codes and barcodes."
+        )
+    if os.environ.get("SURFACE_APPLE_GO") == "1":
+        info["NSLocalNetworkUsageDescription"] = "Connect to your SurfacePHP development server over the local network."
+        info["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True}
+        info["CFBundleShortVersionString"] = os.environ["SURFACE_GO_VERSION"]
+        info["CFBundleVersion"] = os.environ["SURFACE_GO_BUILD"]
     for capability, key, default in (
         ("camera", "NSCameraUsageDescription", f"{label} takes photos you choose to capture."),
         ("photos", "NSPhotoLibraryUsageDescription", f"{label} lets you select photos from your library."),
@@ -92,7 +101,7 @@ if platform.startswith("iPhone"):
         ("speech", "NSMicrophoneUsageDescription", f"{label} listens when you start speech recognition."),
         ("speech", "NSSpeechRecognitionUsageDescription", f"{label} turns your speech into text."),
     ):
-        if capability in enabled:
+        if capability in enabled and key not in info:
             info[key] = os.environ.get("SURFACE_APPLE_" + key, default)
     if "push" in enabled:
         info["UIBackgroundModes"] = ["remote-notification"]

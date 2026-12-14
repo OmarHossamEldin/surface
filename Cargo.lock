@@ -4028,6 +4028,7 @@ dependencies = [
  "nsh-core",
  "nsh-extra",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

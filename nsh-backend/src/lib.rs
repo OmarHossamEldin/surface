@@ -10,6 +10,7 @@ use nsh_core::prelude::*;
 
 mod nsh_bridge;
 mod services;
+mod screen;
 mod refs;
 mod lists;
 mod renderers;
@@ -24,6 +25,8 @@ mod animations;
 mod gpu;
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(target_os = "android")]
+pub use android::{update_folds, update_window_mode};
 pub use gpu::register_gpu_renderer;
 mod callbacks;
 mod modules;
@@ -55,6 +58,22 @@ pub struct Node {
 }
 
 impl Node {
+    pub fn from_snapshot(snapshot: &serde_json::Value) -> Option<Node> {
+        let mut root = Self::from_json(snapshot.get("root")?)?;
+        for (key, marker, default) in [
+            ("safeArea", "_surfaceSafeArea", true),
+            ("avoidKeyboard", "_surfaceAvoidKeyboard", false),
+            ("watchScreen", "_surfaceWatchScreen", false),
+            ("autoScale", "_surfaceAutoScale", false),
+        ] {
+            root.props.remove(marker);
+            if snapshot[key].as_bool() == Some(!default) {
+                root.props.insert(marker.into(), (!default).into());
+            }
+        }
+        Some(root)
+    }
+
     pub fn from_json(v: &serde_json::Value) -> Option<Node> {
         let obj = v.as_object()?;
         let id = obj
@@ -425,6 +444,12 @@ impl nsh_core::element::Component for SurfaceRoot {
     // Dynamic color scheme (`_surfaceColorScheme` root marker).
     let last_scheme = std::sync::Arc::new(std::sync::Mutex::new(scheme_of(&props.initial)));
     apply_color_scheme(last_scheme.lock().ok().and_then(|g| *g));
+    // Reactive rendering can coalesce a preview frame and its first measurement.
+    // Commands belong to every incoming frame, not just the last rendered one.
+    let initial_calls = props.initial.props.get("_surfaceCalls")
+        .and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let pending = Arc::new(std::sync::Mutex::new(initial_calls));
+    let queue = pending.clone();
     let sink: EventSink = Arc::new(move |event| {
         if let Some(dispatcher) = &dispatcher {
             let tick = event.name == "__tick";
@@ -432,6 +457,11 @@ impl nsh_core::element::Component for SurfaceRoot {
                 Ok(node) => {
                     let scheme = scheme_of(&node);
                     let changed = snap.with_untracked(|previous| previous != &node);
+                    if changed {
+                        if let Some(calls) = node.props.get("_surfaceCalls").and_then(|v| v.as_array()) {
+                            queue.lock().unwrap().extend(calls.iter().cloned());
+                        }
+                    }
                     nsh_core::element::batch(|| {
                         snap.set(node);
                         if changed || !tick {
@@ -458,12 +488,9 @@ impl nsh_core::element::Component for SurfaceRoot {
         let owner = nsh_core::element::Owner::current();
         let seen = std::cell::RefCell::new(std::collections::HashSet::new());
         nsh_core::element::effect(move || {
-            let calls = snap.with(|node| {
-                node.props.get("_surfaceCalls").and_then(|v| v.as_array())
-                    .cloned().unwrap_or_default()
-            });
+            snap.with(|_| ());
+            let calls = std::mem::take(&mut *pending.lock().unwrap());
             let mut seen = seen.borrow_mut();
-            seen.retain(|id: &String| calls.iter().any(|call| call["id"].as_str() == Some(id.as_str())));
             for call in calls {
                 if let Some(id) = call["id"].as_str() {
                     if seen.insert(id.to_owned()) {
@@ -474,8 +501,16 @@ impl nsh_core::element::Component for SurfaceRoot {
                     }
                 }
             }
+            snap.with_untracked(|node| {
+                let current = node.props.get("_surfaceCalls").and_then(|v| v.as_array());
+                seen.retain(|id: &String| current.is_some_and(|calls| {
+                    calls.iter().any(|call| call["id"].as_str() == Some(id.as_str()))
+                }));
+            });
         });
     }
+    // The initial measurement can replace the snapshot. Queue its calls first.
+    let scale = screen::observe(snap.read_only(), sink.clone());
     if props.poll {
         let sink = sink.clone();
         nsh_core::element::set_interval(std::time::Duration::from_millis(100), move || {
@@ -486,15 +521,23 @@ impl nsh_core::element::Component for SurfaceRoot {
         .id("main")
         .content(move || {
             let sink = sink.clone();
-            view().flex_1().bg(move || nsh_base::theme().background).child(render_stable(snap.read_only(), &sink))
+            let frame = view().flex_1().bg(move || nsh_base::theme().background);
+            let frame = if screen::mobile() {
+                frame.app_class(move || screen::padding(snap.read_only()))
+            } else {
+                frame
+            };
+            // Apply the transform inside system padding. Inverse layout dimensions
+            // keep flex, wrapping and scrolling constrained to the visible area.
+            frame.child(view().inline_style(move || screen::content_style(scale.get()))
+                .child(render_stable(snap.read_only(), &sink)))
         })
     }
 }
 
 /// Build a NSH [`Root`] rendering the SurfacePHP snapshot JSON.
 pub fn root_from_snapshot(snapshot: &serde_json::Value) -> nsh_core::element::Root {
-    let node = Node::from_json(snapshot.get("root").unwrap_or(snapshot))
-        .unwrap_or_default();
+    let node = Node::from_snapshot(snapshot).or_else(|| Node::from_json(snapshot)).unwrap_or_default();
     root_from_node(node)
 }
 

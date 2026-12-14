@@ -28,7 +28,11 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/apple}"
 cd "$root"
 
 if [[ -n "$project" ]]; then
-    selection="$(python3 "$root/platform/apple/plugins/select.py" "$project")"
+    selection_args=("$project")
+    if [[ "${SURFACE_APPLE_GO:-0}" == 1 ]]; then
+        selection_args+=(--available-only)
+    fi
+    selection="$(python3 "$root/platform/apple/plugins/select.py" "${selection_args[@]}")"
     if [[ -n "$selection" ]]; then
         plugin_sources=()
         while IFS= read -r line; do plugin_sources+=("$line"); done <<< "$selection"
@@ -45,6 +49,7 @@ if [[ -n "$project" ]]; then
                 biometrics) PHP_LINK_LIBS+=" framework=LocalAuthentication" ;;
                 haptics) PHP_LINK_LIBS+=" framework=CoreHaptics" ;;
                 notifications) PHP_LINK_LIBS+=" framework=UserNotifications" ;;
+                qr_scanner) PHP_LINK_LIBS+=" framework=AVFoundation framework=QuartzCore" ;;
             esac
         done
         export PHP_LINK_LIBS

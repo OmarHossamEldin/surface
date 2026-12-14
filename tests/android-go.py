@@ -65,6 +65,7 @@ file_put_contents(__DIR__.'/worker.tmp', (string) getmypid());
 $restarted = is_file(__DIR__.'/restart.tmp');
 $count = new Surface\\Signal(0);
 $version = new Surface\\Signal('Checking', key: false);
+Surface\\SystemWindow::brightness(0.4);
 Surface\\Native::request('force_update', 'check', ['minimum' => 1])->then(
     static function ($result) use ($version): void {
         if ($result['installed'] >= 1 && !$result['required']) $version->value = 'Build verified';
@@ -76,6 +77,7 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
     new Surface\\Button('increment', 'Increment', fn () => $count->value++),
     new Surface\\Text('version', $version->get()),
     new Surface\\Text('worker', $restarted ? 'Worker restarted' : 'Worker ready'),
+    new Surface\\Text('screen', Surface\\App::screen()?->breakpoint() ?? 'Measuring'),
 ], padding: 24, spacing: 12));
 """
         entry.write_text(source)
@@ -111,11 +113,14 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             adb("shell", "input", "keyevent", "4")
             time.sleep(0.8)
             wait_text("Back to Home", "token", ("Back", -125))
-            wait_text("Count: 0", "connected", 0.217)
+            wait_text("compact", "measured")
+            assert "sbrt=0.4" in adb("shell", "dumpsys", "window", "windows")
+            wait_text("Count: 0", "connected", ("Count:", 120))
             wait_text("Count: 1", "incremented")
             wait_text("Build verified", "plugin")
             entry.write_text(source.replace("Remote counter", "Updated counter"))
             wait_text("Updated counter", "reloaded")
+            wait_text("compact", "reloaded-screen")
             wait_text("Count: 1", "preserved")
             adb("reverse", "--remove", "tcp:8765")
             try:
@@ -133,10 +138,12 @@ Surface\\App::run(fn () => new Surface\\Column('root', [
             wait_text("Worker restarted", "worker-restarted")
             assert int(worker.read_text()) != original
             wait_text("Build verified", "worker-plugin")
-            wait_text("Count: 1", "worker-state", 0.217)
+            wait_text("compact", "restarted-screen")
+            wait_text("Count: 1", "worker-state", ("Count:", 120))
             wait_text("Count: 2", "worker-interactive")
             wait_text("Home", "return-navigation", "Home")
             wait_text("Recently opened", "returned")
+            assert "sbrt=0.4" not in adb("shell", "dumpsys", "window", "windows")
             print("Surface Go: scanner, pairing, native events, reload, reconnect and worker restart passed")
         finally:
             adb("reverse", "--remove", "tcp:8765")
