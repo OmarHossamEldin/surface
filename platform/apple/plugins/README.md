@@ -50,9 +50,29 @@ success alone does not guarantee visible delivery.
 | biometrics | Face ID / Touch ID, biometric-only policy | unavailable |
 | haptics | Hardware-supported Core Haptics / UIKit feedback | unavailable |
 | notifications | Local notification submission | unavailable |
-| camera, location, permissions, device | no implementation here | no implementation here |
+| device | Platform, architecture and OS family | Same |
+| qr_scanner | AVFoundation camera scan | unavailable |
+| camera | System camera UI, temporary JPEG | unavailable |
+| location | One foreground Core Location fix | unavailable |
+| permissions | `camera`, `microphone`, `contacts`, `notifications` | unavailable |
+| calendar | EventKit editor and Calendar date link | unavailable |
+| contacts | Phone picker and new-contact editor | unavailable |
+| native_maps | MapKit sheet, Apple Maps search and directions | unavailable |
+| force_update | Integer build comparison; set `SURFACE_APP_STORE_ID` for store links | unavailable |
+| text_to_speech | AVSpeechSynthesizer | unavailable |
+| screenshots | Window PNG; still screenshot blocking is unavailable | unavailable |
+| shortcuts | Dynamic quick actions, no pinned icons | unavailable |
+| background_tasks | Opportunistic app refresh, no headless PHP | unavailable |
+| ble | CoreBluetooth peripheral UUIDs, foreground GATT with acknowledged writes | unavailable |
+| nfc | NDEF read, inspect and write, no tag ID | unavailable |
 
 Network.framework does not expose Android's Internet capability validation
 or billing metering; those fields are null. `expensive` reports Apple's
-separate expensive-network flag. iPad hardware may lack haptics. This
-source has not been compiled or device-tested on Xcode.
+separate expensive-network flag. iPad hardware may lack haptics. Grant
+`com.apple.developer.nfc.readersession.formats` with `NDEF` in the signed
+device profile and entitlements before using NFC. Set usage descriptions
+with `SURFACE_APPLE_<Info.plist key>` for the permissions your application
+requests. Simulator builds cannot validate hardware behavior. Background
+refresh runs only when iOS schedules it, and alerts require notification
+permission. CoreBluetooth does not expose MAC addresses or enable the
+radio programmatically. `connectedName` returns the peripheral's cached name.

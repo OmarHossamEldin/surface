@@ -1,6 +1,8 @@
 """Pair a disposable simulator copy of Surface Go with a real local PHP worker."""
 import json
+import http.client
 import os
+import plistlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,6 +13,53 @@ import time
 
 def sim(*args, **kwargs):
     return subprocess.check_output(["xcrun", "simctl", *args], text=True, **kwargs)
+
+
+def plugins(bundle, device):
+    """Check real native responses without requesting simulator permissions."""
+    launcher = bundle / "surface-app/app/project/app.php"
+    original = launcher.read_text()
+    launcher.write_text(original + r"""
+foreach ([
+    ['device', 'info'], ['camera', 'isAvailable'], ['biometrics', 'isAvailable'],
+    ['permissions', 'status', ['permission' => 'camera']], ['network', 'status'],
+    ['force_update', 'check', ['minimum' => 1]], ['ble', 'state'], ['nfc', 'available'],
+    ['text_to_speech', 'isSpeaking'], ['screenshots', 'isProtected'],
+    ['background_tasks', 'drain'], ['shortcuts', 'ids'],
+] as $check) {
+    $saveResult = static function ($value) use ($check): void {
+        file_put_contents(getenv('SURFACE_DATA_DIR').'/plugins.jsonl',
+            json_encode([$check[0], $value], JSON_THROW_ON_ERROR)."\n", FILE_APPEND);
+    };
+    \Surface\Native::request(...$check)->then($saveResult, static fn($error) => $saveResult($error->getMessage()));
+}
+""")
+    try:
+        subprocess.run(["codesign", "--force", "--sign", "-", bundle], check=True)
+        sim("install", device, bundle)
+        sim("launch", device, "dev.surfacephp.go")
+        data = Path(sim("get_app_container", device, "dev.surfacephp.go", "data").strip())
+        path = data / "Library/Application Support/SurfacePHP/plugins.jsonl"
+        deadline = time.monotonic() + 45
+        results = {}
+        while time.monotonic() < deadline:
+            if path.exists():
+                results = dict(json.loads(line) for line in path.read_text().splitlines(True) if line.endswith("\n"))
+                if len(results) == 12:
+                    break
+            time.sleep(0.25)
+        print("Simulator plugins:", results, flush=True)
+        build = int(plistlib.loads((bundle / "Info.plist").read_bytes())["CFBundleVersion"])
+        assert results["force_update"] == {"installed": build, "minimum": 1, "required": False}
+        assert results["device"]["platform"] == "ios" and results["ble"] == "disconnected"
+        assert results["background_tasks"] == results["shortcuts"] == []
+        assert results["permissions"]["permission"] == "camera"
+        assert isinstance(results["network"]["connected"], bool)
+        for key in ("camera", "biometrics", "nfc", "text_to_speech", "screenshots"):
+            assert isinstance(results[key], bool), key
+        sim("terminate", device, "dev.surfacephp.go")
+    finally:
+        launcher.write_text(original)
 
 
 def preview(bundle, device, work, model):
@@ -55,17 +104,30 @@ App::run(static function () use ($count, $os) {
         launcher.write_text(Path("apps/surface-go/app.php").read_text().replace(
             "$status->set($error->getMessage());",
             """$status->set($error->getMessage());
-            file_put_contents(getenv('SURFACE_DATA_DIR').'/pair-error.txt',
-                ($error->getPrevious() ?? $error)->getMessage());"""))
+            $context = stream_context_create(['http' => ['timeout' => 3, 'ignore_errors' => true]]);
+            $http = @file_get_contents(getenv('GO_TEST_URL').'/preview', false, $context);
+            $last = $http === false ? (error_get_last()['message'] ?? 'none') : 'HTTP reachable';
+            $probe = @stream_socket_client(str_replace('http:', 'tcp:', getenv('GO_TEST_URL')), $errno, $reason, 3);
+            file_put_contents(getenv('SURFACE_DATA_DIR').'/pair-error.txt', json_encode([
+                'exception' => ($error->getPrevious() ?? $error)->getMessage(),
+                'warning' => $last, 'socket' => $probe ? 'connected' : "$errno $reason",
+                'http' => in_array('http', stream_get_wrappers()), 'fopen' => ini_get('allow_url_fopen'),
+            ]));"""))
         with launcher.open("a") as handle:
             handle.write("""
 $manual->set(true);
 $address->set(getenv('GO_TEST_URL'));
 $token->set(getenv('GO_TEST_TOKEN'));
-$connect();
+// A real user connects after UIKit launches, not during PHP bootstrap.
+Nsh::call('Platform.info', [], static function () use ($connect): void { $connect(); });
 """)
         subprocess.run(["codesign", "--force", "--sign", "-", bundle], check=True)
         sim("install", device, bundle)
+        # Confirm the listener is still accepting requests after simulator installation.
+        connection = http.client.HTTPConnection(url.removeprefix("http://"), timeout=10)
+        connection.request("POST", "/preview", body=b"{}")
+        assert connection.getresponse().status == 401
+        connection.close()
         sim("launch", device, "dev.surfacephp.go", env={
             **os.environ, "SIMCTL_CHILD_GO_TEST_URL": url, "SIMCTL_CHILD_GO_TEST_TOKEN": token,
         })
@@ -82,7 +144,7 @@ $connect();
                     break
                 error = data / "Library/Application Support/SurfacePHP/pair-error.txt"
                 if error.exists():
-                    raise RuntimeError(error.read_text().replace(token, "[redacted]")[:300])
+                    raise RuntimeError(error.read_text().replace(token, "[redacted]")[:750])
                 time.sleep(0.25)
             time.sleep(1)
             sim("io", device, "screenshot", f"artifacts/{model}-{label}.png")
@@ -103,6 +165,8 @@ if __name__ == "__main__":
                       for d in devices[runtime] if d["name"].startswith(model) and d["isAvailable"])
         try:
             sim("bootstatus", device, "-b")
+            if model == "iPhone" and "--plugins" in sys.argv:
+                plugins(Path(sys.argv[1]).resolve(), device)
             with tempfile.TemporaryDirectory() as temp:
                 preview(Path(sys.argv[1]).resolve(), device, Path(temp), model)
         finally:

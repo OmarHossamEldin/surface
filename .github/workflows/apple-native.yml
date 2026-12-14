@@ -258,7 +258,11 @@ jobs:
         run: |
           composer install --no-dev --no-interaction --no-progress
           ditto -x -k simulator/SurfaceGo.app.zip simulator
-          python3 tests/ios-go.py simulator/SurfacePHP.app
+          args=()
+          if /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' simulator/SurfacePHP.app/Info.plist; then
+            args+=(--plugins)
+          fi
+          python3 tests/ios-go.py simulator/SurfacePHP.app ${args[@]+"${args[@]}"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

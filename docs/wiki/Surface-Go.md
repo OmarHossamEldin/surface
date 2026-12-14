@@ -56,8 +56,9 @@ bash apps/surface-go/build-ios.sh aarch64-apple-ios-sim
 The iOS-only Apple workflow also stages `SurfaceGo.app.zip` for simulator
 testing. Use manual pairing on a simulator without a camera. On a device,
 use the development machine's LAN address. The build includes the PHP
-packages and links only plugins with an Apple mobile backend. Missing
-backends are listed at build time. Signing a device build requires an
+packages and requires all 23 static mobile plugin backends. See the
+[iOS operation limits](../../platform/apple/plugins/README.md) before
+testing hardware features. Signing a device build requires an
 Apple identity and matching provisioning profile.
 
 See [Surface Go](https://github.com/SurfacePHP/go) for build instructions.
