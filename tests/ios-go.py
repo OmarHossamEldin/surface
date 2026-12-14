@@ -13,7 +13,7 @@ def sim(*args, **kwargs):
     return subprocess.check_output(["xcrun", "simctl", *args], text=True, **kwargs)
 
 
-def preview(bundle, device, work):
+def preview(bundle, device, work, model):
     sdk = work / "sdk"
     sdk.mkdir()
     (sdk / "sdk").symlink_to(Path.cwd())
@@ -51,7 +51,12 @@ App::run(static function () use ($count, $os) {
         # Use the launcher's actual Connect callback. Only the test copy gets
         # these inputs; credentials never enter the application archive.
         launcher = bundle / "surface-app/app/project/app.php"
-        shutil.copy2("apps/surface-go/app.php", launcher)
+        shutil.copy2("src/PreviewTransport.php", bundle / "surface-app/src/PreviewTransport.php")
+        launcher.write_text(Path("apps/surface-go/app.php").read_text().replace(
+            "$status->set($error->getMessage());",
+            """$status->set($error->getMessage());
+            file_put_contents(getenv('SURFACE_DATA_DIR').'/pair-error.txt',
+                ($error->getPrevious() ?? $error)->getMessage());"""))
         with launcher.open("a") as handle:
             handle.write("""
 $manual->set(true);
@@ -64,7 +69,8 @@ $connect();
         sim("launch", device, "dev.surfacephp.go", env={
             **os.environ, "SIMCTL_CHILD_GO_TEST_URL": url, "SIMCTL_CHILD_GO_TEST_TOKEN": token,
         })
-        for label, expected in (("connected", "Connected 1 compact"), ("reload", "Reloaded 2 compact")):
+        data = Path(sim("get_app_container", device, "dev.surfacephp.go", "data").strip())
+        for label, expected in (("connected", "Connected 1 "), ("reload", "Reloaded 2 ")):
             if label == "reload":
                 update = project / "update.tmp"
                 update.write_text(source.replace("Connected", "Reloaded"))
@@ -72,14 +78,18 @@ $connect();
             result = project / "result.tmp"
             deadline = time.monotonic() + 45
             while time.monotonic() < deadline:
-                if result.exists() and result.read_text() == expected:
+                if result.exists() and result.read_text().startswith(expected):
                     break
+                error = data / "Library/Application Support/SurfacePHP/pair-error.txt"
+                if error.exists():
+                    raise RuntimeError(error.read_text().replace(token, "[redacted]")[:300])
                 time.sleep(0.25)
             time.sleep(1)
-            sim("io", device, "screenshot", f"artifacts/{label}.png")
+            sim("io", device, "screenshot", f"artifacts/{model}-{label}.png")
             actual = result.read_text() if result.exists() else "no iOS response"
-            assert actual == expected, actual
-            print(expected, flush=True)
+            allowed = ["compact"] if model == "iPhone" else ["medium", "expanded", "large"]
+            assert actual in [expected + size for size in allowed], actual
+            print(model, actual, flush=True)
     finally:
         server.terminate()
         server.wait(timeout=10)
@@ -88,11 +98,12 @@ $connect();
 if __name__ == "__main__":
     Path("artifacts").mkdir(exist_ok=True)
     devices = json.loads(sim("list", "devices", "available", "-j"))["devices"]
-    phone = next(d["udid"] for runtime in reversed(list(devices)) if "iOS" in runtime
-                 for d in devices[runtime] if d["name"].startswith("iPhone") and d["isAvailable"])
-    try:
-        sim("bootstatus", phone, "-b")
-        with tempfile.TemporaryDirectory() as temp:
-            preview(Path(sys.argv[1]).resolve(), phone, Path(temp))
-    finally:
-        sim("shutdown", phone)
+    for model in ("iPhone", "iPad"):
+        device = next(d["udid"] for runtime in reversed(list(devices)) if "iOS" in runtime
+                      for d in devices[runtime] if d["name"].startswith(model) and d["isAvailable"])
+        try:
+            sim("bootstatus", device, "-b")
+            with tempfile.TemporaryDirectory() as temp:
+                preview(Path(sys.argv[1]).resolve(), device, Path(temp), model)
+        finally:
+            sim("shutdown", device)
