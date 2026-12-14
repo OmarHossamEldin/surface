@@ -10,13 +10,13 @@ import time
 
 root = Path(__file__).resolve().parents[2]
 public = root / "tests/fixtures/web/public"
-with tempfile.TemporaryDirectory() as temp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         host = f"127.0.0.1:{sock.getsockname()[1]}"
     token = secrets.token_hex(32)
     server = subprocess.Popen([
-        "php", "-n", "-d", f"session.save_path={temp}", "-S", host, "-t", public,
+        "php", "-n", "-d", f'session.save_path="{Path(temp).as_posix()}"', "-S", host, "-t", public,
         root / "runtime/web-router.php",
     ], env={**os.environ, "SURFACE_WEB_HOST": host, "SURFACE_WEB_TOKEN": token,
             "SURFACE_WEB_ENTRY": str(public / "index.php"), "SURFACE_WEB_PUBLIC": str(public)})

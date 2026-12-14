@@ -236,7 +236,10 @@ def main():
                         raise ValueError("Invalid preview action")
                     if body["action"] == "event" and (not isinstance(body.get("id"), str) or not isinstance(body.get("event"), str)):
                         raise ValueError("Invalid preview event")
+                    started = time.monotonic()
                     result = preview.request(body, self.headers.get("Surface-Preview-Features", ""))
+                    if os.environ.get("SURFACE_PREVIEW_TRACE") == "1":
+                        log("INFO", f"{body['action']} response in {time.monotonic() - started:.3f}s")
                 except (ValueError, OSError, RuntimeError) as error:
                     result = {"ok": False, "error": str(error)}
                 if not result.get("ok"):

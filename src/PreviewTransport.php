@@ -19,6 +19,7 @@ final readonly class PreviewTransport
 
     private string $endpoint;
     private ClientInterface $http;
+    private ClientInterface $bootstrap;
 
     public function __construct(
         string $url,
@@ -27,9 +28,17 @@ final readonly class PreviewTransport
         ?ClientInterface $http = null,
     ) {
         $this->endpoint = PreviewAddress::endpoint($url, $token);
-        $this->http = $http ?? new Client([
+        $this->http = $http ?? self::client(2);
+        // The first snapshot starts PHP and loads the project on the host.
+        // Input events and polling retain the short network timeout.
+        $this->bootstrap = $http ?? self::client(12);
+    }
+
+    private static function client(int $timeout): Client
+    {
+        return new Client([
             'handler' => new StreamHandler(),
-            'timeout' => 2,
+            'timeout' => $timeout,
             'stream' => true,
             'allow_redirects' => false,
             'http_errors' => false,
@@ -41,7 +50,8 @@ final readonly class PreviewTransport
     public function request(array $payload): ?\stdClass
     {
         try {
-            $response = $this->http->sendRequest(
+            $client = ($payload['action'] ?? null) === 'snapshot' ? $this->bootstrap : $this->http;
+            $response = $client->sendRequest(
                 new Request(
                     'POST',
                     $this->endpoint,

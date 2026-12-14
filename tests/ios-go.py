@@ -92,7 +92,7 @@ App::run(static function () use ($count, $os) {
     entry = project / "app.php"
     entry.write_text(source)
     server = subprocess.Popen([sys.executable, sdk / "preview-server.py", project, "--port", "0"],
-                              stdout=subprocess.PIPE, text=True)
+                              stdout=subprocess.PIPE, text=True, env={**os.environ, "SURFACE_PREVIEW_TRACE": "1"})
     try:
         url = server.stdout.readline().strip().removeprefix("Surface Go: ")
         token = server.stdout.readline().strip().removeprefix("Pairing token: ")
