@@ -78,7 +78,8 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 ## 0.4.0 — Mobile developer experience
 
 - [x] Verify Linux Web Mode session restoration, CSRF, Livewire and Symfony UX Live Components, multipart uploads and CSV/PDF downloads.
-
+- [x] Exercise Laravel Livewire and Symfony UX in Android x86_64 WebView, including persistent login and CSV/PDF exports.
+- [x] Verify plain PHP forms and session redirects in test hosts for Windows WebView2 and macOS WKWebView.
 - [x] Add opt-out safe areas, keyboard avoidance and reactive screen measurements.
 - [x] Exercise rotation, keyboard visibility and immersive mode on the Android emulator.
 - [ ] Verify the updated safe areas, status bar and idle timer on iOS.
@@ -88,7 +89,7 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 - [x] Expose system window controls and Android predictive back progress.
 - [ ] Verify iPad multitasking, home indicator requests, brightness and capture shielding.
 - [ ] Exercise TalkBack, VoiceOver and predictive back gestures on hardware.
-- [ ] Bring the existing Surface Go preview workflow to iOS.
+- [x] Pair Surface Go with the local PHP worker on iPhone and iPad simulators and restore Signal state on live reload.
 - [x] Recover Surface Go after a temporary network interruption and restore the snapshot.
 - [x] Verify Android Go recovery after PHP worker termination, including restored signals, plugin dispatch and new input.
 - [x] Add SDK/client protocol negotiation and compatibility messages.

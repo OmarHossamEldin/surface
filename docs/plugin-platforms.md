@@ -30,16 +30,19 @@ and never simulates success.
 | Notifications | Local | Desktop service | Local toast accepted by Windows; desktop identity registered | UserNotifications | Local | Unavailable |
 | Network | Implemented | NetworkManager | Verified | SystemConfiguration | Network framework | Network framework |
 | Secure Storage | Keystore | Secret Service | DPAPI round-trip verified | Keychain | Keychain | Keychain |
-| Camera | System JPEG capture (thumbnail or full resolution) | Unavailable | Availability only | See plugin limitations | Pending | Unavailable |
+| Camera | System JPEG capture (thumbnail or full resolution) | Unavailable | Availability only | See plugin limitations | System JPEG capture | Unavailable |
 | Biometrics | System prompt | Unavailable | Pending | LocalAuthentication | LocalAuthentication | Unavailable |
 | Haptics | Implemented | Unavailable | Built; hardware dependent | Hardware dependent | Hardware dependent | Unavailable |
-| Location | One-shot | Unavailable | Built; permissions dependent | See plugin limitations | Pending | Unavailable |
+| Location | One-shot | Unavailable | Built; permissions dependent | See plugin limitations | Foreground Core Location | Unavailable |
 | Share | Text and private files via chooser | Unavailable | Pending | Native sharing | Share sheet | Unavailable |
-| Permissions | Declared permissions | Unavailable | Pending | OS-specific | Pending | Unavailable |
+| Permissions | Declared permissions | Unavailable | Pending | OS-specific | Camera, microphone, contacts, notifications | Unavailable |
 
-Additional Android-only packages (API 33+, development builds):
+Additional mobile packages (development builds). The table describes Android
+API 33+ behavior. See the [iOS backend matrix](../platform/apple/plugins/README.md)
+for differences including Bluetooth identifiers, background scheduling,
+NFC entitlements, dynamic shortcuts and screenshot protection.
 
-| Package under `surfacephp/` | Scope |
+| Package under `surfacephp/` | Android scope |
 | --- | --- |
 | `text-to-speech` | System voice, locale, speed and stop; requires an installed engine |
 | `contacts` | Pick one phone number or open the new contact editor |
