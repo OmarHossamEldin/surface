@@ -6,7 +6,7 @@ on:
       platform:
         description: Desktop targets to verify
         type: choice
-        options: [both, linux, windows]
+        options: [both, linux, windows, web-probes]
         default: both
       private_plugins:
         description: Build SDKs with the pinned offline plugin catalog
@@ -44,8 +44,30 @@ env:
   JOBS: 4
 
 jobs:
+  web-probes:
+    if: inputs.platform == 'web-probes'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - if: runner.os == 'macOS'
+        run: |
+          swiftc tests/web-frameworks/WebProbe.swift -o "$RUNNER_TEMP/WebProbe"
+          python3 tests/web-frameworks/desktop.py "$RUNNER_TEMP/WebProbe"
+      - if: runner.os == 'Windows'
+        run: |
+          dotnet build tests/web-frameworks/windows -o "$env:RUNNER_TEMP\probe"
+          python tests/web-frameworks/desktop.py "$env:RUNNER_TEMP\probe\WebProbe.exe"
   backend:
-    if: inputs.platform != 'windows'
+    if: inputs.platform != 'windows' && inputs.platform != 'web-probes'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -66,7 +88,7 @@ jobs:
         run: cargo test --locked --manifest-path nsh-backend/Cargo.toml -- --test-threads=1
 
   linux:
-    if: inputs.platform != 'windows'
+    if: inputs.platform != 'windows' && inputs.platform != 'web-probes'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -151,7 +173,7 @@ jobs:
           path: artifacts/
 
   windows:
-    if: inputs.platform != 'linux'
+    if: inputs.platform != 'linux' && inputs.platform != 'web-probes'
     env:
       PYTHONUTF8: '1'
     runs-on: windows-2022
