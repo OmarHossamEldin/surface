@@ -7,6 +7,10 @@ on:
         description: Run just the iOS simulator build and smoke test
         type: boolean
         default: false
+      simulator_run:
+        description: Reuse a successful Surface Go simulator build from this branch for pairing tests
+        type: string
+        default: ''
       private_plugins:
         description: Build a macOS SDK with the pinned offline plugin catalog
         type: boolean
@@ -115,6 +119,7 @@ jobs:
           path: artifacts/
 
   ios:
+    if: ${{ !inputs.simulator_run }}
     runs-on: macos-15
     env:
       CARGO_BUILD_JOBS: 1
@@ -204,4 +209,45 @@ jobs:
         if: always()
         with:
           name: ios-native-smoke
+          path: artifacts/
+  preview:
+    if: inputs.ios_only && inputs.simulator_run
+    permissions:
+      actions: read
+      contents: read
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Verify simulator build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.simulator_run }}
+        run: |
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" |
+            jq -e '.event == "workflow_dispatch" and .conclusion == "success" and .head_branch == env.GITHUB_REF_NAME and .path == ".github/workflows/apple-native.yml" and .head_repository.full_name == env.GITHUB_REPOSITORY'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.simulator_run }}
+          name: ios-native-smoke
+          path: simulator
+      - name: Test local pairing and live reload
+        run: |
+          composer install --no-dev --no-interaction --no-progress
+          ditto -x -k simulator/SurfaceGo.app.zip simulator
+          python3 tests/ios-go.py simulator/SurfacePHP.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-go-pairing
           path: artifacts/
