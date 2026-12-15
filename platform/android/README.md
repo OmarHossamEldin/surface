@@ -55,7 +55,7 @@ is not an APK test, and the device must be online and match the chosen ABI.
 Prerequisites: the ABI-specific PHP builds above, Android SDK platform 36
 and build-tools 36.0.0, NDK r25c, stable Rust with the
 `aarch64-linux-android` and `x86_64-linux-android` targets, JDK 21,
-Git and Python 3. Composer is not required to package the SDK itself;
+Git and PHP 8.4+. Composer is not required to package the SDK itself;
 install any application-specific dependencies in the project beforehand.
 The APK targets Android 33; building against SDK 36 does not change the
 native API level. No global renderer tool or nightly Rust is required.
@@ -82,7 +82,7 @@ dist/surface-sdk-release/surface build-android /path/to/project /path/to/myapp.a
 ```
 
 When the SDK contains its prebuilt `android/` template, this command
-packages the project using Android SDK 36, JDK and Python, without Rust,
+packages the project using Android SDK 36 and the JDK, without Python, Rust,
 Cargo, the NDK or a source checkout. Runtime contributors can create this
 template from a plugin-free dual-ABI APK. The default build contains Core;
 set `SURFACE_FULL_RUNTIME=1` for a template with every NSH extension.
@@ -149,7 +149,7 @@ then run the commands above.
 An automated equivalent uses ADB touch events and OCR of actual screenshots:
 
 ```sh
-python tests/android-gui.py --serial emulator-5554
+php tests/android-gui.php --serial emulator-5554
 ```
 
 Use `--port` for a separate ADB server. The script installs the development
@@ -212,7 +212,7 @@ ANDROID: tap 2 rendered Count: 2
 Android GUI interaction tests passed
 ```
 
-The test used `python tests/android-gui.py --serial emulator-5560 --port 5038`,
+The test used `php tests/android-gui.php --serial emulator-5560 --port 5038`,
 with screenshots in `.surface/android/gui-test/counter-{0,1,2}.png`.
 The activity remained resumed after both taps. The corrected artifact is
 `dist/surface-android-0.1.0-fixed.apk`.

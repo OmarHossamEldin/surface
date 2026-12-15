@@ -1,4 +1,7 @@
 @echo off
+setlocal
+set "PHPRC=%~dp0php.ini"
+set "SURFACE_PHP_EXTENSION_DIR=%~dp0ext"
 if /I "%~1"=="update" goto update
 if /I "%~1"=="upgrade" goto update
 if /I "%~1"=="--version" goto version
@@ -13,7 +16,13 @@ exit /b %ERRORLEVEL%
 exit /b %ERRORLEVEL%
 
 :update
-python "%~dp0update-sdk.py" --sdk "%~dp0." %2 %3 %4 %5 %6 %7 %8 %9
+if /I "%~2"=="--check" (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update -Check %3 %4
+) else if /I "%~2"=="--rollback" (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update -Rollback %3 %4
+) else (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update %2 %3 %4
+)
 exit /b %ERRORLEVEL%
 
 :version
@@ -25,5 +34,5 @@ if not exist "%~dp0sdk-version" (
 exit /b 0
 
 :go
-python "%~dp0preview-server.py" %2 %3 %4 %5 %6 %7 %8 %9
+"%~dp0php.exe" "%~dp0preview-server.php" %2 %3 %4 %5 %6 %7 %8 %9
 exit /b %ERRORLEVEL%

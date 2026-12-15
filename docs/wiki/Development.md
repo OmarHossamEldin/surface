@@ -95,16 +95,16 @@ for a fresh build and test run.
 composer test
 bash tests/cli.sh dist/surface-sdk-release/surface
 dist/surface-sdk-release/surface check tests/runtime
-python tests/gui.py
+php tests/gui.php
 ```
 
-For the full Linux runtime, `SURFACE_CONTRACTS_ONLY=1 python3 tests/gui.py`
+For the full Linux runtime, `SURFACE_CONTRACTS_ONLY=1 php tests/gui.php`
 exercises native service return types, animation state changes, persistent
 storage, denied filesystem access and rich editor class handles. Inspect
 `.surface/gui-test/contracts.jsonl` for individual results. The headless
 component mount suite and these calls do not cover every UI interaction.
 
-The GUI test requires a Wayland session, Xwayland, Python Xlib, ImageMagick,
+The GUI test requires a Wayland session, Xwayland, Cargo, PHP 8.4+, ImageMagick,
 Tesseract and xauth. It runs real input events on a private X display and
 isolated Todo storage; screenshots are saved under `.surface/gui-test/`.
 

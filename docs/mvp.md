@@ -24,7 +24,7 @@ dist/surface-sdk-release/surface build hello
   only `bash` and `dirname` in its PATH, without PHP, Composer or Rust.
 - `dist/surface-sdk-release/surface check tests/runtime`: PHP 8.5.12 extension
   checks and in-memory PDO SQLite query passed inside the Rust process.
-- `python tests/gui.py`: actual XTest keyboard and mouse input in an
+- `php tests/gui.php`: actual XTest keyboard and mouse input in an
   isolated Xwayland display added, completed and removed a task; each change
   was verified from persisted JSON. Navigation and slider dragging also
   passed, with the rendered volume changing from 35% to 83% and back
@@ -34,7 +34,7 @@ dist/surface-sdk-release/surface build hello
 ## Android experimental MVP
 
 - `dist/surface-android-0.1.0-arm64-tested.apk`: signed APK for arm64-v8a and x86_64.
-- `python tests/android-gui.py --serial emulator-5560 --port 5038`: Android
+- `php tests/android-gui.php --serial emulator-5560 --port 5038`: Android
   15 x86_64 device installation and real touch events passed: Count 0 → 1 → 2.
 - Real Android 16 ARM64 device (25080RABDG): installed via USB, EGL attached,
   user tapped the counter and screenshot showed `Count: 28`. Evidence:
@@ -84,9 +84,9 @@ dist/surface-sdk-release/surface build hello
   configuration.
 - `bash tests/web-cli.sh`: standalone packaging and execution passed with
   the bundled PHP CLI, including execution without system PHP in PATH.
-- `python tests/web-gui.py`: real WebKitGTK window, static JavaScript,
+- `php tests/web-gui.php`: real WebKitGTK window, static JavaScript,
   keyboard input, POST redirect and PHP session passed.
-- `python tests/web-frameworks/gui.py`: real Laravel 12/Blade and Symfony
+- `php tests/web-frameworks/gui.php`: real Laravel 12/Blade and Symfony
   7.4/Twig applications rendered Count 0 → 1 → 2 through WebView clicks.
 - Inertia production assets and Android Web Mode require separate
   validation; native plugins are not yet exposed in Web Mode.

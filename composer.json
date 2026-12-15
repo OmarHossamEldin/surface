@@ -25,10 +25,10 @@
         }
     },
     "scripts": {
-        "plugin:new": "python3 tools/plugin-skeleton/plugin.py new",
-        "plugin:adopt": "python3 tools/plugin-skeleton/plugin.py adopt",
-        "plugin:check": "python3 tools/plugin-skeleton/plugin.py check",
-        "plugin:sync": "python3 tools/plugin-skeleton/plugin.py sync",
+        "plugin:new": "@php scripts/plugin.php new",
+        "plugin:adopt": "@php scripts/plugin.php adopt",
+        "plugin:check": "@php scripts/plugin.php check",
+        "plugin:sync": "@php scripts/plugin.php sync",
         "test": "phpunit",
         "analyze": "mago analyze --reporting-format=short --minimum-report-level=warning",
         "lint": [

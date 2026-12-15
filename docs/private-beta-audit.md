@@ -4,9 +4,9 @@ Local development builds, 2026-12-13. SDK `2adb104`, Go `21aa2bd`, Android
 API 35 emulator and Linux x64. Hardware evidence below is from earlier Redmi
 Note 15 Pro 5G runs. The local ZIP and APK are not published releases.
 
-`tests/plugin-packages.py` checks license metadata, matching Go and source
+`tests/plugin-packages.php` checks license metadata, matching Go and source
 trees, all 63 preview operations, selection of each package in isolation and
-empty Core. `tests/private-artifacts.py` compares the built SDK ZIP and Go APK.
+empty Core. `tests/private-artifacts.php` compares the built SDK ZIP and Go APK.
 These checks do not establish behavior on every OS. The table records the
 strongest available evidence per plugin and work still needed.
 

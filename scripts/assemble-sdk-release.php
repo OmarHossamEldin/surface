@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/build.php';
+[, $version, $artifacts, $out] = $argv;
+$targets = ['linux-sdk' => 'linux-x64', 'windows-sdk' => 'windows-x64', 'macos-native-smoke' => 'macos-arm64'];
+$installer = "$artifacts/linux-sdk/release/install.sh";
+$files = [$installer];
+$catalog = null;
+foreach ($targets as $job => $target) {
+    $dir = "$artifacts/$job/release";
+    $name = "surface-sdk-$target.zip";
+    $manifest = "$dir/install-$target.txt";
+    $digest = hash_file('sha256', "$dir/$name");
+    $entries[$target] = ['url' => $name, 'sha256' => $digest];
+    $expected = ['schema' => 1, 'releases' => [['version' => $version, 'artifacts' => [$target => $entries[$target]]]]];
+    ensure(
+        json_decode(file_get_contents("$dir/release-index.json"), true, flags: JSON_THROW_ON_ERROR) == $expected,
+        "$target: inconsistent release index",
+    );
+    ensure(
+        preg_split('/\s+/', trim(file_get_contents($manifest))) === [$version, $digest],
+        "$target: inconsistent installer manifest",
+    );
+    ensure(file_get_contents($installer) === file_get_contents("$dir/install.sh"), "$target: inconsistent installer");
+    $zip = new ZipArchive();
+    ensure(
+        $zip->open("$dir/$name", ZipArchive::CHECKCONS) === true && trim($zip->getFromName('sdk-version')) === $version,
+        "Invalid $name",
+    );
+    $packages = [];
+    for ($i = 0; $i < $zip->numFiles; ++$i) {
+        $item = $zip->statIndex($i);
+        $stream = $zip->getStreamIndex($i);
+        $hash = hash_init('crc32b');
+        hash_update_stream($hash, $stream);
+        ensure(hash_final($hash) === sprintf('%08x', $item['crc']), "Corrupt $name: " . $item['name']);
+        fclose($stream);
+        if (preg_match('~^packages/.+/composer\.json$~', $item['name'])) {
+            $packages[$item['name']] = json_decode($zip->getFromIndex($i), flags: JSON_THROW_ON_ERROR);
+        }
+    }
+    $zip->close();
+    ensure($catalog === null || $packages == $catalog, "$target: inconsistent offline plugin catalog");
+    $catalog = $packages;
+    array_push($files, "$dir/$name", $manifest);
+}
+mkdir($out, 0755, true);
+foreach ($files as $file) {
+    copy($file, "$out/" . basename($file));
+}
+writeJson("$out/release-index.json", ['schema' => 1, 'releases' => [['version' => $version, 'artifacts' => $entries]]]);

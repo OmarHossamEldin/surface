@@ -23,7 +23,7 @@ tar -xf "$archive" -C "$source" --strip-components=1
     cd "$source"
     ./configure --prefix="$prefix" --enable-embed=shared --disable-all \
         --disable-cgi --disable-phpdbg --enable-cli --enable-filter \
-        --enable-tokenizer --enable-ctype --enable-phar --with-zlib --without-pear \
+        --enable-tokenizer --enable-ctype --enable-phar --enable-pcntl --enable-posix --with-zlib --without-pear \
         --enable-pdo --with-pdo-sqlite --with-sqlite3 \
         --with-openssl --with-curl --with-sodium --with-iconv --with-zip \
         --enable-mbstring --enable-intl --enable-bcmath --enable-fileinfo \

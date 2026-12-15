@@ -8,14 +8,10 @@ trap 'rm -rf -- "$work"' EXIT
 cp -a "$root/tests/fixtures/web" "$work/project"
 printf 'TEST_SECRET=not-for-distribution\n' > "$work/project/.env"
 "$sdk" wrap "$work/project" --prepare
-python3 - "$work/project/surface.web.json" <<'PY'
-import json, sys
-config = json.load(open(sys.argv[1]))
-assert config["mode"] == "web"
-assert config["public"] == "public"
-assert config["entry"] == "index.php"
-print("Web front controller detected")
-PY
+php -r '
+$config = json_decode(file_get_contents($argv[1]), flags: JSON_THROW_ON_ERROR);
+if ($config->mode !== "web" || $config->public !== "public" || $config->entry !== "index.php") exit(1);
+echo "Web front controller detected\n";' "$work/project/surface.web.json"
 "$sdk" check "$work/project"
 "$sdk" build "$work/project" "$work/bundle"
 [[ -x "$work/bundle/surface-web.bin" && -x "$work/bundle/php.bin" ]]

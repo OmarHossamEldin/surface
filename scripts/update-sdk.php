@@ -1,0 +1,310 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/cli.php';
+
+const MAX_INDEX = 1048576;
+
+const MAX_ARCHIVE = 4294967296;
+
+function version(string $value): string
+{
+    ensure((bool) preg_match('/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/D', $value), "Invalid SurfacePHP version: $value");
+    return ltrim($value, 'v');
+}
+
+function target(): string
+{
+    $os = match (PHP_OS_FAMILY) {
+        'Windows' => 'windows',
+        'Linux' => 'linux',
+        'Darwin' => 'macos',
+        default => throw new RuntimeException('Unsupported platform'),
+    };
+    $arch = match (strtolower(php_uname('m'))) {
+        'amd64', 'x86_64' => 'x64',
+        'aarch64', 'arm64' => 'arm64',
+        default => throw new RuntimeException('Unsupported architecture'),
+    };
+    return "$os-$arch";
+}
+
+function validateSdk(string $root, ?string $expected = null): string
+{
+    $launcher = PHP_OS_FAMILY === 'Windows' ? 'surface.cmd' : 'surface';
+    $runtime = match (PHP_OS_FAMILY) {
+        'Windows' => 'surface-native.exe',
+        'Darwin' => 'Surface.app/Contents/MacOS/surface.bin',
+        default => 'surface.bin',
+    };
+    ensure(is_file("$root/$launcher") && is_file("$root/$runtime"), 'Archive is not a complete SDK for this platform');
+    $file = "$root/sdk-version";
+    $version = is_file($file) ? version(trim(file_get_contents($file))) : '0.1.0';
+    ensure(
+        $expected === null || is_file($file) && $expected === $version,
+        "Archive does not contain SDK version $expected",
+    );
+    return $version;
+}
+
+function download(string $url, $output, int $limit): void
+{
+    if (str_starts_with($url, 'https://')) {
+        if (function_exists('curl_init')) {
+            $curl = curl_init($url);
+            curl_setopt_array($curl, [
+                CURLOPT_FILE => $output,
+                CURLOPT_FAILONERROR => true,
+                CURLOPT_TIMEOUT => 60,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 8,
+                CURLOPT_MAXFILESIZE_LARGE => $limit,
+                CURLOPT_PROTOCOLS_STR => 'https',
+                CURLOPT_REDIR_PROTOCOLS_STR => 'https',
+            ]);
+            ensure(curl_exec($curl) === true, 'Download failed: ' . curl_error($curl));
+        } else {
+            // The minimal macOS runtime uses the system TLS and certificate store.
+            $command = [
+                '/usr/bin/curl',
+                '--proto',
+                '=https',
+                '--proto-redir',
+                '=https',
+                '-fsSL',
+                '--max-time',
+                '60',
+                '--max-filesize',
+                (string) $limit,
+                $url,
+            ];
+            $process = proc_open($command, [STDIN, $output, STDERR], $pipes);
+            ensure(proc_close($process) === 0, 'Download failed');
+        }
+    } else {
+        ensure(str_starts_with($url, 'file://'), 'Release URLs must use HTTPS or an explicitly configured local file');
+        $input = fopen(rawurldecode($url), 'rb');
+        stream_copy_to_stream($input, $output, $limit + 1);
+        fclose($input);
+    }
+    ensure(fstat($output)['size'] <= $limit, 'Download exceeds the size limit');
+}
+
+function release(string $root, ?string $requested): array
+{
+    $base = getenv('SURFACE_RELEASE_INDEX')
+    ?: (is_file("$root/release-index-url") ? trim(file_get_contents("$root/release-index-url")) : '');
+    ensure($base !== '', 'No release channel configured. Set SURFACE_RELEASE_INDEX to the official release-index URL.');
+    if (!str_contains($base, '://') && is_file($base)) {
+        $path = str_replace('\\', '/', realpath($base));
+        $base = 'file://' . (PHP_OS_FAMILY === 'Windows' ? '/' : '') . str_replace('%', '%25', $path);
+    }
+    $input = tmpfile();
+    download($base, $input, MAX_INDEX);
+    rewind($input);
+    $index = json_decode(stream_get_contents($input), flags: JSON_THROW_ON_ERROR);
+    fclose($input);
+    ensure($index->schema === 1 && is_array($index->releases), 'Unsupported release index');
+    $target = target();
+    $seen = [];
+    $choices = [];
+    foreach ($index->releases as $item) {
+        $name = version($item->version);
+        ensure(!isset($seen[$name]), "Duplicate release version: $name");
+        $seen[$name] = true;
+        if (
+            isset($item->artifacts->$target) && ($requested !== null ? $requested === $name : !str_contains($name, '-'))
+        ) {
+            $choices[$name] = $item->artifacts->$target;
+        }
+    }
+    ensure(
+        $choices !== [],
+        $requested ? "SurfacePHP $requested is unavailable for $target" : "No stable SurfacePHP release for $target",
+    );
+    uksort($choices, 'version_compare');
+    $name = array_key_last($choices);
+    $artifact = $choices[$name];
+    $url = $artifact->url;
+    if (!parse_url($url, PHP_URL_SCHEME)) {
+        $parts = parse_url($base);
+        $origin =
+            $parts['scheme'] . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        $url = match (true) {
+            str_starts_with($url, '//') => $parts['scheme'] . ':' . $url,
+            str_starts_with($url, '/') => $origin . $url,
+            default => $origin . rtrim(dirname($parts['path']), '/') . '/' . $url,
+        };
+    }
+    ensure(
+        !str_starts_with($base, 'https://') || str_starts_with($url, 'https://'),
+        'Remote release index must reference HTTPS artifacts',
+    );
+    return [$base, $name, $url, $artifact->sha256];
+}
+
+function archivePath(string $root, string $name): string
+{
+    ensure(
+        $name !== ''
+        && !str_starts_with($name, '/')
+        && !strpbrk($name, "\\:\0")
+        && !in_array('..', explode('/', $name), true),
+        "Unsafe archive path: $name",
+    );
+    return "$root/$name";
+}
+
+function writeMember(string $path, int $size, int $mode, $input, int &$total): void
+{
+    ensure($size >= 0 && ($total += $size) <= MAX_ARCHIVE, 'Extracted SDK exceeds the size limit');
+    directory(dirname($path));
+    $output = fopen($path, 'xb');
+    ensure(stream_copy_to_stream($input, $output, $size) === $size, "Incomplete SDK file: $path");
+    fclose($output);
+    chmod($path, $mode & 0755 ?: 0644);
+}
+
+function extractSdk(string $archive, string $root): string
+{
+    directory($root);
+    $total = 0;
+    $isZip = file_get_contents($archive, length: 2) === 'PK';
+    if ($isZip && class_exists(ZipArchive::class)) {
+        $zip = new ZipArchive();
+        ensure($zip->open($archive, ZipArchive::RDONLY) === true, 'Invalid ZIP archive');
+        for ($i = 0; $i < $zip->numFiles; ++$i) {
+            $entry = $zip->statIndex($i);
+            $name = $entry['name'];
+            $path = archivePath($root, $name);
+            $zip->getExternalAttributesIndex($i, $os, $attributes);
+            $mode = $attributes >> 16;
+            ensure(
+                in_array($mode & 0170000, [0, 0100000, 0040000], true),
+                'SDK archive contains links or special files',
+            );
+            if (str_ends_with($name, '/')) {
+                directory($path);
+            } else {
+                $stream = $zip->getStreamIndex($i);
+                writeMember($path, $entry['size'], $mode, $stream, $total);
+                fclose($stream);
+            }
+        }
+        $zip->close();
+    } else {
+        // Read tarballs and the minimal macOS runtime's ZIPs as data, never execute an archive.
+        $package = new PharData($archive);
+        $entries = new RecursiveIteratorIterator($package, RecursiveIteratorIterator::SELF_FIRST);
+        foreach ($entries as $entry) {
+            $path = archivePath($root, $entries->getSubPathname());
+            ensure(!$entry->isLink(), 'SDK archive contains links');
+            if ($entry->isDir()) {
+                directory($path);
+            } else {
+                ensure($entry->isFile(), 'SDK archive contains special files');
+                $stream = fopen($entry->getPathname(), 'rb');
+                // PharData does not expose Unix permission bits from ZIP's external attributes.
+                $mode = $entry->getPerms();
+                if (
+                    $isZip
+                    && (
+                        in_array(basename($path), ['surface', 'surface-core.bin'], true)
+                        || str_contains($path, '/Surface.app/Contents/MacOS/')
+                    )
+                ) {
+                    $mode = 0755;
+                }
+                writeMember($path, $entry->getSize(), $mode, $stream, $total);
+                fclose($stream);
+            }
+        }
+    }
+    $items = array_values(array_diff(scandir($root), ['.', '..']));
+    return count($items) === 1 && is_dir("$root/$items[0]") ? "$root/$items[0]" : $root;
+}
+
+function replaceSdk(string $root, string $replacement, string $backup, string $work): void
+{
+    try {
+        if (file_exists($backup)) {
+            validateSdk($backup);
+            rename($backup, "$work/older");
+        }
+        rename($root, $backup);
+        try {
+            rename($replacement, $root);
+        } catch (Throwable $error) {
+            rename($backup, $root);
+            throw $error;
+        }
+    } catch (Throwable $error) {
+        if (is_dir("$work/older") && !file_exists($backup)) {
+            rename("$work/older", $backup);
+        }
+        throw $error;
+    }
+}
+
+$args = options(['sdk'], ['check', 'rollback']);
+$root = realpath($args['sdk']);
+ensure($root !== false && !isset($args['check'], $args['rollback']), 'Invalid SDK or conflicting update options');
+$installed = validateSdk($root);
+$rollback = isset($args['rollback']);
+if (!$rollback) {
+    [$base, $name, $url, $digest] = release($root, isset($args[0]) ? version($args[0]) : null);
+    echo "Installed: $installed; available: $name\n";
+    if (
+        isset($args['check'])
+        || $installed === $name
+        || !isset($args[0]) && !str_contains($installed, '-') && version_compare($name, $installed, '<')
+    ) {
+        exit();
+    }
+} else {
+    ensure(!isset($args[0]), '--rollback does not accept a version');
+}
+$parent = dirname($root);
+chdir($parent);
+$prefix = $parent . '/.' . basename($root);
+$backup = "$prefix.previous";
+$lock = "$prefix.update-lock";
+ensure(@mkdir($lock, 0700), 'Another SDK update is in progress');
+try {
+    ensure(!is_link($backup), 'Previous SDK path is a symbolic link');
+    $work = temporary($parent, '.surface-update-');
+    if ($rollback) {
+        ensure(is_dir($backup), 'No previous SDK version is available');
+        $restored = validateSdk($backup);
+        rename($backup, "$work/restore");
+        try {
+            replaceSdk($root, "$work/restore", $backup, $work);
+        } catch (Throwable $error) {
+            rename("$work/restore", $backup);
+            throw $error;
+        }
+        echo "SurfacePHP $installed -> $restored\n";
+    } else {
+        ensure((bool) preg_match('/^[0-9a-f]{64}$/iD', $digest), 'Release artifact has no valid SHA-256 checksum');
+        $archive = "$work/sdk.archive";
+        $output = fopen($archive, 'xb');
+        try {
+            download($url, $output, MAX_ARCHIVE);
+        } finally {
+            fclose($output);
+        }
+        ensure(hash_file('sha256', $archive) === strtolower($digest), 'SDK archive SHA-256 mismatch');
+        $replacement = extractSdk($archive, "$work/extracted");
+        validateSdk($replacement, $name);
+        file_put_contents("$replacement/release-index-url", "$base\n");
+        replaceSdk($root, $replacement, $backup, $work);
+        echo "Updated SurfacePHP to $name. Use surface update --rollback to restore $installed.\n";
+    }
+} finally {
+    rmdir($lock);
+    // Preserve the only remaining copy if recovery itself failed.
+    if (isset($work) && !is_dir("$work/restore") && (!is_dir("$work/older") || is_dir($root) && is_dir($backup))) {
+        removeTree($work);
+    }
+}

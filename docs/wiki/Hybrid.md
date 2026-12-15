@@ -1,4 +1,4 @@
-# Hybrid and Web Mode — 0.4.0 development builds
+# Hybrid and Web Mode — 0.4.1 development builds
 
 Linux x64 supports a native PHP shell and a local PHP website in one window.
 Use GTK 4 with WebKitGTK 6.0 for Hybrid. Standalone Web Mode uses GTK 3 and

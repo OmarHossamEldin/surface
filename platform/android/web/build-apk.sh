@@ -15,7 +15,7 @@ cli_root="${SURFACE_ANDROID_WEB_CLI_ROOT:-${TMPDIR:-/tmp/opencode}/surfacephp-we
 stage="$(mktemp -d "${TMPDIR:-/tmp/opencode}/surface-web-apk.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage"/{assets,classes,dex,lib}
-python3 "$here/stage-project.py" "$project" "$output" "$stage" "$SURFACE_ANDROID_APP_ID" "$SURFACE_ANDROID_LABEL"
+php "$here/stage-project.php" "$project" "$output" "$stage" "$SURFACE_ANDROID_APP_ID" "$SURFACE_ANDROID_LABEL"
 cp "${SURFACE_ANDROID_WEB_ROUTER:-$root/runtime/web-router.php}" "$stage/assets/web-router.php"
 cp "$here/router.php" "$stage/assets/router.php"
 if [[ "${SURFACE_ANDROID_WEB_ALLOW_EVAL:-0}" == 1 ]]; then
@@ -30,7 +30,7 @@ for abi in "${abis[@]}"; do
     for license in "$cli_root/$abi/install/licenses/"*.txt; do
         if [[ -f "$license" ]]; then cp "$license" "$stage/assets/"; fi
     done
-    ANDROID_NDK_HOME="$ndk" python3 "${SURFACE_ANDROID_WEB_VERIFY:-$root/platform/android/verify-php-symbols.py}" "$abi" "$binary"
+    ANDROID_NDK_HOME="$ndk" php "${SURFACE_ANDROID_WEB_VERIFY:-$root/platform/android/verify-php-symbols.php}" "$abi" "$binary"
     install -Dm755 "$binary" "$stage/lib/$abi/libsurface_php_cli.so"
     "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$stage/lib/$abi/libsurface_php_cli.so"
 done
@@ -38,16 +38,7 @@ javac --release 8 -classpath "$jar" -d "$stage/classes" "$here/WebActivity.java"
 mapfile -d '' classes < <(find "$stage/classes" -name '*.class' -print0)
 "$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "${classes[@]}"
 "$tools/aapt" package -f -I "$jar" -S "$here/res" -M "$stage/AndroidManifest.xml" -A "$stage/assets" -F "$stage/unaligned.apk"
-python3 - "$stage" <<'PY'
-from pathlib import Path
-import sys, zipfile
-root = Path(sys.argv[1])
-with zipfile.ZipFile(root / 'unaligned.apk', 'a', compression=zipfile.ZIP_DEFLATED) as z:
-    for binary in (root / 'lib').rglob('*.so'):
-        z.write(binary, binary.relative_to(root))
-    for dex in (root / 'dex').glob('*.dex'):
-        z.write(dex, dex.name)
-PY
+php "$here/../apk-payload.php" append "$stage" "$stage/dex"
 keystore="${SURFACE_ANDROID_KEYSTORE:-$HOME/.android/debug.keystore}"
 if [[ ! -f "$keystore" ]]; then
     mkdir -p "$(dirname "$keystore")"

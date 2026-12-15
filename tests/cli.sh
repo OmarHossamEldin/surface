@@ -5,13 +5,22 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 
 "$sdk" --version
-"$sdk" --nsh-api | python3 -c 'import json,sys; assert json.load(sys.stdin)["protocol"] == {"snapshot":1,"pluginAbi":1,"preview":1,"web":1}'
-"$sdk" --nsh-api | python3 -c 'import json, sys; names = {c["name"] for c in json.load(sys.stdin)["components"]}; assert {"NavStack", "NavPage", "Dialog", "List"} <= names; assert not names & {"Stack", "Screen", "Modal", "VirtualList"}'
-"$sdk" init --native "$work/explicit-native"
+"$sdk" --nsh-api | php -r '
+$api = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+$names = array_column($api["components"], "name");
+if ($api["protocol"] != ["snapshot"=>1, "pluginAbi"=>1, "preview"=>1, "web"=>1]
+    || array_diff(["NavStack", "NavPage", "Dialog", "List"], $names)
+    || array_intersect(["Stack", "Screen", "Modal", "VirtualList"], $names)) exit(1);'
+# The SDK must be usable without PHP or Python on PATH.
+mkdir "$work/sdk-path"
+for tool in bash dirname basename mkdir cp ls; do
+    ln -s "$(command -v "$tool")" "$work/sdk-path/$tool"
+done
+PATH="$work/sdk-path" "$sdk" init --native "$work/explicit-native"
 [[ -f "$work/explicit-native/app.php" ]]
 mkdir "$work/explicit-web"
 printf '<?php echo "Hello web";\n' > "$work/explicit-web/index.php"
-"$sdk" init --web "$work/explicit-web" </dev/null
+PATH="$work/sdk-path" "$sdk" init --web "$work/explicit-web" </dev/null
 [[ -f "$work/explicit-web/surface.web.json" ]]
 "$sdk" new "$work/project"
 touch "$work/project/.env"
@@ -23,7 +32,7 @@ fi
 "$sdk" build "$work/project" "$work/bundle"
 grep -Eq '^dev\.surfacephp\.[a-z][a-z0-9]*$' "$work/bundle/app-id"
 if [[ "${SURFACE_TEST_CORE:-0}" == 1 ]]; then
-    LD_LIBRARY_PATH="$work/bundle/lib" python3 "$(dirname "$0")/native-features.py" "$work/bundle/surface.bin"
+    LD_LIBRARY_PATH="$work/bundle/lib" php "$(dirname "$0")/native-features.php" "$work/bundle/surface.bin"
     [[ -z "$(find "$work/bundle/lib" -name 'libsurface_plugin_*.so' -print -quit)" ]]
 fi
 [[ ! -e "$work/bundle/app/.env" ]]

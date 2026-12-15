@@ -24,6 +24,6 @@ for selection in "$@"; do
     ids+=("$id")
     compile "$source_file" "$output/$id.o"
 done
-python3 "$common/generate-registry.py" "${ids[@]}" > "$output/registry.c"
+php "$common/generate-registry.php" "${ids[@]}" > "$output/registry.c"
 compile "$output/registry.c" "$output/registry.o"
 xcrun --sdk "$sdk" libtool -static -o "$output/libsurface_apple_plugins.a" "${objects[@]}"

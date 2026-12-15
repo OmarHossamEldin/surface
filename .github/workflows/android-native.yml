@@ -72,7 +72,7 @@ jobs:
       - uses: ./.github/actions/native-cache
         with:
           platform: android
-          php-hash: ${{ hashFiles('platform/android/build-php.sh', 'platform/android/verify-php-symbols.py') }}
+          php-hash: ${{ hashFiles('platform/android/build-php.sh', 'platform/android/verify-php-symbols.php') }}
           php-paths: |
             .surface/android/php-8.5.12/*/install
             .surface/android/php-8.5.12/*/source.*/LICENSE
@@ -135,7 +135,7 @@ jobs:
           mkdir -p "$sdk"
           ln -s "$PWD" "$sdk/sdk"
           ln -s "$(command -v php)" "$sdk/php.bin"
-          cp scripts/{preview-server.py,preview-worker.php,watch-project.py} "$sdk/"
+          cp scripts/{cli,preview-server,preview-worker,watch-project}.php "$sdk/"
           install -m755 scripts/surface-cli.sh "$sdk/surface"
           echo "SURFACE_SDK=$sdk/surface" >> "$GITHUB_ENV"
       - name: Enable KVM and prepare emulator

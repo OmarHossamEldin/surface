@@ -133,28 +133,13 @@ fi
     # but PHP 8.5.12's generated function table only checks HAVE_DNS_SEARCH_FUNC.
     # Keep the public res_search-based checkdnsrr available without registering
     # functions whose implementations were compiled out.
-    python3 - <<'PY'
-from pathlib import Path
-p = Path("ext/standard/basic_functions_arginfo.h")
-s = p.read_text()
-old = '\tZEND_FE(dns_get_record, arginfo_dns_get_record)\n\tZEND_FE(dns_get_mx, arginfo_dns_get_mx)\n\tZEND_RAW_FENTRY("getmxrr", zif_dns_get_mx, arginfo_getmxrr, 0, NULL, NULL)'
-assert s.count(old) == 1, "Unexpected PHP DNS function table"
-p.write_text(s.replace(old, '#if defined(PHP_WIN32) || defined(HAVE_FULL_DNS_FUNCS)\n' + old + '\n#endif'))
-
-# getdtablesize isn't an Android NDK API. Use the POSIX equivalent where
-# PHP checks a CLI-only php://fd descriptor range.
-p = Path("ext/standard/php_fopen_wrapper.c")
-s = p.read_text()
-old = '#ifdef HAVE_UNISTD_H\n\t\tdtablesize = getdtablesize();'
-assert s.count(old) == 1, "Unexpected PHP file descriptor check"
-p.write_text(s.replace(old, '#if defined(__ANDROID__)\n\t\tlong limit = sysconf(_SC_OPEN_MAX);\n\t\tdtablesize = limit > 0 && limit < INT_MAX ? (int)limit : INT_MAX;\n#elif defined(HAVE_UNISTD_H)\n\t\tdtablesize = getdtablesize();'))
-PY
+    php "$root/platform/android/patch-php.php"
     make -j"${JOBS:-8}"
     install -Dm755 sapi/cli/php "$prefix/lib/libsurface_php_cli.so"
 )
 
 cli="$prefix/lib/libsurface_php_cli.so"
 test -x "$cli"
-ANDROID_NDK_HOME="$ndk" python3 "$root/platform/android/verify-php-symbols.py" "$abi" "$cli"
+ANDROID_NDK_HOME="$ndk" php "$root/platform/android/verify-php-symbols.php" "$abi" "$cli"
 "$bin/llvm-readelf" -h -l -d "$cli"
 echo "Android PHP CLI installed at $cli"

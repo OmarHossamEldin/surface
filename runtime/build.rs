@@ -24,12 +24,12 @@ fn main() {
             println!("cargo:rerun-if-changed={}", path.display());
             path
         } else {
-            let generator = "platform/apple/plugins/generate-registry.py";
+            let generator = "platform/apple/plugins/generate-registry.php";
             println!("cargo:rerun-if-changed={generator}");
-            let generated = Command::new("python3")
+            let generated = Command::new("php")
                 .arg(generator)
                 .output()
-                .expect("Python 3 is required to generate the empty Apple plugin registry");
+                .expect("PHP is required to generate the empty Apple plugin registry");
             assert!(generated.status.success(), "Apple plugin registry generation failed");
             let path = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("apple_plugin_registry.c");
             fs::write(&path, generated.stdout).expect("Could not write Apple plugin registry");

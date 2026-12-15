@@ -79,13 +79,13 @@ features=full
 if [[ "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
     features=""
     if [[ -n "$project" ]]; then
-        features="$(python3 "$root/scripts/native-features.py" "$project")"
+        features="$(php "$root/scripts/plugins.php" features "$project")"
     fi
-    overlay="$(python3 "$root/scripts/prepare-nsh.py" --features "$features")"
+    overlay="$(php "$root/scripts/prepare-nsh.php" --features "$features")"
     runtime_args=(--config "paths=$overlay" --no-default-features --features "$features")
 fi
 printf '%s\n' "$features" > "$stage/assets/surface-runtime-features"
-python3 "$root/platform/android/prepare-app.py" "$root" "$stage" "$project"
+php "$root/platform/android/prepare-app.php" "$root" "$stage" "$project"
 
 cp "$root/LICENSE" "$stage/assets/SurfacePHP-LICENSE"
 for license in "$root"/.surface/android/php-8.5.12/*/source.*/LICENSE; do
@@ -106,14 +106,14 @@ for abi in "${abis[@]}"; do
         *) echo "Unsupported ABI: $abi" >&2; exit 1 ;;
     esac
     mkdir -p "$stage/lib/$abi"
-    python3 "$root/scripts/stage-plugins.py" "$project" "android/$abi" "$stage/lib/$abi" \
+    php "$root/scripts/plugins.php" stage "$project" "android/$abi" "$stage/lib/$abi" \
         "${SURFACE_PLUGIN_SDK_CACHE:-$root/.surface/plugins}"
     prefix="$root/.surface/android/php-8.5.12/$abi/install"
     [[ -x "$prefix/bin/php-config" && -f "$prefix/lib/libphp.so" ]] || {
         echo "Build PHP first: bash platform/android/build-php.sh $abi" >&2
         exit 1
     }
-    ANDROID_NDK_HOME="$ndk" python3 "$root/platform/android/verify-php-symbols.py" "$abi" "$prefix/lib/libphp.so"
+    ANDROID_NDK_HOME="$ndk" php "$root/platform/android/verify-php-symbols.php" "$abi" "$prefix/lib/libphp.so"
     compiler="$llvm/${target}33-clang"
     key="${target//-/_}"
     # Build the SurfacePHP runtime as an NSH Android cdylib.
@@ -167,15 +167,7 @@ mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)
 "$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "${classes[@]}" "${extra_jars[@]}"
 "$tools/aapt" package -f -I "$jar" -M "$manifest" \
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
-python3 - "$stage" <<'PY'
-import pathlib, sys, zipfile
-stage = pathlib.Path(sys.argv[1])
-with zipfile.ZipFile(stage / "unaligned.apk", "a", compression=zipfile.ZIP_DEFLATED) as apk:
-    for path in (stage / "lib").rglob("*.so"):
-        apk.write(path, path.relative_to(stage))
-    for path in (stage / "dex").glob("*.dex"):
-        apk.write(path, path.name)
-PY
+php "$root/platform/android/apk-payload.php" append "$stage" "$stage/dex"
 
 # Local development signing only; never use this key for production distribution.
 keystore="$work/debug.keystore"
@@ -191,5 +183,5 @@ mkdir -p "$(dirname -- "$output")"
     --out "$output" "$stage/aligned.apk"
 "$tools/apksigner" verify --verbose "$output"
 "$tools/zipalign" -c 4 "$output"
-ANDROID_NDK_HOME="$ndk" python3 "$root/platform/android/verify-apk.py" "$output" "$stage"
+ANDROID_NDK_HOME="$ndk" php "$root/platform/android/verify-apk.php" "$output" "$stage"
 echo "APK: $output"

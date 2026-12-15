@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/android.php';
+$args = androidArgs('dev.surfacephp.go', 'go-api-test');
+$dir = workspace('go');
+$entry = "$dir/app.php";
+$source = <<<'APP'
+    <?php
+    require getenv('SURFACE_AUTOLOAD');
+    file_put_contents(__DIR__.'/worker.tmp', (string) getmypid());
+    $restarted = is_file(__DIR__.'/restart.tmp');
+    $count = new Surface\Signal(0);
+    $version = new Surface\Signal('Checking', key: false);
+    Surface\SystemWindow::brightness(0.4);
+    Surface\Native::request('force_update', 'check', ['minimum' => 1])->then(
+        static function ($result) use ($version): void {
+            if ($result['installed'] >= 1 && !$result['required']) $version->value = 'Build verified';
+        },
+    );
+    Surface\App::run(fn () => new Surface\Column('root', [
+        new Surface\Text('title', 'Remote counter'),
+        new Surface\Text('count', 'Count: '.$count->get()),
+        new Surface\Button('increment', 'Increment', fn () => $count->value++),
+        new Surface\Text('version', $version->get()),
+        new Surface\Text('worker', $restarted ? 'Worker restarted' : 'Worker ready'),
+        new Surface\Text('screen', Surface\App::screen()?->breakpoint() ?? 'Measuring'),
+    ], padding: 24, spacing: 12));
+    APP;
+file_put_contents($entry, $source);
+[$server, $url, $token, $pipes] = startPreview(
+    getenv('SURFACE_SDK') ?: ROOT . '/dist/surface-sdk-dev/surface',
+    $dir,
+    8765,
+);
+try {
+    ensure($url === 'http://127.0.0.1:8765', 'Unexpected server');
+    adb('reverse', 'tcp:8765', 'tcp:8765');
+    deviceShell('pm', 'grant', PACKAGE, 'android.permission.CAMERA');
+    launch();
+    $pid = deviceShell('pidof', PACKAGE);
+    waitText('Surface Go', 'pairing');
+    waitText('Enter server manually', 'scanner-button', ['server', -130]);
+    waitText('Cancel', 'scanner-open');
+    pressKey('4');
+    waitText('Enter server manually', 'scanner-cancelled');
+    waitText('Settings', 'settings-navigation', 'Settings');
+    waitText('Appearance', 'settings');
+    waitText('Home', 'home-navigation', 'Home');
+    waitText('Enter server manually', 'manual-navigation', 'manually');
+    waitText('Pairing token', 'manual', ['token', 100]);
+    usleep(500000);
+    foreach (str_split($token) as $char) {
+        deviceShell('input', 'text', $char);
+        usleep(50000);
+    }
+    pressKey('4');
+    usleep(800000);
+    waitText('Back to Home', 'token', ['Back', -125]);
+    waitText('compact', 'measured');
+    ensure(str_contains(deviceShell('dumpsys', 'window', 'windows'), 'sbrt=0.4'), 'Brightness not applied');
+    waitText('Count: 0', 'connected', ['Count:', 120]);
+    waitText('Count: 1', 'incremented');
+    waitText('Build verified', 'plugin');
+    file_put_contents($entry, str_replace('Remote counter', 'Updated counter', $source));
+    waitText('Updated counter', 'reloaded');
+    waitText('compact', 'reloaded-screen');
+    waitText('Count: 1', 'preserved');
+    adb('reverse', '--remove', 'tcp:8765');
+    try {
+        waitText('Reconnecting', 'offline');
+        file_put_contents($entry, str_replace('Remote counter', 'Recovered counter', $source));
+    } finally {
+        adb('reverse', 'tcp:8765', 'tcp:8765');
+    }
+    waitText('Recovered counter', 'reconnected');
+    waitText('Count: 1', 'recovered-state');
+    waitText('Worker ready', 'worker-ready');
+    $original = (int) file_get_contents("$dir/worker.tmp");
+    touch("$dir/restart.tmp");
+    ensure($original > 1 && posix_kill($original, SIGTERM), 'Cannot stop worker');
+    waitText('Worker restarted', 'worker-restarted');
+    ensure((int) file_get_contents("$dir/worker.tmp") !== $original, 'Worker not restarted');
+    waitText('Build verified', 'worker-plugin');
+    waitText('compact', 'restarted-screen');
+    waitText('Count: 1', 'worker-state', ['Count:', 120]);
+    waitText('Count: 2', 'worker-interactive');
+    waitText('Home', 'return-navigation', 'Home');
+    waitText('Recently opened', 'returned');
+    ensure(!str_contains(deviceShell('dumpsys', 'window', 'windows'), 'sbrt=0.4'), 'Brightness not restored');
+    echo "Surface Go: scanner, pairing, events, reload, reconnect and worker restart passed\n";
+} finally {
+    stopTest($server);
+    adb('reverse', '--remove', 'tcp:8765');
+    if (isset($pid) && ctype_digit($pid)) {
+        file_put_contents(ARTIFACTS . '/logcat.txt', adb('logcat', '-d', '--pid', $pid));
+    }
+}

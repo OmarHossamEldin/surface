@@ -23,13 +23,13 @@ fi
 export PHP_CONFIG="$prefix/bin/php-config"
 export PHP_LIB_DIR="$prefix/lib"
 export PHP_LINK_KIND=static PHP_LINK_NAME=php
-PHP_LINK_LIBS="$(python3 "$root/platform/apple/link-options.py" "$PHP_CONFIG")"
+PHP_LINK_LIBS="$(php "$root/platform/apple/link-options.php" "$PHP_CONFIG")"
 export PHP_LINK_LIBS
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/apple}"
 cd "$root"
 
 if [[ -n "$project" ]]; then
-    selection="$(python3 "$root/platform/apple/plugins/select.py" "$project")"
+    selection="$(php "$root/platform/apple/plugins/select.php" "$project")"
     if [[ -n "$selection" ]]; then
         plugin_sources=()
         while IFS= read -r line; do plugin_sources+=("$line"); done <<< "$selection"
@@ -76,12 +76,12 @@ if ! rustup target list --toolchain "$toolchain" --installed | grep -Fxq "$targe
     cargo_args=(-Z build-std=std)
 fi
 if [[ -n "$project" && "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
-    features="$(python3 "$root/scripts/native-features.py" "$project")"
+    features="$(php "$root/scripts/plugins.php" features "$project")"
     overlay_args+=(--features "$features")
     cargo_args+=(--no-default-features --features "$features")
 fi
 if (( ${#overlay_args[@]} )); then
-    overlay="$(python3 "$root/scripts/prepare-nsh.py" "${overlay_args[@]}")"
+    overlay="$(php "$root/scripts/prepare-nsh.php" "${overlay_args[@]}")"
     cargo_args+=(--config "paths=$overlay")
 fi
 rustup run "$toolchain" cargo build --locked --release --target "$target" --bin surface ${cargo_args[@]+"${cargo_args[@]}"}
@@ -93,7 +93,7 @@ bundle="$stage/SurfacePHP.app"
 mkdir "$bundle"
 cp "$CARGO_TARGET_DIR/$target/release/surface" "$bundle/surface"
 cp "$root/NSH-LICENSE" "$bundle/NSH-LICENSE"
-python3 "$root/platform/apple/prepare-app.py" "$root" "$bundle" "$project" "$platform" "$minimum" \
+php "$root/platform/apple/prepare-app.php" "$root" "$bundle" "$project" "$platform" "$minimum" \
     "$(xcrun --sdk "$sdk" --show-sdk-version)"
 plutil -lint "$bundle/Info.plist"
 xcrun --sdk "$sdk" lipo "$bundle/surface" -verify_arch "$arch"

@@ -10,4 +10,4 @@ export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 bash scripts/cargo-linux.sh build --locked --example nsh-gpu-probe
 export SURFACE_RUNTIME="$root/target/debug/examples/nsh-gpu-probe"
 export SURFACE_GPU_ONLY=1
-python3 tests/gui.py "${1:-$root/.surface/gpu-test}"
+php tests/gui.php "${1:-$root/.surface/gpu-test}"

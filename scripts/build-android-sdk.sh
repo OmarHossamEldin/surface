@@ -25,18 +25,15 @@ nsh_rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0
 }
 "$tools/apksigner" verify --verbose "$apk"
 "$tools/zipalign" -c 4 "$apk"
-ANDROID_NDK_HOME="$ndk" python3 "$root/platform/android/verify-apk.py" "$apk"
+ANDROID_NDK_HOME="$ndk" php "$root/platform/android/verify-apk.php" "$apk"
 
 mkdir -p -- "$sdk_root"
 staging="$(mktemp -d "$sdk_root/.android-template.XXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
-python3 "$root/platform/android/export-template.py" "$apk" "$staging" \
+php "$root/platform/android/export-template.php" "$apk" "$staging" \
     "${NSH_ANDROID_RES:-}" "$root/platform/android/AndroidManifest.xml"
 install -m 755 "$root/platform/android/build-prebuilt-apk.sh" "$staging/build-apk.sh"
-install -m 644 "$root/platform/android/prepare-app.py" "$staging/prepare-app.py"
-install -m 644 "$root/scripts/stage-plugins.py" "$staging/stage-plugins.py"
-install -m 644 "$root/scripts/native-features.py" "$staging/native-features.py"
-install -m 644 "$root/scripts/stage-php-sdk.py" "$staging/stage-php-sdk.py"
+install -m 644 "$root/platform/android/"{prepare-app,apk-payload}.php "$staging/"
 mv -T -- "$staging" "$destination"
 trap - EXIT
 echo "Android template installed at $destination"

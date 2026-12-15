@@ -64,13 +64,13 @@ confirming. Some editors do not distinguish a save from cancellation.
 
 ### Package probes
 
-From a recursive checkout with the development SDK, Xwayland, Python Xlib
-and ImageMagick installed:
+From a recursive checkout with the development SDK, PHP 8.4+, Cargo, Xwayland,
+xauth, Tesseract and ImageMagick installed:
 
 ```sh
 composer install --working-dir=apps/surface-go
 SURFACE_PLUGINS_ONLY=1 SURFACE_SDK="$PWD/dist/surface-sdk-dev/surface" \
-  python3 tests/gui.py .surface/plugins-ui
+  php tests/gui.php .surface/plugins-ui
 ```
 
 The Linux window test reads back editor, rich document and terminal content,
@@ -156,7 +156,7 @@ PNG capture and window protection.
 
 The radio fixture includes only BLE, NFC and system speech. Build it using
 the Android source toolchain or a current SDK Android template. The BLE test
-uses `uv` and Bumble with the emulator's virtual Bluetooth controller. It
+uses a PHP GATT peripheral with the emulator's virtual Bluetooth controller. It
 does not connect to physical devices. Use the APK on a phone for NFC and
 speech checks.
 

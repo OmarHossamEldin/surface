@@ -9,14 +9,29 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+$env:PHPRC = "$root/php.ini"
+$env:SURFACE_PHP_EXTENSION_DIR = "$root/ext"
 
 if ($Command -in @('update', 'upgrade')) {
     $options = @('--sdk', $root)
     if ($Project -ne '.') { $options += $Project }
+    if ($Output) { $options += $Output }
     if ($Check) { $options += '--check' }
     if ($Rollback) { $options += '--rollback' }
-    python "$root/update-sdk.py" @options
-    exit $LASTEXITCODE
+    # Windows locks running executables. Run from a private copy outside the SDK.
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('surface-update-' + [Guid]::NewGuid())
+    New-Item -ItemType Directory $temp | Out-Null
+    try {
+        Copy-Item "$root/php.exe", "$root/*.dll", "$root/ext", "$root/php.ini",
+            "$root/cli.php", "$root/update-sdk.php" $temp -Recurse
+        $env:PHPRC = "$temp/php.ini"
+        $env:SURFACE_PHP_EXTENSION_DIR = "$temp/ext"
+        & "$temp/php.exe" "$temp/update-sdk.php" @options
+        $code = $LASTEXITCODE
+    } finally {
+        Remove-Item -LiteralPath $temp -Recurse -Force
+    }
+    exit $code
 }
 
 if ($Command -eq 'new') {
@@ -46,7 +61,7 @@ if (Test-Path "$root/app-id") {
 function Stage-NativePlugins($destination) {
     New-Item -ItemType Directory -Force $destination | Out-Null
     if (Test-Path "$projectDir/vendor/composer/installed.json") {
-        python "$root/stage-plugins.py" $projectDir 'windows/x64' $destination "$root/plugins"
+        & "$root/php.exe" "$root/plugins.php" stage $projectDir 'windows/x64' $destination "$root/plugins"
         if ($LASTEXITCODE -ne 0) { throw 'Native plugin staging failed.' }
     }
 }
@@ -67,7 +82,7 @@ if ($Command -eq 'build') {
         New-Item -ItemType Directory "$staging/app" -Force | Out-Null
         $runner = "$root/surface-app.exe"
         if ($env:SURFACE_FULL_RUNTIME -ne '1' -and (Test-Path "$root/surface-core.exe")) {
-            $features = python "$root/native-features.py" $projectDir
+            $features = & "$root/php.exe" "$root/plugins.php" features $projectDir
             if ($LASTEXITCODE -ne 0) { throw 'Invalid native feature selection.' }
             if (-not $features) { $runner = "$root/surface-core.exe" }
         }
@@ -102,10 +117,6 @@ if ($Command -eq 'build') {
     exit 0
 }
 $env:SURFACE_AUTOLOAD = "$root/sdk/autoload.php"
-# PHP's embed SAPI uses php.ini to enable the DLL extensions.
-$ini = Join-Path $root 'php.ini'
-$env:PHPRC = $ini
-$env:SURFACE_PHP_EXTENSION_DIR = "$root/ext"
 if (Test-Path "$root/app-plugins") {
     $env:SURFACE_PLUGIN_DIR = "$root/app-plugins"
     $temporaryPlugins = $null
@@ -121,7 +132,7 @@ try {
     if ($Command -eq 'check') {
         & "$root/surface-native.exe" --check $app
     } elseif (!$NoReload) {
-        python "$root/watch-project.py" $projectDir -- "$root/surface-native.exe" $app
+        & "$root/php.exe" "$root/watch-project.php" $projectDir -- "$root/surface-native.exe" $app
     } else {
         & "$root/surface-native.exe" $app
     }

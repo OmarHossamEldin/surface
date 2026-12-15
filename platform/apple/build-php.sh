@@ -48,7 +48,7 @@ tar -xf "$archive" -C "$src" --strip-components=1
 test -f "$prefix/lib/libphp.a"
 test -x "$prefix/bin/php-config"
 # Require a linkable executable, not just an archive containing unresolved symbols.
-python3 "$root/platform/apple/link-options.py" "$prefix/bin/php-config"
+php "$root/platform/apple/link-options.php" "$prefix/bin/php-config"
 read -r -a includes <<< "$("$prefix/bin/php-config" --includes)"
 read -r -a libs <<< "$("$prefix/bin/php-config" --libs)"
 read -r -a ldflags <<< "$("$prefix/bin/php-config" --ldflags)"

@@ -20,8 +20,6 @@ runs:
         PLATFORM: ${{ inputs.platform }}
       run: |
         set -eo pipefail
-        python=python3
-        if [[ "$PLATFORM" == windows ]]; then python=python; fi
         {
           echo "$ImageOS $GITHUB_WORKSPACE $APPLE_TARGET"
           case "$PLATFORM" in
@@ -31,7 +29,7 @@ runs:
             windows) echo "$VSINSTALLDIR" ;;
             *) exit 1 ;;
           esac
-        } | "$python" -c 'import sys, hashlib; print("id=" + hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:20])' >> "$GITHUB_OUTPUT"
+        } | php -r 'echo "id=", substr(hash("sha256", stream_get_contents(STDIN)), 0, 20), PHP_EOL;' >> "$GITHUB_OUTPUT"
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         key: ${{ inputs.platform }}-${{ steps.toolchain.outputs.id }}-${{ env.SURFACE_PROFILE || 'release' }}

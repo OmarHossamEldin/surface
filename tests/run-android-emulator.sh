@@ -21,7 +21,7 @@ export ANDROID_ADB_SERVER_PORT="$port" ADB_SERVER_PORT="$port"
 }
 adb -P "$port" start-server
 if adb -P "$port" devices | grep -q "^$serial[[:space:]]"; then
-    echo "Private emulator already exists; run tests/android-gui.py against it directly." >&2
+    echo "Private emulator already exists; run tests/android-gui.php against it directly." >&2
     exit 1
 fi
 
@@ -77,10 +77,10 @@ if [[ -n "$data" && -n "${SURFACE_GO_TEST_APK:-}" ]]; then
 fi
 case "${1:-counter}" in
     accessibility)
-        python3 "$root/tests/android-accessibility.py" "$serial" "$port" "${2:?Pass the Window APK}"
+        php "$root/tests/android-accessibility.php" "$serial" "$port" "${2:?Pass the Window APK}"
         ;;
     web-app)
-        python3 "$root/tests/android-web.py" "$serial" "$port" "${2:?Pass the Web Mode APK}" "$work" "${3:-symfony}"
+        php "$root/tests/android-web.php" "$serial" "$port" "${2:?Pass the Web Mode APK}" "$work" "${3:-symfony}"
         ;;
     web-probe)
         device=(adb -P "$port" -s "$serial")
@@ -99,57 +99,57 @@ case "${1:-counter}" in
         exit 1
         ;;
     checks)
-        python3 "$root/tests/android-checks.py" "${2:?Pass the checks APK}" "$work/fixture.apk"
+        php "$root/tests/android-checks.php" "${2:?Pass the checks APK}" "$work/fixture.apk"
         ;;
     providers)
-        python3 "$root/tests/android-providers.py" "${2:?Pass the intents APK}" "$work/fixture.apk"
+        php "$root/tests/android-providers.php" "${2:?Pass the intents APK}" "$work/fixture.apk"
         ;;
     intents)
         [[ -n "$data" ]] || { echo "Use SURFACE_ANDROID_EPHEMERAL=1 for the contacts fixture" >&2; exit 1; }
-        python3 "$root/tests/android-intents.py" "$serial" "$port" "${2:?Pass the intents probe APK}"
+        php "$root/tests/android-intents.php" "$serial" "$port" "${2:?Pass the intents probe APK}"
         ;;
     ble)
-        uv run --no-project --with bumble==0.0.236 "$root/tests/android-ble.py" \
+        php "$root/tests/android-ble.php" \
             "$serial" "$port" "${2:?Pass the Android radio probe APK}"
         ;;
     adaptive|window)
-        python3 "$root/tests/android-adaptive.py" "$port" "$serial" "${2:?Pass the example APK}" "$1"
+        php "$root/tests/android-adaptive.php" "$port" "$serial" "${2:?Pass the example APK}" "$1"
         ;;
     counter)
-        python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
+        php "$root/tests/android-gui.php" --serial "$serial" --port "$port" --lifecycle \
             --apk "${2:-$root/dist/surface-android.apk}" --package "${3:-dev.surfacephp.app}"
         if [[ -n "${SURFACE_GO_TEST_APK:-}" ]]; then
             adb -P "$port" -s "$serial" shell am force-stop "${3:-dev.surfacephp.app}"
-            python "$root/tests/android-go.py" --serial "$serial" --port "$port" \
+            php "$root/tests/android-go.php" --serial "$serial" --port "$port" \
                 --apk "$SURFACE_GO_TEST_APK" --artifacts "$work/go-api-test"
         fi
         ;;
     todo)
         [[ $# -ge 2 ]] || { echo "Usage: $0 todo <apk> [package]" >&2; exit 2; }
-        python "$root/tests/android-todo.py" --serial "$serial" --port "$port" \
+        php "$root/tests/android-todo.php" --serial "$serial" --port "$port" \
             --apk "$2" --package "${3:-dev.surfacephp.app}" --reset-data
         ;;
     device)
         [[ $# -ge 2 ]] || { echo "Usage: $0 device <apk> [package]" >&2; exit 2; }
-        python "$root/tests/android-device.py" --serial "$serial" --port "$port" \
+        php "$root/tests/android-device.php" --serial "$serial" --port "$port" \
             --apk "$2" --package "${3:-dev.surfacephp.device}"
         ;;
     native)
         [[ $# -ge 2 ]] || { echo "Usage: $0 native <apk> [package]" >&2; exit 2; }
-        python "$root/tests/android-native.py" --serial "$serial" --port "$port" \
+        php "$root/tests/android-native.php" --serial "$serial" --port "$port" \
             --apk "$2" --package "${3:-dev.surfacephp.nativeapi}" \
             --artifacts "$work/native-api-test"
         ;;
     go)
         [[ $# -ge 2 ]] || { echo "Usage: $0 go <apk>" >&2; exit 2; }
-        python "$root/tests/android-go.py" --serial "$serial" --port "$port" \
+        php "$root/tests/android-go.php" --serial "$serial" --port "$port" \
             --apk "$2" --artifacts "$work/go-api-test"
         ;;
     prebuilt)
-        python "$root/tests/android-gui.py" --serial "$serial" --port "$port" --lifecycle \
+        php "$root/tests/android-gui.php" --serial "$serial" --port "$port" --lifecycle \
             --apk "$root/dist/surface-prebuilt-plain.apk" --package dev.surfacephp.prebuiltplain \
             --artifacts "$work/prebuilt-plain-test"
-        python "$root/tests/android-device.py" --serial "$serial" --port "$port" \
+        php "$root/tests/android-device.php" --serial "$serial" --port "$port" \
             --apk "$root/dist/surface-prebuilt-device.apk" --package dev.surfacephp.prebuiltdevice
         ;;
     *)

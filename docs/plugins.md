@@ -33,11 +33,11 @@ embedded runtime, then run:
 export CARGO_BUILD_JOBS=1
 bash scripts/build-plugins.sh linux
 bash scripts/build-linux-sdk.sh
-python3 scripts/stage-official-plugins.py dist/surface-sdk-release linux-x64
-python3 scripts/package-sdk-release.py dist/surface-sdk-release linux-x64 dist/private
-python3 tests/sdk-release.py dist/surface-sdk-release dist/private
+php scripts/stage-official-plugins.php dist/surface-sdk-release linux-x64
+php scripts/package-sdk-release.php dist/surface-sdk-release linux-x64 dist/private
+php tests/sdk-release.php dist/surface-sdk-release dist/private
 SURFACE_ANDROID_OUTPUT="$PWD/dist/surface-go.apk" bash apps/surface-go/build-android.sh x86_64 arm64-v8a
-python3 tests/private-artifacts.py dist/private/surface-sdk-linux-x64.zip dist/surface-go.apk
+php tests/private-artifacts.php dist/private/surface-sdk-linux-x64.zip dist/surface-go.apk
 ```
 
 See the [private beta acceptance record](private-beta-audit.md) for per-package
@@ -67,7 +67,7 @@ It does not regenerate implementations. Update the skeleton submodule once
 to share new checks and templates across the SDK checkout.
 
 After `composer install --working-dir=apps/surface-go`, run
-`python3 tests/plugin-packages.py dist/surface-sdk-dev/surface` to check
+`php tests/plugin-packages.php dist/surface-sdk-dev/surface` to check
 the installed feature bindings against the full SDK catalog.
 
 ## Native plugins
@@ -119,7 +119,7 @@ Projects and packages can declare features in `composer.json`:
 Supported names: `clipboard`, `files`, `haptics`, `notifications`, `network`,
 `camera`, `location`, `photos`, `push`, `share`, `speech`,
 `editor`, `rich-editor`, `charts`, `terminal`, `highlight`, `math`, `emoji-picker`.
-Run `python3 scripts/native-features.py <project>` to inspect the selection.
+Run `php scripts/plugins.php features <project>` to inspect the selection.
 Check the packaged binary's `--nsh-api` before relying on optional components.
 `files` enables Picker and FileDialog. The Photos package requests both
 `photos` and `files` for library access and `Photos::pick()` respectively.

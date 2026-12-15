@@ -4,8 +4,8 @@ Run from the repository root:
 
 ```sh
 tests/web-frameworks/prepare.sh
-python3 tests/web-frameworks/verify.py
-SURFACE_SDK=dist/surface-sdk-dev/surface python3 tests/web-frameworks/gui.py
+php tests/web-frameworks/verify.php
+SURFACE_SDK=dist/surface-sdk-dev/surface php tests/web-frameworks/gui.php
 ```
 
 Preparation copies the fixture sources into `.surface/web-framework-fixtures/{laravel,symfony}` and installs project-local Composer packages (no global installation). Requires Composer and the bundled `.surface/runtime/bin/php` CLI; `PHP_BIN` and `COMPOSER_BIN` can override the paths. Composer needs access to Packagist or a populated local cache.
@@ -21,7 +21,7 @@ Preparation also needs npm for Stimulus. The Symfony UX Live Component
 controller comes from the locked Composer package. All scripts run locally.
 The HTTP test rejects bad CSRF tokens, incorrect test passcodes and anonymous exports.
 
-The Linux GUI probe needs Xwayland, xauth, Python Xlib, ImageMagick, Tesseract
+The Linux GUI probe needs Xwayland, xauth, Cargo, PHP 8.4+, ImageMagick, Tesseract
 and pdftotext. It builds standalone bundles in an isolated home, signs in as
 the fixture user Alice (passcode `1234`), closes the GTK window, starts a new
 process and submits a protected form. Both apps explicitly issue persistent

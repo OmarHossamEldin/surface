@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+php="$root/Surface.app/Contents/MacOS/php"
 case "${1:-help}" in
     run|check)
         command="$1"
@@ -22,12 +23,12 @@ case "${1:-help}" in
         fi
         plugins="$(mktemp -d)"
         trap 'rm -rf "$plugins"' EXIT
-        python3 "$root/stage-plugins.py" "$project" "macos/$(uname -m)" "$plugins" "$root/plugins"
+        "$php" "$root/plugins.php" stage "$project" "macos/$(uname -m)" "$plugins" "$root/plugins"
         export SURFACE_PLUGIN_DIR="$plugins"
         if [[ "$command" == check ]]; then
             "$root/Surface.app/Contents/MacOS/surface" --check "$project"
         elif [[ "$reload" == 1 ]]; then
-            python3 "$root/watch-project.py" "$project" -- \
+            "$php" "$root/watch-project.php" "$project" -- \
                 "$root/Surface.app/Contents/MacOS/surface" "$project"
         else
             "$root/Surface.app/Contents/MacOS/surface" "$project"
@@ -35,7 +36,7 @@ case "${1:-help}" in
         ;;
     build)
         [[ $# -le 3 ]] || exit 2
-        exec python3 "$root/package.py" "$root/Surface.app" "${2:-.}" "${3:-Surface.app}"
+        exec "$php" "$root/package.php" "$root/Surface.app" "${2:-.}" "${3:-Surface.app}"
         ;;
     new)
         [[ $# == 2 && ! -e "$2" ]] || { echo "Usage: surface new <new-directory>" >&2; exit 2; }
@@ -49,11 +50,11 @@ case "${1:-help}" in
         ;;
     update|upgrade)
         shift
-        exec python3 "$root/update-sdk.py" --sdk "$root" "$@"
+        exec "$php" "$root/update-sdk.php" --sdk "$root" "$@"
         ;;
     go)
         shift
-        exec python3 "$root/preview-server.py" "$@"
+        exec "$php" "$root/preview-server.php" "$@"
         ;;
     --version) echo "SurfacePHP $(cat "$root/sdk-version" 2>/dev/null || echo '0.1.0')" ;;
     --nsh-api|--nsh-components)

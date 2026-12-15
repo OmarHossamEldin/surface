@@ -27,8 +27,7 @@ The SDK directory can be copied as a unit to another Windows machine.
 `surface.cmd` supports `new`, `check`, `run`, and `build` for Native
 projects. `build` creates a portable application folder with `run.cmd`,
 the required runtime libraries and the project source and dependencies.
-Projects with Composer-installed native plugins require Python 3 on the
-SDK machine to stage their Windows DLLs from the `windows/x64` cache.
+The bundled PHP CLI stages Composer plugins from the `windows/x64` DLL cache.
 NSH renders from embedded resources. The target machine does not need Rust or
 the original Cargo registry.
 

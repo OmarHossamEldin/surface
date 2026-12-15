@@ -6,7 +6,7 @@ artifact exists yet.
 
 ## Build the SDK on a Mac
 
-Install Apple Xcode command-line tools (`xcode-select --install`), Python 3,
+Install Apple Xcode command-line tools (`xcode-select --install`), PHP 8.4+,
 Rust/Cargo and the native Rust target. Build on a native Apple Silicon or
 Intel host (do not mix Rosetta and native toolchains), with the checkout path
 free of whitespace.
@@ -48,11 +48,10 @@ open /tmp/MyApp.app
 ```
 
 The SDK command can be used without a Rust toolchain or PHP installation after
-building; creating an `.app` requires Python 3 and the macOS `codesign` tool.
+building; creating an `.app` uses bundled PHP and the macOS `plutil` and `codesign` tools.
 Install Composer dependencies in the project beforehand. The packager copies
 the project into `Contents/Resources/app`, omitting `.env` files, VCS state and
-common build outputs, rejects symlinks, and signs the final app. Native Composer
-plugins are currently unsupported by this packager.
+common build outputs, rejects symlinks, and signs the staged plugin libraries and final app.
 
 The native launcher determines its bundle location at runtime, sets
 `SURFACE_AUTOLOAD`, and launches the Rust runtime with the selected PHP entry

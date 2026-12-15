@@ -44,6 +44,6 @@
         "surfacephp/nfc": "0.2.0"
     },
     "provide": {
-        "surfacephp/surface": "0.4.0"
+        "surfacephp/surface": "0.4.1"
     }
 }

@@ -34,7 +34,7 @@ try {
     cargo build --locked --target $target --profile $Profile --bin surface --bin surface-app
     if ($LASTEXITCODE -ne 0) { throw 'SurfacePHP build failed.' }
     Copy-Item "$root/target/$target/$buildProfile/surface-app.exe" "$root/target/$target/$buildProfile/surface-full.exe" -Force
-    python scripts/build-desktop-core.py "$root/target/$target/$buildProfile/surface-core.exe" --target $target --profile $Profile
+    php scripts/build-desktop-core.php "$root/target/$target/$buildProfile/surface-core.exe" --target $target --profile $Profile
     if ($LASTEXITCODE -ne 0) { throw 'SurfacePHP Core build failed.' }
 } finally {
     foreach ($key in $settings.Keys) {
@@ -50,21 +50,19 @@ New-Item -ItemType Directory -Force "$destination/sdk", "$destination/ext" | Out
 Copy-Item "$root/target/$target/$buildProfile/surface.exe" "$destination/surface-native.exe" -Force
 Copy-Item "$root/target/$target/$buildProfile/surface-full.exe" "$destination/surface-app.exe" -Force
 Copy-Item "$root/target/$target/$buildProfile/surface-core.exe" $destination -Force
-Copy-Item "$root/scripts/native-features.py" $destination -Force
+Copy-Item "$root/scripts/cli.php" $destination -Force
 Copy-Item "$php/php.exe", "$php/*.dll" $destination -Force
 # Enable extensions matching the Linux runtime feature set.
 $extensions = @('pdo_sqlite', 'sqlite3', 'openssl', 'curl', 'mbstring', 'intl', 'zip', 'sodium', 'fileinfo')
 foreach ($extension in $extensions) {
     Copy-Item "$php/ext/php_$extension.dll" "$destination/ext" -Force
 }
-python "$root/scripts/stage-php-sdk.py" "$root" "$destination/sdk"
+& "$php/php.exe" -n "$root/scripts/stage-php-sdk.php" "$root" "$destination/sdk"
 if ($LASTEXITCODE -ne 0) { throw 'Could not stage PHP SDK dependencies.' }
 Copy-Item "$root/templates" $destination -Recurse -Force
-Copy-Item "$root/scripts/stage-plugins.py" $destination -Force
-Copy-Item "$root/scripts/watch-project.py" $destination -Force
-Copy-Item "$root/scripts/update-sdk.py" $destination -Force
-Copy-Item "$root/scripts/preview-server.py", "$root/scripts/preview-worker.php" $destination -Force
-$version = python -c 'import tomllib,sys; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["version"])' "$root/Cargo.toml"
+Copy-Item "$root/scripts/plugins.php", "$root/scripts/watch-project.php", "$root/scripts/update-sdk.php",
+    "$root/scripts/preview-server.php", "$root/scripts/preview-worker.php" $destination -Force
+$version = php "$root/scripts/build.php"
 if ($LASTEXITCODE -ne 0) { throw 'Could not read SDK version.' }
 Set-Content "$destination/sdk-version" -Encoding ASCII $version
 if (Test-Path "$root/.surface/plugins/windows/x64") {

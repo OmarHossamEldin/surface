@@ -16,15 +16,7 @@ install -m 755 "$cli" "$stage/lib/x86_64/libsurface_php_cli.so"
 javac --release 8 -classpath "$jar" -d "$stage/classes" "$here/probe/ProbeActivity.java"
 "$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "$stage/classes/dev/surfacephp/webprobe/ProbeActivity.class"
 "$tools/aapt" package -f -I "$jar" -S "$here/probe/res" -M "$here/probe/AndroidManifest.xml" -A "$stage/assets" -F "$stage/unaligned.apk"
-python3 - "$stage" <<'PY'
-from pathlib import Path
-import sys, zipfile
-root = Path(sys.argv[1])
-with zipfile.ZipFile(root / 'unaligned.apk', 'a', compression=zipfile.ZIP_DEFLATED) as z:
-    z.write(root / 'dex/classes.dex', 'classes.dex')
-    binary = root / 'lib/x86_64/libsurface_php_cli.so'
-    z.write(binary, binary.relative_to(root))
-PY
+php "$here/../apk-payload.php" append "$stage" "$stage/dex"
 keytool -genkeypair -keystore "$stage/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=SurfacePHP Isolated Probe'
 "$tools/zipalign" -f 4 "$stage/unaligned.apk" "$stage/aligned.apk"
 "$tools/apksigner" sign --ks "$stage/debug.keystore" --ks-pass pass:android --out "$output" "$stage/aligned.apk"

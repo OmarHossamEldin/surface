@@ -61,12 +61,12 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           swiftc tests/web-frameworks/WebProbe.swift -o "$RUNNER_TEMP/WebProbe"
-          python3 tests/web-frameworks/desktop.py "$RUNNER_TEMP/WebProbe"
-          python3 tests/web-frameworks/ios.py
+          php tests/web-frameworks/desktop.php "$RUNNER_TEMP/WebProbe"
+          php tests/web-frameworks/ios.php
       - if: runner.os == 'Windows'
         run: |
           dotnet build tests/web-frameworks/windows -o "$env:RUNNER_TEMP\probe"
-          python tests/web-frameworks/desktop.py "$env:RUNNER_TEMP\probe\WebProbe.exe"
+          php tests/web-frameworks/desktop.php "$env:RUNNER_TEMP\probe\WebProbe.exe"
   backend:
     if: inputs.platform != 'windows' && inputs.platform != 'web-probes'
     runs-on: ubuntu-24.04
@@ -131,13 +131,13 @@ jobs:
         run: |
           composer install --no-interaction --prefer-dist
           composer install --working-dir=apps/surface-go --no-interaction
-          python3 tests/plugin-packages.py dist/surface-sdk-release/surface
-          python3 scripts/stage-official-plugins.py dist/surface-sdk-release linux-x64
+          php tests/plugin-packages.php dist/surface-sdk-release/surface
+          php scripts/stage-official-plugins.php dist/surface-sdk-release linux-x64
       - name: Test CLI and updater
         run: |
           SURFACE_TEST_CORE=1 bash tests/cli.sh dist/surface-sdk-release/surface
-          python3 tests/preview-protocol.py dist/surface-sdk-release/surface
-          python3 tests/update-sdk.py
+          php tests/preview-protocol.php dist/surface-sdk-release/surface
+          php tests/update-sdk.php
       - name: Test native runtime in Xvfb
         env:
           GDK_BACKEND: x11
@@ -157,7 +157,7 @@ jobs:
             done
             cp "$SURFACE_DATA_DIR/surface-native-smoke.json" artifacts/linux-result.json
           '
-          python3 -c 'import json; x=json.load(open("artifacts/linux-result.json")); assert x == {"ok": True, "platform": "linux", "classCount": 1, "animation": True}, x'
+          php tests/smoke.php linux
       - name: Exercise native service and class contracts
         run: |
           export SURFACE_DATA_DIR="$RUNNER_TEMP/contracts"
@@ -175,18 +175,11 @@ jobs:
             done
             cp "$SURFACE_DATA_DIR/contracts.jsonl" artifacts/contracts.jsonl
           '
-          python3 - <<'PY'
-          import json
-          rows = [json.loads(line) for line in open("artifacts/contracts.jsonl")]
-          assert rows[-1] == ["complete", True, None]
-          failures = [r for r in rows if not r[1]]
-          assert not failures, failures
-          print(len(rows) - 1, "native calls passed")
-          PY
+          php tests/smoke.php contracts
       - name: Package and test installation
         run: |
-          python3 scripts/package-sdk-release.py dist/surface-sdk-release linux-x64 artifacts/release
-          python3 tests/sdk-release.py dist/surface-sdk-release artifacts/release
+          php scripts/package-sdk-release.php dist/surface-sdk-release linux-x64 artifacts/release
+          php tests/sdk-release.php dist/surface-sdk-release artifacts/release
           SURFACE_RELEASE_BASE="file://$PWD/artifacts/release" \
             SURFACE_INSTALL_DIR="$RUNNER_TEMP/installed-sdk" sh installer/install.sh
           bash tests/cli.sh "$RUNNER_TEMP/installed-sdk/surface"
@@ -200,8 +193,6 @@ jobs:
 
   windows:
     if: inputs.platform != 'linux' && inputs.platform != 'web-probes'
-    env:
-      PYTHONUTF8: '1'
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -228,7 +219,7 @@ jobs:
             .surface/windows/php-8.5.12/runtime
             .surface/windows/php-8.5.12/devel
       - name: Validate Core metadata before compiling the full SDK
-        run: python scripts/prepare-nsh.py --features=
+        run: php scripts/prepare-nsh.php --features=
       - name: Build plugins
         if: inputs.private_plugins
         run: ./platform/windows/build-plugins.ps1
@@ -245,7 +236,7 @@ jobs:
           if-no-files-found: error
       - name: Stage offline packages
         if: inputs.private_plugins
-        run: python scripts/stage-official-plugins.py dist/surface-sdk-windows-x64-release windows-x64
+        run: php scripts/stage-official-plugins.php dist/surface-sdk-windows-x64-release windows-x64
       - name: Test embedded PHP CLI
         run: |
           $sdk = "$PWD/dist/surface-sdk-windows-x64-release"
@@ -253,9 +244,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Native CLI check failed' }
       - name: Package SDK and verify ZIP update and rollback
         run: |
-          python scripts/package-sdk-release.py dist/surface-sdk-windows-x64-release windows-x64 artifacts/release
+          php scripts/package-sdk-release.php dist/surface-sdk-windows-x64-release windows-x64 artifacts/release
           if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
-          python tests/sdk-release.py dist/surface-sdk-windows-x64-release artifacts/release
+          php tests/sdk-release.php dist/surface-sdk-windows-x64-release artifacts/release
       - name: Test native classes and animation in a Windows window
         run: |
           $env:SURFACE_DATA_DIR = "$env:RUNNER_TEMP/surface-smoke"
@@ -272,7 +263,7 @@ jobs:
               Start-Sleep 1
             }
             Copy-Item $result artifacts/windows-result.json -ErrorAction Stop
-            python -c 'import json; x=json.load(open("artifacts/windows-result.json")); assert x == {"ok": True, "platform": "windows", "classCount": 1, "animation": True}, x'
+            php tests/smoke.php windows
             if ($LASTEXITCODE -ne 0) { throw 'Windows smoke result mismatch' }
           } finally {
             if (!$app.HasExited) { $app.Kill($true) }

@@ -110,10 +110,10 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     esac
     if [[ "$command_name" == run && "$live_reload" == 1 ]]; then
         [[ "${#positional[@]}" -le 1 ]] || fail "Usage: surface run [project]"
-        command -v python3 >/dev/null || fail "Python 3 is required for live reload"
         deploy=()
         if [[ "$platform" == android ]]; then deploy+=(--deploy); fi
-        exec python3 "$root/watch-project.py" "${deploy[@]}" "${positional[0]:-.}" -- \
+        export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        exec "$root/php.bin" "$root/watch-project.php" "${deploy[@]}" "${positional[0]:-.}" -- \
             "$root/surface" "${original_args[@]}" --no-reload
     fi
 fi
@@ -159,27 +159,15 @@ run_web() {
 }
 
 web_source() {
-    python3 - "$1" <<'PY'
-import json, pathlib, sys
-project = pathlib.Path(sys.argv[1])
-config = json.loads((project / "surface.web.json").read_text())
-source = (project / config.get("source", ".")).resolve(strict=True)
-if config.get("mode") not in ("web", "hybrid"):
-    sys.exit("Expected web or hybrid mode")
-if config["mode"] == "hybrid" and (source != project.resolve() or not (source / "app.php").is_file()):
-    sys.exit("Hybrid projects require app.php and a same-project web source")
-if not source.is_dir():
-    sys.exit("Web source is not a directory")
-print(source)
-PY
+    LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+        "$root/php.bin" "$root/project.php" source "$1"
 }
 
 stage_plugins() {
     local project="$1" destination="$2"
     mkdir -p -- "$destination"
     if [[ -f "$project/vendor/composer/installed.json" ]]; then
-        command -v python3 >/dev/null || fail "Python 3 is required to read Composer plugin metadata"
-        python3 "$root/stage-plugins.py" "$project" linux "$destination" "$root/plugins"
+        "$root/php.bin" "$root/plugins.php" stage "$project" linux "$destination" "$root/plugins"
     fi
 }
 
@@ -223,18 +211,18 @@ case "${1:-help}" in
         ;;
     update|upgrade)
         shift
-        exec python3 "$root/update-sdk.py" --sdk "$root" "$@"
+        exec "$root/php.bin" "$root/update-sdk.php" --sdk "$root" "$@"
         ;;
     go)
         shift
-        exec python3 "$root/preview-server.py" "$@"
+        exec "$root/php.bin" "$root/preview-server.php" "$@"
         ;;
     help|--help|-h)
         usage
         ;;
     init)
         shift
-        exec python3 "$root/init-project.py" "$@"
+        exec "$root/php.bin" "$root/project.php" init "$@"
         ;;
     new)
         [[ $# -eq 2 ]] || fail "Usage: surface new <directory>"
@@ -267,8 +255,7 @@ case "${1:-help}" in
                 *) fail "Unknown wrap option: $option" ;;
             esac
         done
-        command -v python3 >/dev/null || fail "Python 3 is required to wrap a project"
-        python3 "$root/wrap-web.py" "$project" "${options[@]}"
+        "$root/php.bin" "$root/project.php" wrap "$project" "${options[@]}"
         if [[ "$prepare" == 0 ]]; then
             run_web "$project"
         fi
@@ -322,7 +309,7 @@ case "${1:-help}" in
             [[ ${#native_flags[@]} == 0 ]] || fail "${native_flags[0]} cannot build Web or Hybrid apps"
             cp -a -- "$root/surface-web.bin" "$root/php.bin" "$staging/"
             source="$(web_source "$project")"
-            mode="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mode"])' "$project/surface.web.json")"
+            mode="$("$root/php.bin" "$root/project.php" mode "$project")"
             if [[ "$mode" == web ]]; then
                 stage_plugins "$source" "$staging/lib/plugins"
                 project_app_id "$source" > "$staging/app-id"
@@ -331,12 +318,12 @@ case "${1:-help}" in
         if [[ "$mode" != web ]]; then
             if [[ "$disable_gpu" == 1 ]]; then touch "$staging/disable-gpu"; fi
             source_root="${SURFACE_SOURCE_ROOT:-}"
-            if [[ -z "$source_root" && "$root" == */dist/surface-sdk-* && -f "$root/../../scripts/native-features.py" ]]; then
+            if [[ -z "$source_root" && "$root" == */dist/surface-sdk-* && -f "$root/../../scripts/plugins.php" ]]; then
                 source_root="$root/../.."
             fi
             features=full
             if [[ "${SURFACE_FULL_RUNTIME:-0}" != 1 ]]; then
-                features="$(python3 "$root/native-features.py" "$project")"
+                features="$("$root/php.bin" "$root/plugins.php" features "$project")"
             fi
             runner=surface-core.bin
             cargo_features="$features"
@@ -391,12 +378,7 @@ case "${1:-help}" in
                 --exclude='./storage/framework/sessions/*' \
                 --exclude='./config/secrets' \
                 -cf - . | tar -C "$staging/app" -xf -
-            python3 - "$project/surface.web.json" "$staging/app/surface.web.json" <<'PY'
-import json, pathlib, sys
-config = json.loads(pathlib.Path(sys.argv[1]).read_text())
-config.pop("source", None)
-pathlib.Path(sys.argv[2]).write_text(json.dumps(config, indent=2) + "\n")
-PY
+            "$root/php.bin" "$root/project.php" bundle "$project" "$staging/app/surface.web.json"
         else
             tar -C "$project" --exclude='./.git' --exclude='./dist' \
                 --exclude='target' --exclude='./.surface' --exclude='./.env' \

@@ -44,7 +44,7 @@ The original frontend and PHP framework remain intact.
 restart their embedded PHP runtime, web apps restart the local WebView
 and PHP server, and Android rebuilds and reinstalls the application.
 Use `surface run --no-reload` (Windows PowerShell: `-NoReload`) to run
-once. Live reload requires Python 3. Native desktop apps retain
+once. Live reload uses the SDK's bundled PHP. Native desktop apps retain
 JSON-compatible `Signal` values automatically, including direct changes
 to `$signal->value`; persisted application data is retained on every
 platform. Signals are matched by declaration and creation order, so edits
@@ -106,8 +106,8 @@ tree and dispatches up to two clicks to the first button, so only use it on
 applications where those test actions are safe.
 
 For an Android build from the same project, use the prebuilt Android
-template bundled in the developer SDK. Android SDK 36 build tools,
-JDK and Python are required; Rust, Cargo and the NDK are not:
+template bundled in the developer SDK. Android SDK 36 build tools and
+the JDK are required; Python, Rust, Cargo and the NDK are not:
 
 ```sh
 SURFACE_ANDROID_APP_ID=dev.example.hello \

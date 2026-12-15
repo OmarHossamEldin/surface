@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/android.php';
+[, $port, $serial, $apk, $example] = $argv;
+android("dev.surfacephp.$example", ROOT . "/.surface/android/$example-test", $serial, $port);
+
+function button(int $index, string $label): array
+{
+    return until(
+        function () use ($index, $label) {
+            $path = capture($label);
+            $width = getimagesize($path)[0];
+            $x = intdiv($width, 2);
+            $buttons = bands($path, $x, 30, fn($r, $g, $b) => $b > ($r + 100));
+            if (!isset($buttons[$index])) {
+                return null;
+            }
+            [$top, $height] = $buttons[$index];
+            $crop = $x . 'x' . ($height - 10) . '+' . intdiv($width, 18) . '+' . ($top + 5);
+            $line = ARTIFACTS . '/button.pgm';
+            run(['magick', $path, '-crop', $crop, '+repage', '-colorspace', 'Gray', '-negate', '-depth', '8', $line]);
+            return stripos(textOf(words($line, 7)), $label) !== false ? [$x, $top + intdiv($height, 2)] : null;
+        },
+        "Missing button $label",
+        12,
+        300000,
+    );
+}
+
+function windowTest(): void
+{
+    locate('Ready', 'initial');
+    tap(...button(0, 'Dim'));
+    button(0, 'Restore');
+    locate('Applied', 'dimmed');
+    $windows = deviceShell('dumpsys', 'window', 'windows');
+    file_put_contents(ARTIFACTS . '/dimmed.txt', $windows);
+    ensure((bool) preg_match('/(?:sbrt|screenBrightness)=0\.3/', $windows), 'Brightness unchanged');
+    tap(...button(0, 'Restore'));
+    button(0, 'Dim');
+    $protect = button(1, 'Protect');
+    tap(...$protect);
+    until(fn() => preg_match('/\bSECURE\b/', deviceShell('dumpsys', 'window', 'windows')), 'FLAG_SECURE', 5);
+    tap(...$protect);
+    button(1, 'Protect');
+    deviceShell('settings', 'put', 'global', 'display_features', 'hinge-[530,0,550,2400]-flat');
+    ensure(locate('Display', 'panes')[0] > 550, 'Detail crossed hinge');
+    deviceShell('settings', 'delete', 'global', 'display_features');
+    tap(...button(2, 'Mini'));
+    until(
+        function () {
+            $activities = deviceShell('dumpsys', 'activity', 'activities');
+            file_put_contents(ARTIFACTS . '/activities.txt', $activities);
+            return array_any(
+                preg_split('/\n\s*\* Task\{/', $activities),
+                fn($task) => str_contains(explode("\n", $task)[0], 'mode=pinned') && str_contains($task, PACKAGE),
+            );
+        },
+        'Window did not enter PiP',
+        12,
+    );
+    capture('pip');
+}
+
+adb('install', '-r', $apk);
+$ime = 'show_ime_with_hard_keyboard';
+$original = deviceShell('settings', 'get', 'secure', $ime);
+$features = deviceShell('settings', 'get', 'global', 'display_features');
+try {
+    deviceShell('am', 'start', '-W', '-n', ACTIVITY);
+    if ($example === 'window') {
+        windowTest();
+        return;
+    }
+    locate('compact');
+    locate('Portrait', 'portrait');
+    foreach ([
+        [2, 'awake',     'sleep'],
+        [3, 'immersive', 'restore'],
+    ] as [$i, $on, $off]) {
+        tap(...button($i, $on));
+        tap(...button($i, $off));
+        button($i, $on);
+    }
+    [$x, $first] = button(0, 'increment');
+    $second = button(1, 'keyboard')[1];
+    deviceShell('settings', 'put', 'secure', $ime, '1');
+    tap($x, ($first + $second) / 2);
+    locate('Typing');
+    tap(...button(1, 'keyboard'));
+    button(3, 'immersive');
+    deviceShell('wm', 'user-rotation', 'lock', '1');
+    locate('Landscape');
+    [$x, $y] = button(0, 'increment');
+    tap($x * 1.85, $y);
+    locate('1', 'scaled-tap');
+    deviceShell('wm', 'user-rotation', 'lock', '0');
+    locate('Portrait', 'upright');
+    deviceShell('settings', 'put', 'global', 'display_features', 'hinge-[530,0,550,2400]-flat');
+    locate('hinge');
+    deviceShell('settings', 'put', 'global', 'display_features', 'fold-[540,0,540,2400]-half-opened');
+    locate('halfOpened', 'fold');
+    deviceShell('settings', 'delete', 'global', 'display_features');
+    locate('compact', 'unfolded', absent: ['fold', 'hinge', 'halfopened']);
+} finally {
+    foreach ([
+        ['global', 'display_features', $features],
+        ['secure', $ime,               $original],
+    ] as [$scope, $key, $value]) {
+        deviceShell('settings', ...$value === 'null' ? ['delete', $scope, $key] : ['put', $scope, $key, $value]);
+    }
+    deviceShell('wm', 'user-rotation', 'free');
+    deviceShell('am', 'force-stop', PACKAGE);
+    file_put_contents(ARTIFACTS . '/logcat.txt', adb('logcat', '-d', '-s', 'SurfacePHP', 'AndroidRuntime'));
+}

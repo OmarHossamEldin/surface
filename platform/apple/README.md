@@ -4,7 +4,7 @@
 
 Linux checks: Bash syntax, `php-config` library flag translation, iOS demo and tvOS project staging, plist inspection, PHP entry syntax, and the staged counter entries through the existing Linux `surface --check` runtime (counts 0, 1, 2).
 
-Requirements: a macOS host with Xcode selected (`xcode-select -p`), the appropriate installed SDK and simulator runtime, Rust/rustup, Python 3, and the official PHP 8.5.12 `.tar.xz` release. The scripts install nothing globally. The archive is SHA-256 verified.
+Requirements: a macOS host with Xcode selected (`xcode-select -p`), the appropriate installed SDK and simulator runtime, Rust/rustup, PHP 8.4+, and the official PHP 8.5.12 `.tar.xz` release. The scripts install nothing globally. The archive is SHA-256 verified.
 
 ```sh
 export PHP_SOURCE_ARCHIVE=/absolute/path/php-8.5.12.tar.xz
