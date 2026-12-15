@@ -17,28 +17,31 @@
 
 <p align="center">
   <a href="#installation">Installation</a> ·
-  <a href="docs/wiki/Getting-Started.md">Quick start</a> ·
+  <a href="https://surfacephp.com/wiki/Getting-Started">Quick start</a> ·
   <a href="#surface-go">Surface Go</a> ·
   <a href="#sponsors">Sponsors</a> ·
-  <a href="docs/wiki/Home.md">Wiki</a> ·
+  <a href="https://surfacephp.com/wiki/Home">Documentation</a> ·
   <a href="docs/wiki/Roadmap.md">Roadmap</a>
 </p>
 
 ## Installation
 
-For SDK 0.3.0 and later:
+Choose one installation method:
+
+**Shell (Linux or macOS)**
+
+```sh
+curl -fsSL https://surfacephp.com/install | sh
+```
+
+**Composer (PHP 8.4.1+)**
 
 ```sh
 composer global require surfacephp/surface
 ```
 
-or
-
-```sh
-curl -fsSL https://github.com/SurfacePHP/surface/releases/latest/download/install.sh | sh
-```
-
-Or [download a platform SDK](https://github.com/SurfacePHP/surface/releases) and extract it. Run `./surface --version` from the extracted directory.
+Run `surface --version` to verify the installation. See the
+[installation guide](https://surfacephp.com/guide/install) for PATH setup and manual downloads.
 
 ![PHP projects to desktop and mobile through SurfacePHP](resources/branding/modes.png)
 
