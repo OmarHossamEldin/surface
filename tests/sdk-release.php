@@ -58,7 +58,7 @@ function offline(string $cli, string $work, string $system): void
     $manifest = readJson("$project/composer.json");
     $manifest->repositories[] = ['packagist.org' => false];
     writeJson("$project/composer.json", $manifest);
-    $composer = $system === 'windows' ? ['cmd.exe', '/d', '/c', 'composer'] : ['composer'];
+    $composer = composerCommand();
     $flags = ['--no-plugins', '--no-scripts', '--no-interaction'];
     run([...$composer, 'require', 'surfacephp/device', ...$flags, '--no-audit'], $project);
     ensure(!is_link("$project/vendor/surfacephp/device"), 'SDK package was symlinked');
@@ -132,7 +132,7 @@ file_put_contents("$sdk/sdk-version", "0.0.0\n");
 $marker = "$sdk/previous-install";
 touch($marker);
 putenv("SURFACE_RELEASE_INDEX=$index");
-$cli = "$sdk/surface" . ($system === 'windows' ? '.cmd' : '');
+$cli = realpath("$sdk/surface" . ($system === 'windows' ? '.cmd' : ''));
 foreach (['--check' => '0.0.0', $version => $version] as $action => $expected) {
     run([$cli, 'update', $action]);
     clearstatcache();

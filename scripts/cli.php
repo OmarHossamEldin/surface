@@ -112,6 +112,33 @@ function run(array $command, ?string $cwd = null): void
     ensure(proc_close($process) === 0, "$command[0] failed");
 }
 
+function composerCommand(): array
+{
+    if (PHP_OS_FAMILY !== 'Windows') {
+        return ['composer'];
+    }
+    // Resolve Composer before changing into the staging directory. Windows
+    // installations ship a batch shim next to composer.phar or composer.
+    foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $entry) {
+        $dir = trim($entry, '"');
+        if ($dir === '' || !is_dir($dir)) {
+            continue;
+        }
+        foreach (['composer.bat', 'composer.cmd', 'composer.exe'] as $shim) {
+            if (!is_file("$dir/$shim")) {
+                continue;
+            }
+            foreach (['composer.phar', 'composer'] as $file) {
+                if (is_file("$dir/$file")) {
+                    return [PHP_BINARY, realpath("$dir/$file")];
+                }
+            }
+            return [realpath("$dir/$shim")];
+        }
+    }
+    throw new RuntimeException('Composer is required on PATH');
+}
+
 function stagePhpSdk(string $source, string $destination, bool $prebuilt): void
 {
     copyTree("$source/src", "$destination/src");
@@ -132,9 +159,8 @@ function stagePhpSdk(string $source, string $destination, bool $prebuilt): void
     foreach (['composer.json', 'composer.lock'] as $name) {
         copy("$source/$name", "$destination/$name");
     }
-    $composer = PHP_OS_FAMILY === 'Windows' ? ['cmd.exe', '/d', '/c', 'composer'] : ['composer'];
     run([
-        ...$composer,
+        ...composerCommand(),
         'install',
         '--no-dev',
         '--no-interaction',
@@ -142,5 +168,5 @@ function stagePhpSdk(string $source, string $destination, bool $prebuilt): void
         '--prefer-dist',
         '--no-scripts',
         '--no-plugins',
-    ], $destination);
+    ], realpath($destination));
 }

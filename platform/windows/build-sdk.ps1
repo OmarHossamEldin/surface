@@ -57,7 +57,7 @@ $extensions = @('pdo_sqlite', 'sqlite3', 'openssl', 'curl', 'mbstring', 'intl', 
 foreach ($extension in $extensions) {
     Copy-Item "$php/ext/php_$extension.dll" "$destination/ext" -Force
 }
-& "$php/php.exe" -n "$root/scripts/stage-php-sdk.php" "$root" "$destination/sdk"
+php "$root/scripts/stage-php-sdk.php" "$root" "$destination/sdk"
 if ($LASTEXITCODE -ne 0) { throw 'Could not stage PHP SDK dependencies.' }
 Copy-Item "$root/templates" $destination -Recurse -Force
 Copy-Item "$root/scripts/plugins.php", "$root/scripts/watch-project.php", "$root/scripts/update-sdk.php",
