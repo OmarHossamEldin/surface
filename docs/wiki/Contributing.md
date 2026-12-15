@@ -1,0 +1,83 @@
+# Contributing
+
+This guide is for people changing SurfacePHP itself. To build an app with
+SurfacePHP, follow [Getting started](Getting-Started.md).
+
+## Pick a change
+
+Check [open issues](https://github.com/SurfacePHP/surface/issues) for existing
+work. For a bug, include the output of `surface --version`, your operating
+system, a minimal PHP example, and what you expected to happen.
+
+## Set up a checkout
+
+Fork [SurfacePHP on GitHub](https://github.com/SurfacePHP/surface/fork),
+then clone your fork and create a branch:
+
+```sh
+git clone https://github.com/YOUR-USERNAME/surface.git
+cd surface
+git switch -c fix/short-description
+```
+
+For PHP changes, install PHP 8.4.1+ and Composer, then run:
+
+```sh
+composer install
+composer check
+```
+
+`composer check` runs linting, formatting checks, static analysis, contract
+checks and PHPUnit. For a PHP-only fix, start here. The native build is
+only needed when you need to exercise the engine.
+
+The official plugins and Surface Go are pinned Git submodules. If your change
+touches those integrations, run `git submodule update --init --recursive`.
+Some repositories may require separate access.
+
+## Build and test the SDK
+
+For Linux, install Rust, a C compiler and the native libraries listed in
+[Engine development](Development.md). Then build a local SDK:
+
+```sh
+bash scripts/build-linux-runtime.sh
+bash scripts/build-linux-sdk.sh
+bash tests/cli.sh dist/surface-sdk-release/surface
+dist/surface-sdk-release/surface run examples/todo
+```
+
+Use the executable in `dist/` to test your changes instead of your global
+`surface` command. Run `php tests/gui.php` in a Wayland session to test
+actual keyboard and mouse input. For GPU changes, run `bash tests/run-gpu.sh`.
+The Linux build applies the NSH frame-clock patch in `.surface/` rather than
+modifying Cargo's upstream checkout.
+
+Platform build guides: [Android](../../platform/android/README.md) ·
+[macOS](../../platform/macos/README.md) · [iOS](../../platform/apple/README.md) ·
+[Windows](../../platform/windows/README.md). For Android template changes,
+export a source-built dual-ABI APK with `bash scripts/build-android-sdk.sh path/to/app.apk`.
+
+## Submit a pull request
+
+Keep the diff focused. Include a regression test for a bug fix and update
+the relevant guide if a command or public API changes. Push your branch
+to your fork and [open a pull request](https://github.com/SurfacePHP/surface/compare).
+Describe the change, link the issue, and list the commands and platforms you
+tested. Include a screenshot for visible UI changes.
+
+## Release packaging for maintainers
+
+Run the desktop and Apple workflows with the offline plugin catalog enabled.
+Download `linux-sdk`, `windows-sdk` and `macos-native-smoke` into separate
+directories under `artifacts/`, preserving each `release/` subdirectory.
+
+```sh
+php scripts/assemble-sdk-release.php "$(php scripts/build.php)" artifacts dist/release
+```
+
+Publish the contents of `dist/release` together: `install.sh`, the platform
+ZIPs, `install-<target>.txt` manifests and `release-index.json`. Each manifest
+contains the version and SHA-256 checksum. The updater reads the index from
+GitHub's latest release. Use `SURFACE_RELEASE_INDEX` to test a local index
+before publishing.

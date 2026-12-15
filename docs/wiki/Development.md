@@ -1,4 +1,7 @@
-# Development
+# Engine development
+
+For your first change, start with [Contributing](Contributing.md).
+To build your own app, see [Getting started](Getting-Started.md).
 
 The SDK uses Symfony DependencyInjection 8.2 (PSR-11), Monolog (PSR-3), Guzzle (PSR-18),
 League Event (PSR-14), and Flysystem's local storage adapter. SurfacePHP

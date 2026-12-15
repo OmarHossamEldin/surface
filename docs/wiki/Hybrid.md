@@ -59,7 +59,7 @@ Use `Content-Disposition: attachment` for generated downloads.
 
 For an existing site use `surface wrap ./site --prepare`. Install the
 plugin in the site's Composer project, then add `"native": ["device.info"]`
-to `surface.web.json` in either mode. Load the SDK and project autoloaders
+to `surface.web.json` in either mode. Load the SurfacePHP and project autoloaders
 once in the PHP front controller:
 
 ```php

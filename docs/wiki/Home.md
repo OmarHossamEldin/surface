@@ -4,6 +4,7 @@
 - [Native API and plugins](Native-API.md)
 - [Hybrid navigation and Web Mode plugins](Hybrid.md)
 - [Surface Go](Surface-Go.md)
+- [Contributing](Contributing.md)
 - [Engine development and testing](Development.md)
 - [Roadmap and release criteria](Roadmap.md)
 

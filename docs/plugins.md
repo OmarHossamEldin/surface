@@ -6,10 +6,10 @@ typed PHP APIs and select native NSH features at build time: `push`, `speech`,
 `photos`, `editor`, `rich-editor`, `terminal`, `charts`, `emoji-picker`,
 `math` and `syntax-highlight`. Each has a separate repository.
 
-## Offline installation in private candidate SDKs
+## Install a plugin offline
 
-For a development SDK containing `packages/` (not the published 0.1.1 ZIP),
-`surface new` copies the catalog into the ignored `.surface/packages/`
+If your SurfacePHP installation includes the offline catalog,
+`surface new` copies it into the ignored `.surface/packages/`
 directory. Composer mirrors only the packages you select into `vendor/`.
 Composer 2 and PHP 8.4.1+ are development dependencies.
 
@@ -20,12 +20,15 @@ COMPOSER_DISABLE_NETWORK=1 composer require surfacephp/device
 surface check .
 ```
 
-The embedded SDK supplies `surfacephp/surface`. Package versions follow
+The runtime supplies `surfacephp/surface`. Package versions follow
 Surface Go's exact constraints; each package also records its pinned Git
 revision. Developers do not need credentials for the individual repositories.
-On a fresh clone, copy `packages/` from the matching SDK into `.surface/`
+On a fresh clone, copy `packages/` from the matching SurfacePHP installation into `.surface/`
 before `composer install`. The lock file contains project-relative paths.
 
+## Contributing to the plugin catalog
+
+See [Contributing](wiki/Contributing.md) for source setup.
 For a local Linux candidate, start from a recursive checkout, build the
 embedded runtime, then run:
 

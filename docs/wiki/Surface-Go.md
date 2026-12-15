@@ -28,7 +28,7 @@ local network.
 
 ### Compatibility in development builds
 
-The SDK chooses a shared preview protocol from `Surface-Preview-Protocol`
+The preview server chooses a shared protocol from `Surface-Preview-Protocol`
 and returns `Surface-SDK-Version`. Clients advertise optional renderer
 features with `Surface-Preview-Features`. Protocol 1 clients without that
 header can still preview apps that do not request the new APIs.
@@ -38,7 +38,7 @@ The server retains undelivered startup calls until a compatible client
 connects or the source changes. Returning Home resets window overrides
 requested by the preview, including brightness and privacy shielding.
 This check also runs after edits. An HTTP 426 means there is no shared
-protocol version. Update the SDK and Surface Go, then pair again.
+protocol version. Run `surface update`, update Surface Go, then pair again.
 
 The desktop terminal identifies failing plugin operations and window
 commands without logging their arguments. A supported API may still

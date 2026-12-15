@@ -28,20 +28,20 @@
 
 Choose one installation method:
 
-**Shell (Linux or macOS)**
+**curl** (Bash on Linux or macOS, Git Bash on Windows)
 
 ```sh
-curl -fsSL https://surfacephp.com/install | sh
+curl -fsSL https://surfacephp.com/install | bash
 ```
 
-**Composer (PHP 8.4.1+)**
+**Composer** (PHP 8.4.1+ and Bash)
 
 ```sh
 composer global require surfacephp/surface
 ```
 
-Run `surface --version` to verify the installation. See the
-[installation guide](https://surfacephp.com/guide/install) for PATH setup and manual downloads.
+On Windows, open a new terminal. Run `surface --version` to verify the
+installation. See the [installation guide](https://surfacephp.com/wiki/Getting-Started#install-the-cli).
 
 ![PHP projects to desktop and mobile through SurfacePHP](resources/branding/modes.png)
 

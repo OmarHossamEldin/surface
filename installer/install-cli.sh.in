@@ -1,0 +1,59 @@
+#!/bin/sh
+# The site build embeds the same launcher and first-run installer as Composer.
+set -eu
+
+install_cli() {
+    case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*)
+            work="$(mktemp -d)"
+            trap 'rm -rf "$work"' EXIT
+            cat > "$work/install.ps1" <<'SURFACE_WINDOWS'
+@WINDOWS@
+SURFACE_WINDOWS
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$work/install.ps1")"
+            echo 'Open a new terminal to use surface in PowerShell, CMD or Git Bash.'
+            return
+            ;;
+        Linux|Darwin) ;;
+        *) echo 'Unsupported operating system.' >&2; exit 1 ;;
+    esac
+    bin="$HOME/.local/bin"
+    cli="$HOME/.surfacephp/cli"
+    command="$bin/surface"
+    command -v bash >/dev/null || { echo 'Surface CLI requires Bash.' >&2; exit 1; }
+    mkdir -p "$bin" "$HOME/.surfacephp"
+    work="$(mktemp -d "$HOME/.surfacephp/.cli.XXXXXXXX")"
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 1' HUP INT TERM
+
+    cat > "$work/surface" <<'SURFACE_LAUNCHER'
+@LAUNCHER@
+SURFACE_LAUNCHER
+    cat > "$work/install.sh" <<'SURFACE_INSTALLER'
+@INSTALLER@
+SURFACE_INSTALLER
+    cat > "$work/command" <<'SURFACE_COMMAND'
+#!/bin/sh
+exec "$HOME/.surfacephp/cli/surface" "$@"
+SURFACE_COMMAND
+    chmod 755 "$work/surface" "$work/command"
+
+    if [ -e "$command" ] || [ -L "$command" ]; then
+        if ! cmp -s "$work/command" "$command"; then
+            echo "Already installed: $command. Leaving it unchanged." >&2
+            exit 1
+        fi
+    fi
+    mkdir -p "$cli"
+    mv "$work/install.sh" "$cli/install.sh"
+    mv "$work/surface" "$cli/surface"
+    mv "$work/command" "$command"
+    echo "Installed Surface CLI: $command"
+    case ":$PATH:" in
+        *":$bin:"*) ;;
+        *) echo 'Add ~/.local/bin to PATH: export PATH="$HOME/.local/bin:$PATH"' ;;
+    esac
+    echo 'Run surface --version to finish installing SurfacePHP.'
+}
+
+install_cli
