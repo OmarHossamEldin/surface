@@ -6,6 +6,7 @@ require __DIR__ . '/build.php';
 [, $version, $artifacts, $out] = $argv;
 $targets = ['linux-sdk' => 'linux-x64', 'windows-sdk' => 'windows-x64', 'macos-native-smoke' => 'macos-arm64'];
 $installer = "$artifacts/linux-sdk/release/install.sh";
+$installerText = static fn(string $path): string => str_replace("\r\n", "\n", file_get_contents($path));
 $files = [$installer];
 $catalog = null;
 foreach ($targets as $job => $target) {
@@ -23,7 +24,7 @@ foreach ($targets as $job => $target) {
         preg_split('/\s+/', trim(file_get_contents($manifest))) === [$version, $digest],
         "$target: inconsistent installer manifest",
     );
-    ensure(file_get_contents($installer) === file_get_contents("$dir/install.sh"), "$target: inconsistent installer");
+    ensure($installerText($installer) === $installerText("$dir/install.sh"), "$target: inconsistent installer");
     $zip = new ZipArchive();
     ensure(
         $zip->open("$dir/$name", ZipArchive::CHECKCONS) === true && trim($zip->getFromName('sdk-version')) === $version,
