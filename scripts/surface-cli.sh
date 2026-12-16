@@ -73,6 +73,11 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             *) positional+=("$1"); shift ;;
         esac
     done
+    if [[ "$command_name" == check && ( "$platform" == android || "$platform" == ios ) ]]; then
+        [[ -z "$serial" && "$format_set" == 0 && ${#positional[@]} -le 1 ]] || fail "Usage: surface check [project] --platform $platform"
+        export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        exec "$root/php.bin" "$root/mobile.php" "$platform" "${positional[0]:-.}"
+    fi
     case "$platform" in
         linux|desktop)
             [[ -z "$serial" ]] || fail "--device is only supported for Android run"
@@ -100,7 +105,6 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
                     [[ "${#positional[@]}" -le 1 ]] || fail "Usage: surface run [project] --platform android [--device serial]"
                     set -- run-android "${positional[0]:-.}" "$serial"
                     ;;
-                check) fail "Android check is not implemented; use surface run --platform android" ;;
             esac
             ;;
         windows|macos|ios|ipados|tvos|web)
@@ -182,6 +186,7 @@ usage() {
                                            Run with automatic source reload
     --no-reload                            Launch once without watching
   surface check [project]                  Run headless render and event checks
+  surface check [project] --platform android|ios  Validate native plugin settings without compiling
   surface build [project] [output] [--platform linux|android]
                                            Build a Linux bundle or Android APK
     Linux: --format bundle|appimage|pacman|deb|rpm|flatpak

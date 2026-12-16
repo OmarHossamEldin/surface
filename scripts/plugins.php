@@ -200,6 +200,23 @@ function androidPlugin(string $project, object $package, string $id, mixed $andr
     return compact('class', 'sources', 'files', 'permissions', 'libraries', 'features', 'maven', 'metadata');
 }
 
+function androidSettings(array $plugins): array
+{
+    $metadata = $maven = [];
+    foreach ($plugins as $id => $plugin) {
+        foreach (pluginSettings($id, $plugin['metadata']) as $name => $value) {
+            ensure(!isset($metadata[$name]) || $metadata[$name] === $value, "Conflicting Android metadata: $name");
+            $metadata[$name] = $value;
+        }
+        foreach ($plugin['maven'] as $entry) {
+            $module = substr($entry, 0, strrpos($entry, ':'));
+            ensure(!isset($maven[$module]) || $maven[$module] === $entry, "Conflicting versions for $module");
+            $maven[$module] = $entry;
+        }
+    }
+    return [$metadata, $maven];
+}
+
 function discover(string $project): array
 {
     $plugins = [];

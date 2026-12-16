@@ -31,6 +31,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: native-sdk-${{ github.event.pull_request.number || github.ref }}-${{ inputs.platform || 'both' }}
@@ -94,8 +95,15 @@ jobs:
       - name: Test backend
         run: cargo test --locked --manifest-path nsh-backend/Cargo.toml -- --test-threads=1
 
+  android-template:
+    if: inputs.private_plugins && inputs.platform != 'windows' && inputs.platform != 'web-probes'
+    uses: ./.github/workflows/android-native.yml
+    with:
+      template: true
+
   linux:
-    if: inputs.platform != 'windows' && inputs.platform != 'web-probes'
+    needs: android-template
+    if: ${{ !cancelled() && inputs.platform != 'windows' && inputs.platform != 'web-probes' && (!inputs.private_plugins || needs.android-template.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -134,6 +142,17 @@ jobs:
           bash scripts/build-plugins.sh linux
       - name: Build embedded SDK
         run: bash scripts/build-linux-sdk.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.private_plugins
+        with:
+          name: android-template
+          path: dist
+      - name: Include and exercise the Android builder
+        if: inputs.private_plugins
+        run: |
+          tar -C dist/surface-sdk-release -xf dist/android-template.tar
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          bash tests/android-libraries.sh dist/surface-sdk-release/android
       - name: Verify Surface Go bindings and stage offline packages
         if: inputs.private_plugins
         run: |

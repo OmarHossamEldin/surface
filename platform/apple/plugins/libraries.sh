@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced after plugin selection. Each build sees only its own static frameworks.
-records="$(php "$root/platform/apple/plugins/libraries.php" "$project")"
+records="$(php "$root/scripts/mobile.php" ios-link "$project")"
 slice=ios-arm64
 if [[ -n "$suffix" ]]; then slice=ios-arm64_x86_64-simulator; fi
 while read -r kind name digest url; do

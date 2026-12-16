@@ -170,8 +170,17 @@ jobs:
       - name: Build iOS application
         run: |
           mkdir -p artifacts
-          SURFACE_APPLE_APP_ID=dev.surfacephp.smoke \
-            bash platform/apple/build-app.sh "$APPLE_TARGET" tests/runtime/apple
+          sdk="$RUNNER_TEMP/ios-cli"
+          mkdir -p "$sdk/Surface.app/Contents/MacOS"
+          ln -s "$(command -v php)" "$sdk/Surface.app/Contents/MacOS/php"
+          cp scripts/{mobile,plugins,cli}.php "$sdk/"
+          cp platform/macos/surface.sh "$sdk/surface"
+          bash platform/macos/stage-ios.sh "$sdk"
+          export APPLE_PHP_PREFIX="$(cat ".surface/apple/php-8.5.12/$APPLE_TARGET/17.0/install-path")"
+          export APPLE_APP_OUTPUT="$PWD/dist/apple/$APPLE_TARGET"
+          export SURFACE_APPLE_APP_ID=dev.surfacephp.smoke SURFACE_IOS_TARGET="$APPLE_TARGET"
+          export CARGO_TARGET_DIR="$PWD/target/apple"
+          bash "$sdk/surface" build tests/runtime/apple --platform ios
       - name: Launch iOS simulator application
         run: |
           set -euo pipefail

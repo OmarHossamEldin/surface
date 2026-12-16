@@ -8,7 +8,13 @@ if /I "%~1"=="--version" goto version
 if /I "%~1"=="--nsh-api" goto catalog
 if /I "%~1"=="--nsh-components" goto catalog
 if /I "%~1"=="go" goto go
+if /I "%~1"=="check" if /I "%~2"=="--platform" goto mobile
+if /I "%~1"=="check" if /I "%~3"=="--platform" goto mobile
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" %*
+exit /b %ERRORLEVEL%
+
+:mobile
+"%~dp0php.exe" "%~dp0mobile.php" %*
 exit /b %ERRORLEVEL%
 
 :catalog

@@ -2,6 +2,30 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 php="$root/Surface.app/Contents/MacOS/php"
+if [[ "${1:-}" == check || "${1:-}" == build ]]; then
+    command="$1"
+    shift
+    platform=macos
+    paths=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --platform) platform="${2:?Specify a platform}"; shift ;;
+            --platform=*) platform="${1#*=}" ;;
+            --*) echo "Unknown option: $1" >&2; exit 2 ;;
+            *) paths+=("$1") ;;
+        esac
+        shift
+    done
+    if [[ "$platform" != macos ]]; then
+        [[ ${#paths[@]} -le 1 ]] || { echo "Usage: surface $command [project] --platform $platform" >&2; exit 2; }
+        case "$command:$platform" in
+            check:android|check:ios) exec "$php" "$root/mobile.php" "$platform" "${paths[0]:-.}" ;;
+            build:ios) exec bash "$root/build-ios.sh" "${paths[0]:-.}" ;;
+            *) echo "Unsupported platform: $platform" >&2; exit 2 ;;
+        esac
+    fi
+    set -- "$command" ${paths[@]+"${paths[@]}"}
+fi
 case "${1:-help}" in
     run|check)
         command="$1"
@@ -61,5 +85,5 @@ case "${1:-help}" in
         [[ $# -eq 1 ]] || exit 2
         exec "$root/Surface.app/Contents/MacOS/surface.bin" "$1"
         ;;
-    *) echo "Usage: surface {new|run|check|build} [project] [output.app]; run --no-reload disables live reload" ;;
+    *) echo "Usage: surface {new|run|check|build} [project] [output.app]; check --platform android|ios; build --platform ios; run --no-reload disables live reload" ;;
 esac

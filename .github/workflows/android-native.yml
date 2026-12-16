@@ -1,6 +1,11 @@
 name: Android native verification
 
 on:
+  workflow_call:
+    inputs:
+      template:
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'Cargo.*'
@@ -40,11 +45,11 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   JOBS: 4
-  SURFACE_PROFILE: ${{ inputs.surface_go && 'release' || 'dev' }}
+  SURFACE_PROFILE: ${{ (inputs.surface_go || inputs.template) && 'release' || 'dev' }}
 
 jobs:
   build:
-    if: inputs.apk_run_id == ''
+    if: inputs.template || inputs.apk_run_id == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -78,7 +83,20 @@ jobs:
             .surface/android/php-8.5.12/*/install
             .surface/android/php-8.5.12/*/source.*/LICENSE
       - name: Build counter APK
+        env:
+          SURFACE_FULL_RUNTIME: ${{ inputs.template && '1' || '0' }}
         run: bash platform/android/build-apk.sh
+      - name: Export dual-ABI Android SDK
+        if: inputs.template
+        run: |
+          bash scripts/build-android-sdk.sh dist/surface-android.apk dist/mobile
+          tar -C dist/mobile -cf dist/android-template.tar android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.template
+        with:
+          name: android-template
+          path: dist/android-template.tar
+          if-no-files-found: error
       - name: Build Surface Go
         if: inputs.surface_go
         run: |
@@ -93,7 +111,7 @@ jobs:
 
   emulator:
     needs: build
-    if: ${{ !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.apk_run_id != '')) }}
+    if: ${{ !inputs.template && !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.apk_run_id != '')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

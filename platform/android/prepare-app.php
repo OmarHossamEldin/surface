@@ -81,7 +81,8 @@ foreach ($application->getElementsByTagName('provider') as $provider) {
 }
 
 $plugins = array_filter(discover($project));
-$metadata = $maven = $libraries = $buildInputs = [];
+[$metadata, $maven] = androidSettings($plugins);
+$libraries = $buildInputs = [];
 $runtime = getenv('SURFACE_FULL_RUNTIME') === '1' ? FEATURES : nativeFeatures($project);
 $runtimeFile = "$stage/assets/surface-runtime-features";
 if (is_file($runtimeFile)) {
@@ -125,15 +126,6 @@ foreach ([
 $registry = [];
 $features = [];
 foreach ($plugins as $id => $plugin) {
-    foreach (pluginSettings($id, $plugin['metadata']) as $name => $value) {
-        ensure(!isset($metadata[$name]) || $metadata[$name] === $value, "Conflicting Android metadata: $name");
-        $metadata[$name] = $value;
-    }
-    foreach ($plugin['maven'] as $entry) {
-        $module = substr($entry, 0, strrpos($entry, ':'));
-        ensure(!isset($maven[$module]) || $maven[$module] === $entry, "Conflicting versions for $module");
-        $maven[$module] = $entry;
-    }
     foreach ($plugin['libraries'] as $file) {
         if ($file !== 'zxing-core') {
             $libraries[hash_file('sha256', $file) . '.' . pathinfo($file, PATHINFO_EXTENSION)] = $file;

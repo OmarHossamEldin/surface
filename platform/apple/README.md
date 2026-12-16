@@ -1,6 +1,10 @@
 # Apple mobile native apps (iOS / tvOS)
 
-**Experimental build recipe:** the scripts and bundle staging have been checked on Linux; no Apple SDK build, simulator boot, device installation, or interaction test has been performed. Run the documented native validation before claiming support.
+The macOS SDK includes an iOS builder. Use `surface check . --platform ios`
+and `surface build . --platform ios` for the Apple silicon simulator.
+Set `SURFACE_IOS_TARGET=aarch64-apple-ios` for a device build; configure
+signing separately. Simulator testing does not verify device signing.
+The instructions below cover manual builds from source.
 
 Linux checks: Bash syntax, `php-config` library flag translation, iOS demo and tvOS project staging, plist inspection, PHP entry syntax, and the staged counter entries through the existing Linux `surface --check` runtime (counts 0, 1, 2).
 

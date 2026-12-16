@@ -43,6 +43,37 @@ composer global require surfacephp/surface
 On Windows, open a new terminal. Run `surface --version` to verify the
 installation. See the [installation guide](https://surfacephp.com/wiki/Getting-Started#install-the-cli).
 
+## Mobile plugins
+
+Install plugins with Composer. Check native dependencies and required settings
+before compiling, without starting a simulator or downloading native libraries:
+
+```sh
+surface check . --platform android
+surface check . --platform ios
+```
+
+Build an APK on Linux x64 with Android SDK 36 and a JDK:
+
+```sh
+export SURFACE_ANDROID_APP_ID=dev.example.demo SURFACE_ANDROID_LABEL=Demo
+surface build . ../demo.apk --platform android
+```
+
+Plugins with Maven dependencies also require Gradle 8.14.5. Local JAR, AAR
+and DEX files use the bundled NSH library tool.
+
+On Apple silicon with Xcode, PHP 8.4+, Composer and Rust installed:
+
+```sh
+rustup target add aarch64-apple-ios-sim
+surface build . --platform ios
+```
+
+The first build downloads and verifies PHP sources, then caches the iOS
+runtime build. The command prints the simulator `.app` path under `dist/ios`.
+For devices see [signing and targets](platform/apple/README.md).
+
 ![PHP projects to desktop and mobile through SurfacePHP](resources/branding/modes.png)
 
 ## Surface Go
