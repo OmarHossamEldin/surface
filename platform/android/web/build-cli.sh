@@ -48,7 +48,7 @@ ssl="$work/openssl-$ssl_version"
 if [[ ! -f "$ssl/lib/pkgconfig/openssl.pc" ]]; then
     ssl_archive="${OPENSSL_SOURCE_ARCHIVE:-$work/openssl-$ssl_version.tar.gz}"
     if [[ ! -f "$ssl_archive" ]]; then
-        curl -fL --retry 3 "https://github.com/openssl/openssl/releases/download/openssl-$ssl_version/openssl-$ssl_version.tar.gz" \
+        curl --proto '=https' -fL --retry 3 "https://github.com/openssl/openssl/releases/download/openssl-$ssl_version/openssl-$ssl_version.tar.gz" \
             -o "$ssl_archive"
     fi
     printf '%s  %s\n' '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03' "$ssl_archive" | sha256sum --check
@@ -71,7 +71,7 @@ onig="$work/onig-6.9.10"
 if [[ ! -f "$onig/lib/pkgconfig/oniguruma.pc" ]]; then
     onig_archive="${ONIG_SOURCE_ARCHIVE:-$work/onig-6.9.10.tar.gz}"
     if [[ ! -f "$onig_archive" ]]; then
-        curl -fL --retry 3 https://github.com/kkos/oniguruma/releases/download/v6.9.10/onig-6.9.10.tar.gz \
+        curl --proto '=https' -fL --retry 3 https://github.com/kkos/oniguruma/releases/download/v6.9.10/onig-6.9.10.tar.gz \
             -o "$onig_archive"
     fi
     printf '%s  %s\n' '2a5cfc5ae259e4e97f86b68dfffc152cdaffe94e2060b770cb827238d769fc05' "$onig_archive" | sha256sum --check
@@ -92,7 +92,7 @@ xml="$work/libxml2-2.15.4"
 if [[ ! -f "$xml/lib/pkgconfig/libxml-2.0.pc" ]]; then
     xml_archive="${LIBXML_SOURCE_ARCHIVE:-$xml.tar.xz}"
     if [[ ! -f "$xml_archive" ]]; then
-        curl -fL --retry 3 https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz -o "$xml_archive"
+        curl --proto '=https' -fL --retry 3 https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz -o "$xml_archive"
     fi
     printf '%s  %s\n' '98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821' "$xml_archive" | sha256sum --check
     xml_source="$(mktemp -d "$work/xml-source.XXXXXX")"

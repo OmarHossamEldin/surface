@@ -10,7 +10,7 @@ source="$work/source"
 
 mkdir -p "$source"
 if [[ ! -f "$archive" ]]; then
-    curl --fail --location --silent --show-error \
+    curl --proto '=https' --fail --location --silent --show-error \
         "https://www.php.net/distributions/php-$version.tar.xz" \
         --output "$archive"
 fi

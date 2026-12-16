@@ -10,7 +10,7 @@ archive="${PHP_SOURCE_ARCHIVE:-$work/php.tar.xz}"
 [[ "$prefix" != *[[:space:]]* ]] || { echo "PHP build path must not contain whitespace." >&2; exit 1; }
 mkdir -p "$work"
 if [[ ! -f "$archive" ]]; then
-    curl --fail --location --silent --show-error \
+    curl --proto '=https' --fail --location --silent --show-error \
         "https://www.php.net/distributions/php-$version.tar.xz" -o "$archive"
 fi
 printf '%s  %s\n' \

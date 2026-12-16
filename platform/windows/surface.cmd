@@ -1,5 +1,6 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
+set "ps=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "PHPRC=%~dp0php.ini"
 set "SURFACE_PHP_EXTENSION_DIR=%~dp0ext"
 if /I "%~1"=="update" goto update
@@ -10,7 +11,7 @@ if /I "%~1"=="--nsh-components" goto catalog
 if /I "%~1"=="go" goto go
 if /I "%~1"=="check" if /I "%~2"=="--platform" goto mobile
 if /I "%~1"=="check" if /I "%~3"=="--platform" goto mobile
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" %*
+"%ps%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" %*
 exit /b %ERRORLEVEL%
 
 :mobile
@@ -23,11 +24,11 @@ exit /b %ERRORLEVEL%
 
 :update
 if /I "%~2"=="--check" (
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update -Check %3 %4
+    "%ps%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update -Check %3 %4
 ) else if /I "%~2"=="--rollback" (
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update -Rollback %3 %4
+    "%ps%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update -Rollback %3 %4
 ) else (
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update %2 %3 %4
+    "%ps%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" update %2 %3 %4
 )
 exit /b %ERRORLEVEL%
 

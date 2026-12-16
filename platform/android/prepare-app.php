@@ -30,7 +30,7 @@ function stageZxing(string $stage): void
             foreach (['repo.maven.apache.org', 'maven-central.storage-download.googleapis.com'] as $host) {
                 $url = "https://$host/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar";
                 $process = proc_open(
-                    ['curl', '-fsSL', '--retry', '2', '--max-time', '45', '-o', "$temp/core.jar", $url],
+                    ['curl', '--proto', '=https', '-fsSL', '--retry', '2', '--max-time', '45', '-o', "$temp/core.jar", $url],
                     [STDIN, STDOUT, STDERR],
                     $pipes,
                 );
