@@ -72,17 +72,30 @@ $dex = [];
 for ($i = 0; $i < $apk->numFiles; ++$i) {
     $entry = $apk->statIndex($i);
     $name = $entry['name'];
-    $data = $apk->getFromIndex($i);
-    ensure($data !== false && crc32($data) === $entry['crc'], "Corrupt APK entry: $name");
+    // A debug runtime alone can exceed half of PHP's default memory limit.
+    $stream = $apk->getStreamIndex($i);
+    ensure(is_resource($stream), "Cannot read APK entry: $name");
+    $crc = hash_init('crc32b');
+    $digest = isset($files[$name]) ? hash_init('sha256') : null;
+    while (!feof($stream)) {
+        $chunk = fread($stream, 65536);
+        ensure($chunk !== false && ($chunk !== '' || feof($stream)), "Cannot read $name");
+        hash_update($crc, $chunk);
+        if ($digest) {
+            hash_update($digest, $chunk);
+        }
+    }
+    fclose($stream);
+    ensure(hexdec(hash_final($crc)) === $entry['crc'], "Corrupt APK entry: $name");
     if (str_starts_with($name, 'lib/') && str_ends_with($name, '.so')) {
         ensure(isset($files[$name]), "Unexpected library: $name");
     }
     if (isset($files[$name])) {
-        ensure($data === file_get_contents($files[$name]), "Changed: $name");
+        ensure(hash_final($digest) === hash_file('sha256', $files[$name]), "Changed: $name");
         unset($files[$name]);
     }
     if (preg_match('/^classes\d*\.dex$/D', $name)) {
-        $dex[] = $data;
+        $dex[] = $apk->getFromIndex($i);
     }
 }
 ensure(!$files, 'Missing APK entries: ' . implode(', ', array_keys($files)));
