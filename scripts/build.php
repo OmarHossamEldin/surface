@@ -8,10 +8,12 @@ const ROOT = __DIR__ . '/..';
 
 function output(array $command, ?string $cwd = null, ?array $env = null): string
 {
-    $process = proc_open($command, [STDIN, ['pipe', 'w'], STDERR], $pipes, $cwd, $env);
+    ensure(array_is_list($command) && is_string($command[0] ?? null) && $command[0] !== '', 'Missing build tool');
+    $process = proc_open($command, [STDIN, ['pipe', 'w'], STDERR], $pipes, $cwd, $env, ['bypass_shell' => true]);
+    ensure(is_resource($process), "Cannot launch $command[0]");
     $data = stream_get_contents($pipes[1]);
     fclose($pipes[1]);
-    ensure(proc_close($process) === 0, 'Failed: ' . implode(' ', $command));
+    ensure(proc_close($process) === 0, "Failed: $command[0]");
     return $data;
 }
 

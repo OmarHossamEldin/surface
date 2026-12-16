@@ -125,7 +125,13 @@ public final class WebActivity extends Activity {
     private void saveAttachment(String url, String cookies, Uri destination) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection)new URL(url).openConnection(Proxy.NO_PROXY);
+            // Check the exact authority parsed by the HTTP client before attaching cookies.
+            URL endpoint = new URL(url);
+            if (!"http".equals(endpoint.getProtocol()) || !"127.0.0.1".equals(endpoint.getHost())
+                    || endpoint.getUserInfo() != null || !("http://" + endpoint.getAuthority()).equals(origin)) {
+                throw new IOException("Export outside local application");
+            }
+            connection = (HttpURLConnection)endpoint.openConnection(Proxy.NO_PROXY);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(30000);

@@ -109,8 +109,16 @@ function stopProcess(&$process): void
     $status = proc_get_status($process);
     if ($status['running']) {
         $pid = $status['pid'];
-        if (PHP_OS_FAMILY === 'Windows') {
-            exec("taskkill /PID $pid /T /F >NUL 2>&1");
+        if ($pid <= 0) {
+            proc_terminate($process);
+        } elseif (PHP_OS_FAMILY === 'Windows') {
+            $taskkill = getenv('SystemRoot') . '\\System32\\taskkill.exe';
+            $kill = proc_open([$taskkill, '/PID', (string) $pid, '/T', '/F'], [
+                STDIN, ['file', 'NUL', 'w'], ['file', 'NUL', 'w'],
+            ], $pipes);
+            if (!$kill || proc_close($kill) !== 0) {
+                proc_terminate($process);
+            }
         } else {
             $signal = static function (int $sig) use ($pid, $process): void {
                 if (function_exists('posix_kill')) {
@@ -118,8 +126,10 @@ function stopProcess(&$process): void
                         proc_terminate($process, $sig);
                     }
                 } else {
-                    exec("/bin/kill -$sig -- -$pid 2>/dev/null", $output, $code);
-                    if ($code) {
+                    $kill = proc_open(['/bin/kill', "-$sig", '--', "-$pid"], [
+                        STDIN, STDOUT, ['file', '/dev/null', 'w'],
+                    ], $pipes);
+                    if (!$kill || proc_close($kill) !== 0) {
                         proc_terminate($process, $sig);
                     }
                 }

@@ -55,6 +55,7 @@ runs:
           mkdir -p .surface/php-8.5.12
           curl --fail --location --retry 3 https://www.php.net/distributions/php-8.5.12.tar.xz \
             -o .surface/php-8.5.12/php.tar.xz
+          php -r 'exit(hash_file("sha256", ".surface/php-8.5.12/php.tar.xz") === "08bc2eba2a588654ade1357174aa646b761556c862dda0678345ee29ed481209" ? 0 : 1);'
         fi
         case "$PLATFORM" in
           linux) bash scripts/build-linux-runtime.sh ;;
