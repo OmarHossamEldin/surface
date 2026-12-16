@@ -1,0 +1,169 @@
+use anyhow::{Context, Result, ensure};
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    path::{Component, Path, PathBuf},
+    process::Command,
+};
+
+include!(concat!(env!("OUT_DIR"), "/modules.rs"));
+
+const MIN_SDK: u32 = 33;
+struct Sdk {
+    build_tools: PathBuf,
+    root: PathBuf,
+}
+impl Sdk {
+    fn tool(&self, name: &str) -> PathBuf {
+        self.build_tools.join(name)
+    }
+    fn android_jar(&self, level: u32) -> Result<PathBuf> {
+        Ok(self
+            .root
+            .join(format!("platforms/android-{level}/android.jar")))
+    }
+}
+struct Apk<'a> {
+    libraries: &'a [libraries::Library],
+    library_cache: &'a Path,
+    package: &'a str,
+    target_sdk: u32,
+    manifest_placeholders: Option<&'a BTreeMap<String, String>>,
+    application: &'a [String],
+    queries: &'a [String],
+    dev: bool,
+}
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+fn java_tool(name: &str) -> PathBuf {
+    name.into()
+}
+fn xml_attribute(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+        .replace('\t', "&#9;")
+}
+mod ui {
+    pub fn warn(message: String) {
+        eprintln!("{message}");
+    }
+    pub use warn as note;
+}
+// Surface only declares the permissions in its own staged manifest.
+fn declared_permissions(_: &Apk) -> Vec<String> {
+    fs::read_to_string("permissions.txt")
+        .expect("Missing permissions.txt")
+        .lines()
+        .map(String::from)
+        .collect()
+}
+// Unlike the NSH host, Surface doesn't predeclare an AndroidX receiver permission.
+fn receiver_permission(_: &str) -> String {
+    String::new()
+}
+
+fn write_unique(path: &Path, bytes: &[u8]) -> Result<()> {
+    ensure!(
+        path.components().all(|c| matches!(c, Component::Normal(_))),
+        "Invalid path: {path:?}"
+    );
+    fs::create_dir_all(path.parent().unwrap())?;
+    ensure!(!path.exists(), "Duplicate package file: {path:?}");
+    fs::write(path, bytes)?;
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    let mut args = env::args_os().skip(1);
+    let root = PathBuf::from(args.next().context("Missing Android SDK")?);
+    let sdk = Sdk {
+        build_tools: root.join("build-tools/36.0.0"),
+        root,
+    };
+    let cache = PathBuf::from(args.next().context("Missing library cache")?);
+    let libraries: Vec<_> = args
+        .map(|p| libraries::Library::from(PathBuf::from(p)))
+        .collect();
+    let package = fs::read_to_string("application-id")?;
+    let apk = Apk {
+        libraries: &libraries,
+        library_cache: &cache,
+        package: &package,
+        target_sdk: 36,
+        dev: false,
+        manifest_placeholders: Some(&BTreeMap::new()),
+        queries: &[],
+        application: &[],
+    };
+    let work = Path::new("nsh-work");
+    fs::create_dir_all(work)?;
+    fs::create_dir_all(&cache)?;
+    let mut contents = libraries::prepare(&apk, work)?;
+    let manifest = fs::read_to_string("AndroidManifest.xml")?;
+    let mut merged = manifest;
+    for (close, extra) in [
+        ("</queries>", &contents.manifest.queries),
+        ("</application>", &contents.manifest.application),
+        ("</manifest>", &contents.manifest.top),
+    ] {
+        let at = merged
+            .rfind(close)
+            .with_context(|| format!("Missing {close}"))?;
+        merged.insert_str(at, extra);
+    }
+    fs::write("AndroidManifest.xml", merged)?;
+    fs::create_dir_all("res")?;
+    libraries::compile_res(&sdk, &apk, &mut contents, Path::new("res"))?;
+    let mut own = vec![];
+    if fs::read_dir("res")?.next().is_some() {
+        ensure!(
+            Command::new(sdk.tool("aapt2"))
+                .args(["compile", "--dir", "res", "-o", "own.zip"])
+                .status()?
+                .success(),
+            "Resource compilation failed"
+        );
+        own.push(PathBuf::from("own.zip"));
+    }
+    let symbols = Path::new("R.txt");
+    let status = Command::new(sdk.tool("aapt2"))
+        .args(["link", "--manifest", "AndroidManifest.xml", "-I"])
+        .arg(sdk.android_jar(apk.target_sdk)?)
+        .args(["-o", "unaligned.apk", "--output-text-symbols"])
+        .arg(symbols)
+        .args(library_resources::link_inputs(&own, &contents.res))
+        .status()?;
+    ensure!(status.success(), "aapt2 link failed");
+    libraries::dex(&sdk, &apk, work, &mut contents, Some(symbols))?;
+    for (i, dex) in contents.dex.iter().enumerate() {
+        let suffix = if i == 0 {
+            String::new()
+        } else {
+            (i + 1).to_string()
+        };
+        fs::copy(dex, format!("dex/classes{suffix}.dex"))?;
+    }
+    let mut stored = Vec::new();
+    for (path, bytes) in contents.assets {
+        if libraries::stored_asset(&path) {
+            ensure!(!path.contains(['\r', '\n']), "Invalid asset name");
+            stored.push(format!("assets/{path}"));
+        }
+        write_unique(&Path::new("assets").join(path), &bytes)?;
+    }
+    fs::write("stored-assets.txt", stored.join("\n"))?;
+    for (path, bytes) in contents.resources {
+        write_unique(&Path::new("java-resources").join(path), &bytes)?;
+    }
+    for dir in fs::read_dir("lib")? {
+        let dir = dir?;
+        for (name, bytes) in
+            libraries::native_for(&contents.native, &dir.file_name().to_string_lossy())?
+        {
+            write_unique(&dir.path().join(name), bytes)?;
+        }
+    }
+    Ok(())
+}

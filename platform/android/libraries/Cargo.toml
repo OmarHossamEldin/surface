@@ -1,0 +1,19 @@
+[package]
+name = "surface-android-libraries"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "surface-android-libraries"
+path = "main.rs"
+test = false
+
+[dependencies]
+anyhow = "1"
+quick-xml = "0.42"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
+zip = { version = "9", default-features = false, features = ["deflate"] }

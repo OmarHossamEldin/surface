@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Offline integration check: a Java plugin consumes three local library formats.
+set -euo pipefail
+template="$(realpath "${1:?Pass the SDK android template directory}")"
+sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+tools="$sdk/build-tools/36.0.0"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+pkg=app/vendor/example/fixture
+mkdir -p "$pkg/android" app/vendor/composer aar/{assets,res/values} dex
+echo '<?php require getenv("SURFACE_AUTOLOAD");' > app/app.php
+cat > app/vendor/composer/installed.json <<'JSON'
+{"packages":[{"name":"example/fixture","extra":{"surfacephp":{"plugin":"fixture","android":{
+  "class":"example.Fixture","sources":"android","libraries":["value.jar","label.aar","extra.dex"],
+  "metadata":{"example.fixture":{"env":"SURFACE_FIXTURE_KEY"}}
+}}}}]}
+JSON
+cat > "$pkg/android/Fixture.java" <<'JAVA'
+package example;
+public class Fixture implements dev.surfacephp.app.SurfacePlugin {
+    public void call(android.app.Activity a, String op, org.json.JSONObject args,
+                     java.util.function.Consumer<org.json.JSONObject> done) {
+        a.setTitle(Value.text() + Label.text());
+    }
+}
+JAVA
+for name in Value Label Extra; do
+    echo "package example; public class $name { public static String text() { return \"$name\"; } }" > "$name.java"
+    javac --release 11 -d "$name" "$name.java"
+done
+jar cf "$pkg/value.jar" -C Value .
+jar cf aar/classes.jar -C Label .
+echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="example.label">
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <application><meta-data android:name="example.label" android:value="@string/lib_label"/></application>
+</manifest>' > aar/AndroidManifest.xml
+echo '<resources><string name="lib_label">Library label</string></resources>' > aar/res/values/strings.xml
+echo 'int string lib_label 0x0' > aar/R.txt
+echo "fixture asset" > aar/assets/library.txt
+jar cf "$pkg/label.aar" -C aar .
+"$tools/d8" --min-api 33 --output dex Extra/example/Extra.class
+cp dex/classes.dex "$pkg/extra.dex"
+export SURFACE_ANDROID_PROJECT="$work/app" SURFACE_ANDROID_OUTPUT="$work/test.apk"
+export SURFACE_ANDROID_APP_ID=dev.surfacephp.libraries SURFACE_ANDROID_LABEL=Libraries
+export GRADLE=/nonexistent SURFACE_FIXTURE_KEY=sample
+bash "$template/build-apk.sh"
+unzip -p test.apk assets/library.txt | grep -Fx 'fixture asset'
+if unzip -Z1 test.apk | grep -E 'vendor/example/fixture/.*\.(jar|aar|dex)$'; then
+    echo 'Build-only archives leaked into PHP assets' >&2
+    exit 1
+fi
+"$tools/aapt" dump xmltree test.apk AndroidManifest.xml > manifest.txt
+grep -F 'example.label' manifest.txt
+grep -F 'sample' manifest.txt
+grep -F 'android.permission.VIBRATE' manifest.txt
+unzip -p test.apk 'classes*.dex' > classes.bin
+for class in Value Label Extra Fixture; do grep -aq "Lexample/$class;" classes.bin; done

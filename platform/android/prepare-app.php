@@ -81,6 +81,7 @@ foreach ($application->getElementsByTagName('provider') as $provider) {
 }
 
 $plugins = array_filter(discover($project));
+$metadata = $maven = $libraries = $buildInputs = [];
 $runtime = getenv('SURFACE_FULL_RUNTIME') === '1' ? FEATURES : nativeFeatures($project);
 $runtimeFile = "$stage/assets/surface-runtime-features";
 if (is_file($runtimeFile)) {
@@ -124,6 +125,21 @@ foreach ([
 $registry = [];
 $features = [];
 foreach ($plugins as $id => $plugin) {
+    foreach (pluginSettings($id, $plugin['metadata']) as $name => $value) {
+        ensure(!isset($metadata[$name]) || $metadata[$name] === $value, "Conflicting Android metadata: $name");
+        $metadata[$name] = $value;
+    }
+    foreach ($plugin['maven'] as $entry) {
+        $module = substr($entry, 0, strrpos($entry, ':'));
+        ensure(!isset($maven[$module]) || $maven[$module] === $entry, "Conflicting versions for $module");
+        $maven[$module] = $entry;
+    }
+    foreach ($plugin['libraries'] as $file) {
+        if ($file !== 'zxing-core') {
+            $libraries[hash_file('sha256', $file) . '.' . pathinfo($file, PATHINFO_EXTENSION)] = $file;
+            $buildInputs[$file] = true;
+        }
+    }
     $class = $plugin['class'];
     ensure(!in_array($class, $registry, true), "Duplicate Android plugin class: $class");
     $registry[$id] = $class;
@@ -135,6 +151,20 @@ foreach ($plugins as $id => $plugin) {
         $target = "$stage/plugin-java/$id" . substr($source, strlen($plugin['sources']));
         directory(dirname($target));
         copy($source, $target);
+    }
+}
+foreach ($metadata as $name => $value) {
+    element($application, 'meta-data', ['name' => $name, 'value' => is_bool($value) ? json_encode($value) : (string) $value]);
+}
+if ($maven || $libraries) {
+    file_put_contents("$stage/application-id", $appId);
+    directory("$stage/libraries");
+    foreach ($libraries as $name => $path) {
+        ensure(copy($path, "$stage/libraries/$name"), "Cannot stage Android library: $path");
+    }
+    if ($maven) {
+        writeJson("$stage/maven.json", array_values($maven));
+        $manifest->removeAttribute('package');
     }
 }
 if (array_any($plugins, fn($plugin) => in_array('zxing-core', $plugin['libraries'], true))) {
@@ -152,6 +182,7 @@ foreach (array_diff(array_unique($permissions), $existing) as $permission) {
     }
 }
 ksort($features);
+file_put_contents("$stage/permissions.txt", implode("\n", array_merge($existing, $permissions)));
 foreach ($features as $name => $required) {
     element($manifest, 'uses-feature', ['name' => $name, 'required' => $required ? 'true' : 'false']);
 }
@@ -161,10 +192,11 @@ $xml->save("$stage/AndroidManifest.xml");
 $app = "$stage/assets/surface-app";
 stagePhpSdk($root, $app, $prebuilt);
 if ($project !== '') {
-    copyTree($project, "$app/app/project", static function (SplFileInfo $file) use ($project): bool {
+    copyTree($project, "$app/app/project", static function (SplFileInfo $file) use ($project, $buildInputs): bool {
         $name = $file->getFilename();
         return (
-            !in_array($name, ['.git', '.env', 'target'], true)
+            !isset($buildInputs[$file->getPathname()])
+            && !in_array($name, ['.git', '.env', 'target'], true)
             && !str_starts_with($name, '.env.')
             && !($file->getPath() === $project && in_array($name, ['dist', 'build', '.surface'], true))
         );

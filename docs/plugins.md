@@ -26,6 +26,51 @@ revision. Developers do not need credentials for the individual repositories.
 On a fresh clone, copy `packages/` from the matching SurfacePHP installation into `.surface/`
 before `composer install`. The lock file contains project-relative paths.
 
+## Declaring native dependencies
+
+These fields require a mobile builder with plugin dependency support. Put
+them in the plugin's `composer.json`, under `extra.surfacephp`, next to
+the existing plugin ID and platform implementation:
+
+```json
+{
+  "plugin": "example",
+  "android": {
+    "class": "dev.example.Plugin",
+    "sources": "android",
+    "libraries": ["libs/helper.jar", "libs/widget.aar", "libs/resources.dex"],
+    "metadata": {"dev.example.appId": {"env": "SURFACE_EXAMPLE_APP_ID"}}
+  },
+  "ios": {
+    "frameworks": ["StoreKit"],
+    "libraries": ["sqlite3"],
+    "infoPlist": {"ExampleAppID": {"env": "SURFACE_EXAMPLE_APP_ID"}}
+  }
+}
+```
+
+- Android local libraries must be regular files inside the installed package.
+  The SDK ships a host tool built from the pinned NSH CLI's `android` modules.
+  It merges AAR manifests, assets, resources and JNI libraries and packages
+  JAR and DEX code without Gradle. Provide all dependencies. DEX files are
+  runtime inputs, not a Java compile classpath.
+- For transitive dependencies, add `android.maven`, for example
+  `["com.google.zxing:core:3.5.3"]`. Only fixed coordinates from Google Maven
+  or Maven Central are supported. This switches the whole app to the Android
+  Gradle plugin, including any local libraries. Install Gradle 8.14.5 with
+  JDK 17 or 21, or point `GRADLE` at its executable. No plugin build scripts
+  are loaded. Conflicting direct versions fail the build.
+- For static iOS binaries, `ios.xcframeworks` maps each framework name to
+  `{"url":"https://example.org/Widget.zip","sha256":"<64 lowercase hex digits>"}`.
+  The ZIP must contain `Widget.xcframework/ios-arm64/Widget.framework/` and
+  its `ios-arm64_x86_64-simulator` counterpart. Use `weakFrameworks` for
+  optional Apple frameworks. Dynamic XCFrameworks are not supported.
+- Android `metadata` and iOS `infoPlist` values may be strings, booleans,
+  integers or `{"env":"SURFACE_EXAMPLE_APP_ID","pattern":"[0-9]+"}`.
+  Patterns are optional and match the entire value. Environment variables
+  must start with `SURFACE_<UPPERCASE_PLUGIN_ID>_`. Use only public values;
+  they are embedded in the application.
+
 ## Contributing to the plugin catalog
 
 See [Contributing](wiki/Contributing.md) for source setup.

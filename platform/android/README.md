@@ -90,7 +90,14 @@ set `SURFACE_FULL_RUNTIME=1` for a template with every NSH extension.
 ```sh
 bash platform/android/build-apk.sh
 bash scripts/build-android-sdk.sh dist/surface-android.apk
+bash tests/android-libraries.sh dist/surface-sdk-release/android
 ```
+
+The exporter builds the host-side `surface-android-libraries` tool from
+the same pinned checkout's `nsh-cli/src/android` modules. Local JAR, AAR
+and DEX inputs use this tool, `unzip`, `aapt2`, `javac` and `d8`.
+Only packages declaring Maven coordinates require Gradle. See
+[native dependencies](../../docs/plugins.md#declaring-native-dependencies).
 
 The exporter rejects APKs with installed plugins and omits the example
 PHP application. The application packager adds only selected Composer

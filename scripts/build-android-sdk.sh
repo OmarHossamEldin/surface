@@ -34,6 +34,9 @@ php "$root/platform/android/export-template.php" "$apk" "$staging" \
     "${NSH_ANDROID_RES:-}" "$root/platform/android/AndroidManifest.xml"
 install -m 755 "$root/platform/android/build-prebuilt-apk.sh" "$staging/build-apk.sh"
 install -m 644 "$root/platform/android/"{prepare-app,apk-payload}.php "$staging/"
+install -m 644 "$root/platform/android/"{build-libraries.sh,libraries.gradle} "$staging/"
+helper="$(bash "$root/platform/android/build-library-tool.sh" "$nsh")"
+install -m 755 "$helper" "$staging/"
 mv -T -- "$staging" "$destination"
 trap - EXIT
 echo "Android template installed at $destination"

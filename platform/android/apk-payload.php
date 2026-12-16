@@ -6,12 +6,40 @@ require is_file(__DIR__ . '/../cli.php') ? __DIR__ . '/../cli.php' : __DIR__ . '
 
 [, $action, $stage, $template] = $argv;
 $files = [];
-foreach ($action === 'append' ? ['lib'] : ['lib', 'assets'] as $directory) {
+// Gradle packages AAR JNI binaries itself. Record the exact bytes for the
+// same post-signing verification used for our own staged libraries.
+if ($action === 'append' && is_file("$stage/maven.json")) {
+    $unsigned = new ZipArchive();
+    ensure($unsigned->open("$stage/unaligned.apk") === true, 'Cannot read Gradle APK');
+    for ($i = 0; $i < $unsigned->numFiles; ++$i) {
+        $entry = $unsigned->getNameIndex($i);
+        if (!str_starts_with($entry, 'lib/')) {
+            continue;
+        }
+        ensure(preg_match('~^lib/(arm64-v8a|x86_64)/lib[\w.+-]+\.so$~D', $entry) === 1
+            && is_dir(dirname("$stage/$entry")) && !file_exists("$stage/$entry"), "Unexpected JNI library: $entry");
+        $bytes = $unsigned->getFromIndex($i);
+        ensure($bytes !== false && file_put_contents("$stage/$entry", $bytes) === strlen($bytes), "Cannot stage $entry");
+        ensure($unsigned->deleteIndex($i), "Cannot transfer $entry");
+    }
+    ensure($unsigned->close(), 'Cannot update Gradle APK');
+}
+$includeAssets = $action !== 'append' || is_dir("$stage/libraries");
+foreach ($includeAssets ? ['lib', 'assets'] : ['lib'] as $directory) {
     $tree = new RecursiveDirectoryIterator("$stage/$directory", FilesystemIterator::SKIP_DOTS);
     foreach (new RecursiveIteratorIterator($tree) as $path => $item) {
         if ($item->isFile()) {
             $files[substr($path, strlen($stage) + 1)] = $path;
         }
+    }
+}
+if (is_dir("$stage/java-resources")) {
+    $root = "$stage/java-resources/";
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $path => $item) {
+        $name = substr($path, strlen($root));
+        ensure(!isset($files[$name]) && !preg_match('~^(lib/|assets/|classes\d*\.dex$|AndroidManifest.xml$|resources\.arsc$)~', $name),
+            "Reserved Java resource: $name");
+        $files[$name] = $path;
     }
 }
 $base = glob("$template/classes*.dex");
@@ -26,9 +54,13 @@ foreach ($template === "$stage/dex" ? [] : glob("$stage/dex/classes*.dex") as $p
 $apk = new ZipArchive();
 if ($action === 'append') {
     ensure($apk->open("$stage/unaligned.apk") === true, 'Cannot open APK');
+    $stored = is_file("$stage/stored-assets.txt")
+        ? array_flip(file("$stage/stored-assets.txt", FILE_IGNORE_NEW_LINES)) : [];
     foreach ($files as $name => $path) {
-        if (!str_starts_with($name, 'assets/')) {
-            ensure($apk->addFile($path, $name), "Cannot add $name");
+        ensure($apk->locateName($name) === false, "Duplicate APK entry: $name");
+        ensure($apk->addFile($path, $name), "Cannot add $name");
+        if (isset($stored[$name])) {
+            ensure($apk->setCompressionName($name, ZipArchive::CM_STORE), "Cannot store $name");
         }
     }
     ensure($apk->close(), 'Cannot write APK');

@@ -84,6 +84,13 @@ function validatePlugin(string $path, object $data): void
 {
     $slug = basename($path);
     [$plugin, $class] = names($slug);
+    // Preserve the package's capitalization of acronyms in PSR-4 paths.
+    foreach ($data->autoload->{'psr-4'} ?? [] as $prefix => $directory) {
+        if (strcasecmp($prefix, "Surface\\$class\\") === 0) {
+            $class = substr($prefix, strlen('Surface\\'), -1);
+            break;
+        }
+    }
     ensure(
         $data->name === "surfacephp/$slug"
         && $data->license === 'MIT'
