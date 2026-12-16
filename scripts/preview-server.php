@@ -281,8 +281,18 @@ $port = substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
 $url = "http://$host:$port";
 echo "Surface Go: $url\nPairing token: $token\n";
 $uri = 'surfacego://connect?' . http_build_query(['server' => $url, 'token' => $token]);
-if (PHP_OS_FAMILY !== 'Windows' && shell_exec('command -v qrencode')) {
-    run(['qrencode', '-t', 'ANSIUTF8', '-m', '2', $uri]);
+$qrencode = null;
+if (PHP_OS_FAMILY !== 'Windows') {
+    foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $dir) {
+        $candidate = "$dir/qrencode";
+        if (str_starts_with($dir, '/') && is_file($candidate) && is_executable($candidate)) {
+            $qrencode = $candidate;
+            break;
+        }
+    }
+}
+if ($qrencode !== null) {
+    run([$qrencode, '-t', 'ANSIUTF8', '-m', '2', $uri]);
 } else {
     echo "Pairing URI: $uri\n";
 }
