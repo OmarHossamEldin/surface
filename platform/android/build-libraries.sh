@@ -38,7 +38,7 @@ if [[ ! -f maven.json ]]; then
     dirs=(plugin-java)
     if [[ -d host-java ]]; then dirs+=(host-java); fi
     mapfile -d '' sources < <(find "${dirs[@]}" -name '*.java' -type f -print0)
-    javac -proc:none --release 8 -classpath "$classpath" -d classes "${sources[@]}"
+    javac -proc:none --release 11 -classpath "$classpath" -d classes "${sources[@]}"
     jar cf plugin.jar -C classes .
     exec "$helper" "$sdk" "${XDG_CACHE_HOME:-$HOME/.cache}/surfacephp/android/nsh" \
         plugin.jar plugin-jars/*.jar libraries/*.{jar,aar,dex}

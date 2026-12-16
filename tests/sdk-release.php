@@ -21,9 +21,9 @@ function verifyCatalog(object $api): void
         ensure(in_array("Screen.$name", $api->services, true), "Missing Screen.$name");
     }
     foreach ([
-        ['components', 'methods',   118, 120],
-        ['classes',    'members',   50,  212],
-        ['modules',    'functions', 35,  211],
+        ['components', 'methods',   118, 124],
+        ['classes',    'members',   50,  214],
+        ['modules',    'functions', 37,  232],
     ] as [$group, $field, $count, $total]) {
         $entries = $api->$group;
         ensure(count($entries) === $count && count(array_unique(array_column($entries, 'name'))) === $count, $group);

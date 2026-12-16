@@ -31,8 +31,8 @@
              .get_or_init(|| {
 --- a/src/native/web.rs
 +++ b/src/native/web.rs
-@@ -459,3 +459,7 @@
-         if let Some(settings) = WebViewExt::settings(web) {
+@@ -442,3 +442,7 @@
+         if let Some(settings) = web.settings() {
 +            if crate::app::software_rendering() {
 +                settings.set_hardware_acceleration_policy(webkit6::HardwareAccelerationPolicy::Never);
 +                settings.set_enable_webgl(false);

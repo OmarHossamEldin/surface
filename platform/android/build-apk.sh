@@ -45,8 +45,8 @@ case "$profile" in
 esac
 
 # Pinned to the same NSH revision SurfacePHP builds against.
-nsh="${NSH_SOURCE:-$root/.surface/nsh-24aaed6}"
-nsh_rev=24aaed6cad66d4456cbaae5145694dd9c1aafae0
+nsh="${NSH_SOURCE:-$root/.surface/nsh-138a434}"
+nsh_rev=138a434c038b0d7604eb8eaf82719aeb882629b2
 if [[ ! -d "$nsh" ]]; then
     git clone --depth 1 --no-checkout https://github.com/longbridge/nsh.git "$nsh"
     git -C "$nsh" fetch --depth 1 origin "$nsh_rev"
@@ -159,7 +159,7 @@ for library in "$stage"/plugin-jars/*.jar; do
     extra_jars+=("$library")
     classpath+=":$library"
 done
-javac --release 8 -classpath "$classpath" -d "$stage/classes" \
+javac --release 11 -classpath "$classpath" -d "$stage/classes" \
     "$nsh_java"/*.java \
     "$root/platform/android/SurfaceActivity.java" \
     "$root/platform/android/SurfaceFolds.java" \

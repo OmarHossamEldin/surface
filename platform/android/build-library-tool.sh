@@ -2,7 +2,7 @@
 set -euo pipefail
 dir="$(cd "$(dirname "$0")" && pwd)"
 export NSH_SOURCE="$(cd "$1" && pwd)"
-[[ "$(git -C "$NSH_SOURCE" rev-parse HEAD)" == 24aaed6cad66d4456cbaae5145694dd9c1aafae0 ]] || {
+[[ "$(git -C "$NSH_SOURCE" rev-parse HEAD)" == 138a434c038b0d7604eb8eaf82719aeb882629b2 ]] || {
     echo 'Unexpected NSH revision for Android library tool' >&2
     exit 1
 }

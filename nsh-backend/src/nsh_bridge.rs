@@ -14,7 +14,7 @@
 //! The [`JsonHost`] JSON adapter here is adapted from upstream NSH
 //! `nsh-core/src/element/json_host.rs` (Apache-2.0, Copyright the NSH
 //! authors / Longbridge). Full upstream license text: `NSH-LICENSE`
-//! (repository root). Pinned NSH commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0`.
+//! (repository root). Pinned NSH commit `138a434c038b0d7604eb8eaf82719aeb882629b2`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -694,7 +694,7 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("ColorPicker", nsh_base::ColorPicker);
         reg!("ColorSlider", nsh_base::ColorSlider);
         reg!("ColorSwatch", nsh_base::ColorSwatch);
-        reg!("Combobox", nsh_base::Combobox);
+        reg_api!("Combobox", nsh_base::Combobox, nsh_base::ComboboxApi);
         reg_api!("Command", nsh_base::Command, nsh_base::CommandApi);
         reg!("ContextMenu", nsh_base::ContextMenu);
         reg_api!("DataTable", nsh_base::DataTable, nsh_base::DataTableApi);
@@ -725,7 +725,7 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("Scrollbar", nsh_base::Scrollbar);
         reg!("Select", nsh_base::Select);
         reg!("Sheet", nsh_base::Sheet);
-        reg!("Slider", nsh_base::Slider);
+        reg_api!("Slider", nsh_base::Slider, nsh_base::SliderApi);
         reg!("SplitView", nsh_base::SplitView);
         reg!("Submenu", nsh_base::Submenu);
         reg!("Switch", nsh_base::Switch);
