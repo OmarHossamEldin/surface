@@ -27,7 +27,7 @@ ANDROID_NDK_HOME=/path/to/android-ndk-r25c bash platform/android/web/build-cli.s
 ANDROID_NDK_HOME=/path/to/android-ndk-r25c bash platform/android/web/build-cli.sh arm64-v8a
 ```
 
-Uses the same pinned PHP 8.5.12 archive and API 33 compiler as `../build-php.sh`, reuses the existing Bionic workarounds, and enables CLI, sessions, mbstring with mbregex, fileinfo, PDO, DOM, XML and OpenSSL. The script verifies and statically builds OpenSSL 3.5.10, libxml2 2.15.4 and Oniguruma 6.9.10. Set `OPENSSL_SOURCE_ARCHIVE`, `LIBXML_SOURCE_ARCHIVE` and `ONIG_SOURCE_ARCHIVE` for offline sources. Output defaults to `${TMPDIR:-/tmp/opencode}/surfacephp-web-php/<ABI>/install/lib/libsurface_php_cli.so`; override `ANDROID_PHP_WORK` for a separate build.
+Uses the same pinned PHP 8.5.12 archive and API 33 compiler as `../build-php.sh`, reuses the existing Bionic workarounds, and enables CLI, sessions, mbstring with mbregex, fileinfo, PDO, DOM, XML and OpenSSL. The script verifies and statically builds OpenSSL 3.5.10, libxml2 2.15.4 and Oniguruma 6.9.10. Set `OPENSSL_SOURCE_ARCHIVE`, `LIBXML_SOURCE_ARCHIVE` and `ONIG_SOURCE_ARCHIVE` for offline sources. Output defaults to `.surface/android/web-php/<ABI>/install/lib/libsurface_php_cli.so` under the repository root; override `ANDROID_PHP_WORK` for a separate build.
 
 Android Web Mode flushes persistent cookies on navigation and stop, and clears session-only cookies at process startup. File input uses the Android document picker. The PHP limits are 64 MiB per file and 72 MiB per POST. Use repeatable same-origin GET routes for downloads: the user chooses a destination and the host fetches the content again with the app cookies and redirects disabled. One-shot URLs, POST responses and blob downloads are not supported.
 
@@ -44,7 +44,7 @@ Unstripped outputs are ~44 MiB each. The isolated x86_64 probe APK also compiled
 
 ```sh
 ANDROID_NDK_HOME=/path/to/android-ndk-r25c bash platform/android/web/build-probe-apk.sh \
-  /tmp/opencode/surfacephp-web-php/x86_64/install/lib/libsurface_php_cli.so \
+  .surface/android/web-php/x86_64/install/lib/libsurface_php_cli.so \
   /tmp/opencode/surfacephp-web-probe.apk
 ```
 

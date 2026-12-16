@@ -148,7 +148,6 @@ done
 if [[ -d "$stage/libraries" ]]; then
     bash "$root/platform/android/build-libraries.sh" "$stage" "$sdk" "$root/platform/android" "$nsh_java" "$nsh"
 else
-# NSH embeds its assets; package without -S.
 plugin_sources=()
 if [[ -d "$stage/plugin-java" ]]; then
     mapfile -d '' plugin_sources < <(find "$stage/plugin-java" -type f -name '*.java' -print0)
@@ -168,7 +167,7 @@ javac --release 8 -classpath "$classpath" -d "$stage/classes" \
     "$root/platform/android/SurfaceBridge.java" "${plugin_sources[@]}"
 mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)
 "$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "${classes[@]}" "${extra_jars[@]}"
-"$tools/aapt" package -f -I "$jar" -M "$manifest" \
+"$tools/aapt" package -f -I "$jar" -M "$manifest" -S "$root/platform/android/res" \
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 fi
 php "$root/platform/android/apk-payload.php" append "$stage" "$stage/dex"
@@ -176,9 +175,10 @@ php "$root/platform/android/apk-payload.php" append "$stage" "$stage/dex"
 # Local development signing only; never use this key for production distribution.
 keystore="$work/debug.keystore"
 if [[ ! -f "$keystore" ]]; then
+    (umask 077
     keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
-        -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=SurfacePHP Debug,O=SurfacePHP,C=US"
+        -alias androiddebugkey -keyalg RSA -keysize 3072 -validity 10000 \
+        -dname "CN=SurfacePHP Debug,O=SurfacePHP,C=US")
 fi
 mkdir -p "$(dirname -- "$output")"
 "$tools/zipalign" -f 4 "$stage/unaligned.apk" "$stage/aligned.apk"

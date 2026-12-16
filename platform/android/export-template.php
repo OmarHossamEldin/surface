@@ -44,4 +44,5 @@ if ($host && isset($names['assets/surface-plugins.json'])) {
 if ($res && is_dir($res)) {
     copyTree($res, "$dest/res");
 }
+copyTree(__DIR__ . '/res', "$dest/res");
 copy($manifest, "$dest/AndroidManifest.xml");

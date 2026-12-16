@@ -11,7 +11,7 @@ sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 tools="$sdk/build-tools/36.0.0"
 jar="$sdk/platforms/android-36/android.jar"
 ndk="${ANDROID_NDK_HOME:-$sdk/ndk/25.2.9519653}"
-cli_root="${SURFACE_ANDROID_WEB_CLI_ROOT:-${TMPDIR:-/tmp/opencode}/surfacephp-web-php}"
+cli_root="${SURFACE_ANDROID_WEB_CLI_ROOT:-$root/.surface/android/web-php}"
 stage="$(mktemp -d "${TMPDIR:-/tmp/opencode}/surface-web-apk.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage"/{assets,classes,dex,lib}

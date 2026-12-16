@@ -12,7 +12,8 @@ if [[ ! -x "$prefix/bin/php-config" || ! -f "$prefix/lib/libphp.so" ]]; then
     exit 1
 fi
 
-composer install --no-dev --no-interaction
+[[ -s composer.lock ]] || { echo "Missing composer.lock" >&2; exit 1; }
+composer install --no-dev --no-interaction --no-plugins --no-scripts
 PHP_CONFIG="$prefix/bin/php-config" PHP_LIB_DIR="$prefix/lib" \
     bash scripts/cargo-linux.sh build --locked --profile "$profile"
 

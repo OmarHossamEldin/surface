@@ -16,8 +16,8 @@ else
     mkdir host-api
     javac --release 8 -classpath "$sdk/platforms/android-36/android.jar" -d host-api "$base/SurfacePlugin.java"
     jar cf host-api.jar -C host-api .
-    if [[ -d "$base/res" ]]; then cp -R "$base/res" res; fi
 fi
+if [[ -d "$base/res" ]]; then cp -R "$base/res" res; fi
 if [[ ! -f maven.json ]]; then
     helper="$dir/surface-android-libraries"
     if [[ -n "${4:-}" ]]; then

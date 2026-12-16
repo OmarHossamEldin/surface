@@ -12,6 +12,7 @@
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <application android:label="SurfacePHP"
         android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/surface_network_security"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:allowBackup="false" android:extractNativeLibs="true"
         android:enableOnBackInvokedCallback="true" android:supportsRtl="true">
