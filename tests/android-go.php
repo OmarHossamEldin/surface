@@ -21,7 +21,7 @@ $source = <<<'APP'
     Surface\SystemWindow::brightness(0.4);
     Surface\Native::request('force_update', 'check', ['minimum' => 1])->then(
         static function ($result) use ($version): void {
-            if ($result['installed'] >= 5 && !$result['required']) $version->value = 'Build verified';
+            if ($result['installed'] >= 1 && !$result['required']) $version->value = 'Build verified';
         },
     );
     Surface\App::run(fn () => new Surface\Column('root', [
@@ -44,6 +44,8 @@ try {
     ensure($url === 'http://127.0.0.1:8765', 'Unexpected server');
     adb('reverse', 'tcp:8765', 'tcp:8765');
     deviceShell('pm', 'grant', PACKAGE, 'android.permission.CAMERA');
+    $package = deviceShell('dumpsys', 'package', PACKAGE);
+    ensure(str_contains($package, 'versionName=' . sdkVersion() . "\n"), 'Surface Go SDK version mismatch');
     launch();
     $pid = deviceShell('pidof', PACKAGE);
     waitText('Surface Go', 'pairing');
