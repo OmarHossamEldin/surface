@@ -9,7 +9,7 @@ final class Path2D implements \JsonSerializable
 {
     private array $commands = [];
 
-    public function __construct(string|self $path = '')
+    public function __construct(string|Path2D $path = '')
     {
         if ($path instanceof self) {
             $this->commands = $path->commands;
@@ -18,7 +18,7 @@ final class Path2D implements \JsonSerializable
         }
     }
 
-    public function addPath(self $path): self
+    public function addPath(Path2D $path): self
     {
         $this->commands = array_merge($this->commands, $path->commands);
         return $this;
