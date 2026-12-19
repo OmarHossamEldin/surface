@@ -125,8 +125,11 @@ function testPairing(string $bundle, string $device, string $model): void
         $app = file_get_contents(ROOT . '/apps/surface-go/app.php');
         $diagnostics = <<<'APP'
             $status->set($error->getMessage());
+            $cause = $error->getPrevious() ?? $error;
             file_put_contents(getenv('SURFACE_DATA_DIR').'/pair-error.txt', json_encode([
-                'exception' => ($error->getPrevious() ?? $error)->getMessage(),
+                'exception' => $cause->getMessage(),
+                'frames' => array_map(static fn($frame) => basename($frame['file'] ?? '').':'.($frame['line'] ?? 0),
+                    array_slice($cause->getTrace(), 0, 8)),
                 'http' => in_array('http', stream_get_wrappers()), 'fopen' => ini_get('allow_url_fopen'),
             ]));
             APP;
