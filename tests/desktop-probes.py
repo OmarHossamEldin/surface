@@ -70,6 +70,8 @@ def build(folder, slug, target):
         path = target/f"libsurface_plugin_{name}.dylib"
         run("bash",src/"build.sh",path)
     run(sys.executable,__file__,path,name)
+    if system == "macos" and name in {"camera","location","share","biometrics"}:
+        run(target/"worker",path,name)
 
 if len(sys.argv)==3:
     probe(Path(sys.argv[1]),sys.argv[2])
@@ -78,6 +80,8 @@ else:
     with tempfile.TemporaryDirectory() as temp:
         target=Path(temp)/"target"
         target.mkdir()
+        if system == "macos":
+            run("clang","-fobjc-arc","-fblocks","-framework","Foundation",root/"tests/desktop-worker.m","-o",target/"worker")
         os.environ.update(CARGO_TARGET_DIR=str(target),SURFACE_DATA_DIR=temp,SURFACE_APP_ID="dev.surfacephp.probe")
         for row in (root/"tests/desktop-plugins.lock").read_text().splitlines():
             slug,rev=row.split()
