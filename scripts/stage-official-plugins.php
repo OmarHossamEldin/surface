@@ -22,7 +22,9 @@ preg_match_all(
     $matches,
     PREG_SET_ORDER,
 );
-ensure($matches && count($versions) === count($matches), 'SDK and Surface Go plugin lists differ');
+// Only packages pinned by Surface Go are bundled for offline installation.
+$matches = array_filter($matches, static fn(array $row): bool => isset($versions['surfacephp/' . $row[2]]));
+ensure($matches && count($versions) === count($matches), 'Missing pinned Surface Go plugin submodule');
 [$platform, $arch] = explode('-', $target);
 [$cache, $prefix, $suffix] = match ($target) {
     'linux-x64' => ['linux', 'libsurface_plugin_', '.so'],
