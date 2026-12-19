@@ -78,6 +78,15 @@ if (str_starts_with($platform, 'iPhone')) {
             }
         }
     }
+    if (isset($enabled['deep_links'])) {
+        ensure((bool) preg_match('/^[a-zA-Z][a-zA-Z0-9.-]+$/D', $id), 'Invalid URL scheme');
+        $info['CFBundleURLTypes'] = [['CFBundleURLSchemes' => [$id]]];
+    }
+    if (isset($enabled['firebase'])) {
+        $info['FirebaseAppDelegateProxyEnabled'] = false;
+        $info['FirebaseMessagingAutoInitEnabled'] = false;
+        $enabled['push'] = true;
+    }
     if (isset($enabled['force_update']) && getenv('SURFACE_APP_STORE_ID')) {
         $info['SurfaceAppStoreID'] = getenv('SURFACE_APP_STORE_ID');
     }

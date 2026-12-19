@@ -18,6 +18,11 @@ if [[ -f "$root/app/surface.web.json" ]]; then
         *) echo "Usage: surface [--check]" >&2; exit 2 ;;
     esac
 fi
+if [[ $# == 1 && -n "${SURFACE_APP_ID:-}" && "$1" == "$SURFACE_APP_ID://open"* &&
+      -f "$SURFACE_PLUGIN_DIR/libsurface_plugin_deep_links.so" ]]; then
+    if [[ -f "$root/disable-gpu" ]]; then export SURFACE_DISABLE_GPU=1; fi
+    exec "$root/surface.bin" "$root/app/app.php" "$1"
+fi
 case "${1:-}" in
     --check)
         exec "$root/surface.bin" --check "$root/app/app.php"

@@ -55,6 +55,16 @@ try {
         );
     });
     $plist = "$build/Contents/Info.plist";
+    if (is_file("$plugins/libsurface_plugin_ble.dylib")) {
+        run(['plutil', '-insert', 'NSBluetoothAlwaysUsageDescription', '-string',
+            getenv('SURFACE_MACOS_BLUETOOTH_REASON') ?: "$label connects to nearby Bluetooth devices.", $plist]);
+    }
+    if (is_file("$plugins/libsurface_plugin_deep_links.dylib")) {
+        ensure((bool) preg_match('/^[a-zA-Z][a-zA-Z0-9.-]+$/D', $identifier), 'Invalid URL scheme');
+        run(['plutil', '-insert', 'CFBundleURLTypes', '-json', json_encode([
+            ['CFBundleURLSchemes' => [$identifier]],
+        ], JSON_THROW_ON_ERROR), $plist]);
+    }
     if ($minimal) {
         $remove = ['NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription'];
         if (!is_file("$plugins/libsurface_plugin_location.dylib")) {

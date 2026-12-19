@@ -449,11 +449,26 @@ fn apply_color_scheme(scheme: Option<nsh_core::platform::Appearance>) {
 /// NSH component rendering the current SurfacePHP snapshot.
 pub struct SurfaceRoot;
 
+static LINK_HANDLER: std::sync::OnceLock<(String, fn(String))> = std::sync::OnceLock::new();
+
+pub fn install_link_handler(scheme: String, handler: fn(String)) {
+    let _ = LINK_HANDLER.set((scheme, handler));
+}
+
 impl nsh_core::element::Component for SurfaceRoot {
     type Props = SurfaceRootProps;
     type Event = nsh_core::element::NoEvent;
 
     fn view(props: SurfaceRootProps, _: Scope<Self::Event>) -> impl IntoElement {
+    if props.poll {
+        if let Some((scheme, handler)) = LINK_HANDLER.get() {
+            nsh_core::element::spawn(async move {
+                loop {
+                    handler(nsh_core::element::next_url_scheme_open_for(scheme.clone()).await);
+                }
+            });
+        }
+    }
     let dispatcher = props.dispatcher;
     renderers::install(dispatcher.clone());
     // Dynamic color scheme (`_surfaceColorScheme` root marker).
@@ -577,6 +592,10 @@ pub fn root_with_runtime(node: Node, dispatcher: Dispatcher, scheme: Option<&str
         dispatcher: Some(dispatcher.clone()),
         poll: true,
     });
+    let root = match LINK_HANDLER.get() {
+        Some((name, _)) => root.url_schemes([name.clone()]),
+        None => root,
+    };
     match scheme {
         Some("light") => root.appearance(nsh_core::platform::Appearance::Light),
         Some("dark") => root.appearance(nsh_core::platform::Appearance::Dark),

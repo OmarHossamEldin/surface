@@ -14,6 +14,28 @@ if (
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
+const char *surface_link_scheme(void) {
+<?php if (in_array('deep_links', $ids, true)): ?>
+    extern const char *surface_deep_links_scheme(void);
+    return surface_deep_links_scheme();
+<?php else: ?>
+    return NULL;
+<?php endif; ?>
+}
+void surface_link_open(const char *url) {
+    (void)url;
+<?php if (in_array('deep_links', $ids, true)): ?>
+    extern void surface_deep_links_open(const char *);
+    surface_deep_links_open(url);
+<?php endif; ?>
+}
+void surface_remote_event(int kind, const void *data, size_t length) {
+    (void)kind; (void)data; (void)length;
+<?php if (in_array('firebase', $ids, true)): ?>
+    extern void surface_firebase_event(int, const void *, size_t);
+    surface_firebase_event(kind, data, length);
+<?php endif; ?>
+}
 typedef struct {
     uint32_t (*version)(void);
     const char *(*id)(void);

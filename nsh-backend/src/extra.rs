@@ -296,7 +296,15 @@ fn pick_limit(options: &Options) -> Result<(bool, u32), String> {
     Ok((multiple, limit))
 }
 
+#[cfg(all(feature = "speech", target_os = "linux"))]
+#[path = "linux_speech.rs"]
+mod linux_speech;
+
 pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String> {
+    #[cfg(all(feature = "speech", target_os = "linux"))]
+    if method.starts_with("Speech.") && std::env::var_os("SURFACE_WHISPER_MODEL").is_some() {
+        return linux_speech::invoke(method, args).await;
+    }
     let value = match method {
         #[cfg(feature = "camera")]
         "Camera.available" => json!(camera::available().await),
