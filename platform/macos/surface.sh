@@ -72,6 +72,10 @@ case "${1:-help}" in
         fi
         printf '/vendor/\n/dist/\n/.surface/\n' > "$2/.gitignore"
         ;;
+    studio)
+        shift
+        exec "$php" "$root/studio.php" "$@"
+        ;;
     update|upgrade)
         shift
         exec "$php" "$root/update-sdk.php" --sdk "$root" "$@"
@@ -85,5 +89,5 @@ case "${1:-help}" in
         [[ $# -eq 1 ]] || exit 2
         exec "$root/Surface.app/Contents/MacOS/surface.bin" "$1"
         ;;
-    *) echo "Usage: surface {new|run|check|build} [project] [output.app]; check --platform android|ios; build --platform ios; run --no-reload disables live reload" ;;
+    *) echo "Usage: surface {new|run|check|build|studio|upgrade} [project] [output.app]; check --platform android|ios; build --platform ios; run --no-reload disables live reload" ;;
 esac

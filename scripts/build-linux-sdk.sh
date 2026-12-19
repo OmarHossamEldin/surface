@@ -45,7 +45,7 @@ install -m 644 "$root/runtime/web-router.php" "$destination/sdk/web-router.php"
 cp -a "$root/templates" "$destination/"
 install -m 755 "$root/scripts/surface-cli.sh" "$destination/surface"
 install -m 755 "$root/scripts/app-launcher.sh" "$destination/app-launcher.sh"
-install -m 644 "$root/scripts/"{cli,plugins,mobile,project,watch-project,update-sdk,preview-server,preview-worker}.php "$destination/"
+install -m 644 "$root/scripts/"{cli,plugins,mobile,project,watch-project,update-sdk,studio,preview-server,preview-worker}.php "$destination/"
 php "$root/scripts/build.php" > "$destination/sdk-version"
 if [[ -d "$root/platform/linux" ]]; then
     cp -a "$root/platform/linux" "$destination/"

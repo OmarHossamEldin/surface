@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: ${{ inputs.surface_go && 'recursive' || 'false' }}
+          submodules: ${{ (inputs.surface_go || inputs.template) && 'recursive' || 'false' }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -90,7 +90,8 @@ jobs:
         if: inputs.template
         run: |
           bash scripts/build-android-sdk.sh dist/surface-android.apk dist/mobile
-          tar -C dist/mobile -cf dist/android-template.tar android
+          SURFACE_PLUGIN_CACHE="$PWD/dist/mobile/plugins" bash scripts/build-plugins.sh arm64-v8a x86_64
+          tar -C dist/mobile -cf dist/android-template.tar android plugins/android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.template
         with:

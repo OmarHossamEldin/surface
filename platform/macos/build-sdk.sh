@@ -38,7 +38,7 @@ cp "$root/LICENSE" "$root/NSH-LICENSE" "$prefix/../PHP-LICENSE" "$stage/"
 cp "$root/NSH-LICENSE" "$bundle/Resources/"
 install -m 755 "$root/platform/macos/surface.sh" "$stage/surface"
 install -m 644 "$root/platform/macos/package.php" "$stage/package.php"
-install -m 644 "$root/scripts/"{cli,plugins,mobile,watch-project,update-sdk,preview-server,preview-worker}.php "$stage/"
+install -m 644 "$root/scripts/"{cli,plugins,mobile,watch-project,update-sdk,studio,preview-server,preview-worker}.php "$stage/"
 bash platform/macos/stage-ios.sh "$stage"
 php "$root/scripts/build.php" > "$stage/sdk-version"
 if [[ -d "$root/.surface/plugins/macos/$arch" ]]; then

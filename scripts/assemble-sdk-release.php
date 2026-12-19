@@ -42,6 +42,12 @@ foreach ($targets as $job => $target) {
             $packages[$item['name']] = json_decode($zip->getFromIndex($i), flags: JSON_THROW_ON_ERROR);
         }
     }
+    if ($zip->locateName('studio.sha256') !== false) {
+        ensure(($argv[4] ?? null) === '--with-studio', 'Private Studio packages require --with-studio');
+        $studio = "$dir/surface-studio-$target.zip";
+        ensure($zip->getFromName('studio.sha256') === hash_file('sha256', $studio), "$target: inconsistent Studio archive");
+        $files[] = $studio;
+    }
     $zip->close();
     ensure($catalog === null || $packages == $catalog, "$target: inconsistent offline plugin catalog");
     $catalog = $packages;

@@ -131,15 +131,28 @@ copyTree($source, $sdk);
 file_put_contents("$sdk/sdk-version", "0.0.0\n");
 $marker = "$sdk/previous-install";
 touch($marker);
+$withStudio = is_file("$release/surface-studio-$target.zip");
+if ($withStudio) {
+    directory("$sdk/studio");
+    file_put_contents("$sdk/studio/studio-version", '0.0.0');
+}
 putenv("SURFACE_RELEASE_INDEX=$index");
 $cli = realpath("$sdk/surface" . ($system === 'windows' ? '.cmd' : ''));
 foreach (['--check' => '0.0.0', $version => $version] as $action => $expected) {
-    run([$cli, 'update', $action]);
+    run([$cli, 'upgrade', $action]);
     clearstatcache();
     ensure(
         is_file($marker) === ($expected === '0.0.0') && trim(file_get_contents("$sdk/sdk-version")) === $expected,
         'Update mismatch',
     );
+    if ($withStudio) {
+        ensure(trim(file_get_contents("$sdk/studio/studio-version")) === $expected, 'Studio update mismatch');
+    }
+}
+if ($withStudio) {
+    ensure(is_file("$sdk/studio/start.php") && is_file("$sdk/studio/public/build/app.js"), 'Studio is incomplete');
+} else {
+    ensure(!is_dir("$sdk/studio") && !is_file("$sdk/studio.sha256"), 'Unexpected private Studio content');
 }
 verifyCatalog(json_decode(output([$cli, '--nsh-api']), flags: JSON_THROW_ON_ERROR));
 run([$cli, 'check', 'templates']);
@@ -168,4 +181,7 @@ if (is_dir("$source/packages")) {
 run([$cli, 'update', '--rollback']);
 clearstatcache();
 ensure(is_file($marker) && trim(file_get_contents("$sdk/sdk-version")) === '0.0.0', 'Rollback failed');
+if ($withStudio) {
+    ensure(trim(file_get_contents("$sdk/studio/studio-version")) === '0.0.0', 'Studio rollback failed');
+}
 echo "$target: ZIP upgrade, native catalog, CLI and rollback passed\n";

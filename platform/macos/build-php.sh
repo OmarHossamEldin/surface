@@ -29,7 +29,9 @@ tar -xf "$archive" -C "$source" --strip-components=1
         --enable-embed=shared --disable-all --enable-cli --disable-cgi \
         --disable-phpdbg --without-pear --without-pcre-jit \
         --disable-opcache-jit --enable-ctype --enable-filter \
-        --enable-tokenizer --enable-session --enable-fileinfo --enable-pcntl --enable-posix --enable-phar --with-zlib
+        --enable-tokenizer --enable-session --enable-fileinfo --enable-pcntl --enable-posix --enable-phar --with-zlib \
+        --enable-pdo --with-pdo-sqlite --with-iconv --with-libxml --enable-xml --enable-dom \
+        --enable-mbstring --disable-mbregex
     make -j"${JOBS:-$(sysctl -n hw.ncpu)}"
     make install
 )

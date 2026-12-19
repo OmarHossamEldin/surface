@@ -91,7 +91,7 @@ function download(string $url, $output, int $limit): void
     ensure(fstat($output)['size'] <= $limit, 'Download exceeds the size limit');
 }
 
-function release(string $root, ?string $requested): array
+function channel(string $root): string
 {
     $base = getenv('SURFACE_RELEASE_INDEX')
     ?: (is_file("$root/release-index-url") ? trim(file_get_contents("$root/release-index-url")) : '');
@@ -100,6 +100,12 @@ function release(string $root, ?string $requested): array
         $path = str_replace('\\', '/', realpath($base));
         $base = 'file://' . (PHP_OS_FAMILY === 'Windows' ? '/' : '') . str_replace('%', '%25', $path);
     }
+    return $base;
+}
+
+function release(string $root, ?string $requested): array
+{
+    $base = channel($root);
     $input = tmpfile();
     download($base, $input, MAX_INDEX);
     rewind($input);
@@ -126,7 +132,11 @@ function release(string $root, ?string $requested): array
     uksort($choices, 'version_compare');
     $name = array_key_last($choices);
     $artifact = $choices[$name];
-    $url = $artifact->url;
+    return [$base, $name, artifactUrl($base, $artifact->url), $artifact->sha256];
+}
+
+function artifactUrl(string $base, string $url): string
+{
     if (!parse_url($url, PHP_URL_SCHEME)) {
         $parts = parse_url($base);
         $origin =
@@ -141,7 +151,7 @@ function release(string $root, ?string $requested): array
         !str_starts_with($base, 'https://') || str_starts_with($url, 'https://'),
         'Remote release index must reference HTTPS artifacts',
     );
-    return [$base, $name, $url, $artifact->sha256];
+    return $url;
 }
 
 function archivePath(string $root, string $name): string
@@ -247,12 +257,43 @@ function replaceSdk(string $root, string $replacement, string $backup, string $w
     }
 }
 
-$args = options(['sdk'], ['check', 'rollback']);
+function installStudio(string $sdk, string $base, string $work, string $version): void
+{
+    ensure(is_file("$sdk/studio.sha256"), 'This release does not support Studio. Upgrade the SDK first.');
+    $digest = trim(file_get_contents("$sdk/studio.sha256"));
+    ensure((bool) preg_match('/^[a-f0-9]{64}$/D', $digest), 'Invalid Studio checksum');
+    $archive = "$work/studio.zip";
+    echo "Installing Surface Studio $version...\n";
+    $output = fopen($archive, 'xb');
+    try {
+        download(artifactUrl($base, 'surface-studio-' . target() . '.zip'), $output, MAX_ARCHIVE);
+    } finally {
+        fclose($output);
+    }
+    ensure(hash_file('sha256', $archive) === $digest, 'Studio SHA-256 mismatch. Check the release or run surface upgrade.');
+    $dir = extractSdk($archive, "$work/studio");
+    ensure(trim(file_get_contents("$dir/studio-version")) === $version, 'Studio version mismatch');
+    foreach (['start.php', 'public/index.php', 'vendor/autoload.php', 'public/build/app.js', 'public/build/app.css'] as $file) {
+        ensure(is_file("$dir/$file"), "Incomplete Studio archive: missing $file");
+    }
+    rename($dir, "$sdk/studio");
+}
+
+$args = options(['sdk'], ['check', 'rollback', 'install-studio']);
 $root = realpath($args['sdk']);
 ensure($root !== false && !isset($args['check'], $args['rollback']), 'Invalid SDK or conflicting update options');
 $installed = validateSdk($root);
+$studio = isset($args['install-studio']);
+if ($studio) {
+    ensure(count($args) === 2, 'Studio installation cannot be combined with update options');
+    if (is_file("$root/studio/studio-version")) {
+        ensure(trim(file_get_contents("$root/studio/studio-version")) === $installed, 'Studio version mismatch');
+        exit;
+    }
+    $base = channel($root);
+}
 $rollback = isset($args['rollback']);
-if (!$rollback) {
+if (!$rollback && !$studio) {
     [$base, $name, $url, $digest] = release($root, isset($args[0]) ? version($args[0]) : null);
     echo "Installed: $installed; available: $name\n";
     if (
@@ -272,9 +313,14 @@ $backup = "$prefix.previous";
 $lock = "$prefix.update-lock";
 ensure(@mkdir($lock, 0700), 'Another SDK update is in progress');
 try {
+    $guard = fopen("$prefix.studio-lock", 'c');
+    ensure(flock($guard, LOCK_EX | LOCK_NB), 'Stop Surface Studio before updating');
+    ensure(validateSdk($root) === $installed, 'SDK changed during update. Retry.');
     ensure(!is_link($backup), 'Previous SDK path is a symbolic link');
     $work = temporary($parent, '.surface-update-');
-    if ($rollback) {
+    if ($studio) {
+        installStudio($root, $base, $work, $installed);
+    } elseif ($rollback) {
         ensure(is_dir($backup), 'No previous SDK version is available');
         $restored = validateSdk($backup);
         rename($backup, "$work/restore");
@@ -297,6 +343,9 @@ try {
         ensure(hash_file('sha256', $archive) === strtolower($digest), 'SDK archive SHA-256 mismatch');
         $replacement = extractSdk($archive, "$work/extracted");
         validateSdk($replacement, $name);
+        if (is_dir("$root/studio")) {
+            installStudio($replacement, $url, $work, $name);
+        }
         file_put_contents("$replacement/release-index-url", "$base\n");
         replaceSdk($root, $replacement, $backup, $work);
         echo "Updated SurfacePHP to $name. Use surface update --rollback to restore $installed.\n";

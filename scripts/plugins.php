@@ -250,6 +250,13 @@ function stagePlugins(string $project, string $platform, string $destination, st
     directory($destination);
     $override = getenv('SURFACE_PLUGIN_CACHE');
     $caches = $override ? [$override] : ["$project/.surface/plugins", $fallback];
+    // These mobile packages have no desktop library. Keep native dependencies
+    // such as Device mandatory even when a project also targets Android.
+    $mobileOnly = [
+        'background_tasks', 'ble', 'calendar', 'contacts', 'force_update', 'native_maps',
+        'nfc', 'qr_scanner', 'screenshots', 'shortcuts', 'text_to_speech',
+    ];
+    $unavailable = [];
     foreach (discover($project) as $id => $android) {
         $name = match (explode('/', $platform)[0]) {
             'windows' => "surface_plugin_$id.dll",
@@ -270,9 +277,16 @@ function stagePlugins(string $project, string $platform, string $destination, st
         if ($android !== null && str_starts_with($platform, 'android/')) {
             continue;
         }
+        if ($android !== null && in_array($id, $mobileOnly, true)) {
+            $unavailable[] = $id;
+            continue;
+        }
         throw new RuntimeException(
             "Missing binary for SurfacePHP plugin '$id' on $platform (set SURFACE_PLUGIN_CACHE or build the plugin)",
         );
+    }
+    if ($unavailable) {
+        fwrite(STDERR, "Mobile plugins unavailable on $platform: " . implode(', ', $unavailable) . "\n");
     }
 }
 

@@ -198,8 +198,9 @@ usage() {
     Set SURFACE_ANDROID_FORCE_SOURCE=1 to force the source build.
   surface --version
   surface --nsh-api                        Inspect the native NSH API catalog
-  surface update [version] [--check|--rollback]
-                                           Update SDK or restore previous version
+  surface studio [--no-open]               Open the local dashboard
+  surface upgrade [version] [--check|--rollback]
+                                           Update SDK and installed Studio (alias: update)
   surface go [project] [--host IP] [--port PORT]
                                            Start a Surface Go preview server
 EOF
@@ -213,6 +214,10 @@ case "${1:-help}" in
         [[ $# -eq 1 ]] || fail "Unexpected catalog arguments"
         export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
         exec "$root/surface.bin" "$1"
+        ;;
+    studio)
+        shift
+        exec "$root/php.bin" "$root/studio.php" "$@"
         ;;
     update|upgrade)
         shift
