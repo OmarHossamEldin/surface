@@ -132,7 +132,7 @@ impl Php {
             },
             Some((id, event, value)) => {
                 let event = CString::new(event).map_err(|e| e.to_string())?;
-                let encoded = value.map(Value::to_string);
+                let encoded;
                 let (kind, text, number) = match value {
                     None | Some(Value::Null) => (0, "", 0.0),
                     Some(Value::String(s)) => (1, s.as_str(), 0.0),
@@ -141,7 +141,10 @@ impl Php {
                     Some(Value::Number(n)) if n.is_f64() => {
                         (4, "", n.as_f64().ok_or("Invalid event number")?)
                     }
-                    Some(_) => (5, encoded.as_deref().unwrap_or_default(), 0.0),
+                    Some(other) => {
+                        encoded = other.to_string();
+                        (5, encoded.as_str(), 0.0)
+                    }
                 };
                 unsafe {
                     surface_php_render(
@@ -276,6 +279,51 @@ fn start_runtime(path: PathBuf) -> Result<(Value, Dispatcher, RuntimeWorker), St
         rx.recv().map_err(|e| e.to_string())?
     }));
     Ok((initial, dispatcher, worker))
+}
+
+#[cfg(test)]
+#[test]
+fn idle_worker() {
+    let (initial, dispatcher, worker) = start_runtime("tests/runtime/idle/app.php".into()).unwrap();
+    let root = node(&initial).unwrap();
+    drop(initial);
+    assert_eq!(root.children.len(), 5002);
+    let send = |id: &str, name| {
+        (dispatcher.0)(SurfaceEvent {
+            id: id.into(),
+            name,
+            value: None,
+        })
+        .unwrap()
+    };
+    let idle = Node::idle_tick();
+    assert_eq!(send("", "__tick"), idle);
+    let start = std::time::Instant::now();
+    for _ in 0..100 {
+        assert_eq!(send("", "__tick"), idle);
+    }
+    eprintln!("100 idle ticks: {:?}", start.elapsed());
+    #[cfg(target_os = "linux")]
+    if let Ok(stats) = std::fs::read_to_string("/proc/self/smaps_rollup") {
+        if let Some(pss) = stats.lines().find(|line| line.starts_with("Pss:")) {
+            eprintln!("{pss}");
+        }
+    }
+    let updated = send("increment", "click");
+    assert_eq!(updated.children[0].text.as_deref(), Some("Count: 1"));
+    assert_eq!(send("", "__tick"), idle);
+    let callback = root.children[0].props["data"]["callback"].as_str().unwrap();
+    let reply = (dispatcher.0)(SurfaceEvent {
+        id: callback.into(),
+        name: "__nsh_callback",
+        value: Some(Value::Array(vec![])),
+    })
+    .unwrap();
+    assert_eq!(reply.id, "callback");
+    let refreshed = send("", "__tick");
+    assert_eq!(refreshed.children[0].text.as_deref(), Some("Count: 2"));
+    assert_eq!(send("", "__tick"), idle);
+    worker.stop();
 }
 
 #[cfg(target_os = "linux")]
