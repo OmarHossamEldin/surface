@@ -25,7 +25,7 @@ PY
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" \
     -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" -fobjc-arc -fblocks \
     -Iplatform/apple/plugins platform/apple/plugins/SurfaceApplePlugin.m tests/ios-probes.m "${src[@]}" \
-    -framework UIKit -framework Foundation -framework BackgroundTasks -framework UserNotifications \
+    -framework UIKit -framework CoreGraphics -framework Foundation -framework BackgroundTasks -framework UserNotifications \
     -framework AVFoundation -framework CoreLocation -framework LocalAuthentication -o "$app/Probe"
 codesign --force --sign - "$app"
 xcrun simctl bootstatus "$sim" -b
