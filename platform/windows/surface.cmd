@@ -9,9 +9,14 @@ if /I "%~1"=="--version" goto version
 if /I "%~1"=="--nsh-api" goto catalog
 if /I "%~1"=="--nsh-components" goto catalog
 if /I "%~1"=="go" goto go
+if /I "%~1"=="build" goto build
 if /I "%~1"=="check" if /I "%~2"=="--platform" goto mobile
 if /I "%~1"=="check" if /I "%~3"=="--platform" goto mobile
 "%ps%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0surface.ps1" %*
+exit /b %ERRORLEVEL%
+
+:build
+"%~dp0php.exe" "%~dp0windows-build.php" %*
 exit /b %ERRORLEVEL%
 
 :mobile

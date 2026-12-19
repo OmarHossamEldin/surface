@@ -6,9 +6,13 @@ if [[ "${1:-}" == check || "${1:-}" == build ]]; then
     command="$1"
     shift
     platform=macos
+    release=0
     paths=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --release)
+                [[ "$command" == build && "$release" == 0 ]] || { echo "Expected build --release" >&2; exit 2; }
+                release=1 ;;
             --platform) platform="${2:?Specify a platform}"; shift ;;
             --platform=*) platform="${1#*=}" ;;
             --*) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -16,6 +20,15 @@ if [[ "${1:-}" == check || "${1:-}" == build ]]; then
         esac
         shift
     done
+    if [[ "$release" == 1 ]]; then
+        export SURFACE_APPLE_RELEASE=1
+        : "${SURFACE_APP_VERSION:?Set SURFACE_APP_VERSION}"
+        : "${SURFACE_APP_BUILD:?Set SURFACE_APP_BUILD}"
+        [[ "$SURFACE_APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$SURFACE_APP_BUILD" =~ ^[1-9][0-9]*$ ]] ||
+            { echo 'Expected version X.Y.Z and positive build number' >&2; exit 2; }
+    else
+        unset SURFACE_APPLE_RELEASE
+    fi
     if [[ "$platform" != macos ]]; then
         [[ ${#paths[@]} -le 1 ]] || { echo "Usage: surface $command [project] --platform $platform" >&2; exit 2; }
         case "$command:$platform" in

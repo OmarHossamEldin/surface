@@ -73,6 +73,11 @@ if [[ -d "$template/res" ]]; then res_args=(-S "$template/res"); fi
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 fi
 sdk_php "$template/apk-payload.php" append "$stage" "$template"
+if [[ "${SURFACE_ANDROID_UNSIGNED:-0}" == 1 ]]; then
+    sdk_php "$template/apk-payload.php" verify "$stage" "$template" "$stage/unaligned.apk" "$tools/aapt"
+    cp "$stage/unaligned.apk" "$output"
+    exit 0
+fi
 
 # Keep the development signing key local and private.
 umask 077

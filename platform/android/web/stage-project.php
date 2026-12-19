@@ -38,7 +38,7 @@ $tree = new RecursiveCallbackFilterIterator(
                 true,
             )
             && !str_starts_with($name, '.env.')
-            && !preg_match('/\.(pem|key|p12|pfx)$/iD', $name)
+            && !preg_match('/\.(pem|key|p12|pfx|keystore|jks)$/iD', $name)
         );
     },
 );
@@ -58,9 +58,12 @@ writeJson("$stage/assets/config.json", [
     'version' => hash_file('sha256', $archive),
 ]);
 $label = htmlspecialchars($label, ENT_XML1 | ENT_QUOTES);
+$target = getenv('SURFACE_ANDROID_UNSIGNED') === '1' ? 36 : 33;
+$version = htmlspecialchars(getenv('SURFACE_ANDROID_VERSION_NAME') ?: '0.1.0', ENT_XML1 | ENT_QUOTES);
+$code = (int) (getenv('SURFACE_ANDROID_VERSION_CODE') ?: 1);
 file_put_contents("$stage/AndroidManifest.xml", <<<XML
-    <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$id">
-        <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33"/>
+    <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$id" android:versionCode="$code" android:versionName="$version">
+        <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="$target"/>
         <uses-permission android:name="android.permission.INTERNET"/>
         <application android:label="$label" android:allowBackup="false" android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network_security_config">
             <activity android:name="dev.surfacephp.web.WebActivity" android:exported="true" android:launchMode="singleTask"

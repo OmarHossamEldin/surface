@@ -74,5 +74,5 @@ Copy-Item "$root/LICENSE" $destination -Force
 Copy-Item "$root/NSH-LICENSE" $destination -Force
 Copy-Item "$php/license.txt" "$destination/PHP-LICENSE" -Force
 Copy-Item "$PSScriptRoot/php.ini" $destination -Force
-Copy-Item "$PSScriptRoot/surface.ps1", "$PSScriptRoot/surface.cmd" $destination -Force
+Copy-Item "$PSScriptRoot/surface.ps1", "$PSScriptRoot/surface.cmd", "$PSScriptRoot/windows-build.php" $destination -Force
 Write-Host "Windows SDK installed at $destination"

@@ -20,6 +20,7 @@ if ($project !== '') {
         return (
             !in_array($name, ['.git', '.env', 'target'], true)
             && !str_starts_with($name, '.env.')
+            && !preg_match('/\.(jks|keystore|p12|pfx|key|mobileprovision)$/iD', $name)
             && !($file->getPath() === $project && in_array($name, ['dist', 'build', '.surface'], true))
         );
     });
@@ -45,8 +46,8 @@ $info = [
     'CFBundleExecutable' => 'surface',
     'CFBundlePackageType' => 'APPL',
     'CFBundleInfoDictionaryVersion' => '6.0',
-    'CFBundleVersion' => '1',
-    'CFBundleShortVersionString' => '1.0',
+    'CFBundleVersion' => getenv('SURFACE_APPLE_RELEASE') === '1' ? getenv('SURFACE_APP_BUILD') : '1',
+    'CFBundleShortVersionString' => getenv('SURFACE_APPLE_RELEASE') === '1' ? getenv('SURFACE_APP_VERSION') : '1.0',
     'CFBundleSupportedPlatforms' => [$platform],
     'MinimumOSVersion' => $minimum,
     'DTPlatformVersion' => $sdk,

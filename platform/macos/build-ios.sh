@@ -3,6 +3,17 @@ set -euo pipefail
 sdk="$(cd "$(dirname "$0")" && pwd -P)"
 project="$(cd "$1" && pwd -P)"
 target="${SURFACE_IOS_TARGET:-aarch64-apple-ios-sim}"
+if [[ "${SURFACE_APPLE_RELEASE:-0}" == 1 ]]; then
+    target=aarch64-apple-ios
+    : "${SURFACE_APPLE_APP_ID:?Set SURFACE_APPLE_APP_ID}"
+    : "${APPLE_SIGN_IDENTITY:?Set APPLE_SIGN_IDENTITY}"
+    : "${APPLE_PROVISIONING_PROFILE:?Set APPLE_PROVISIONING_PROFILE}"
+    : "${APPLE_ENTITLEMENTS:?Set APPLE_ENTITLEMENTS}"
+    [[ "$APPLE_SIGN_IDENTITY" != - && -f "$APPLE_PROVISIONING_PROFILE" && -f "$APPLE_ENTITLEMENTS" ]] ||
+        { echo "Expected device signing identity, provisioning profile and entitlements" >&2; exit 1; }
+    export APPLE_PROVISIONING_PROFILE="$(realpath "$APPLE_PROVISIONING_PROFILE")"
+    export APPLE_ENTITLEMENTS="$(realpath "$APPLE_ENTITLEMENTS")"
+fi
 case "$target" in
     aarch64-apple-ios-sim|aarch64-apple-ios|x86_64-apple-ios) ;;
     *) echo "Unsupported iOS target: $target" >&2; exit 2 ;;

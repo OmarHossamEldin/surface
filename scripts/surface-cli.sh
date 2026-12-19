@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export -n SURFACE_ANDROID_STORE_PASSWORD SURFACE_ANDROID_KEY_PASSWORD
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fail() {
@@ -16,6 +17,7 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     serial=""
     format=bundle
     format_set=0
+    release=0
     native_flags=()
     disable_gpu=0
     without_webview=0
@@ -23,6 +25,11 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     positional=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --release)
+                [[ "$command_name" == build && "$release" == 0 ]] || fail "--release requires an Android build"
+                release=1
+                shift
+                ;;
             --disable-gpu)
                 [[ "$command_name" != check ]] || fail "--disable-gpu requires run or build"
                 disable_gpu=1
@@ -73,6 +80,7 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             *) positional+=("$1"); shift ;;
         esac
     done
+    [[ "$release" == 0 || "$platform" == android ]] || fail "--release requires --platform android"
     if [[ "$command_name" == check && ( "$platform" == android || "$platform" == ios ) ]]; then
         [[ -z "$serial" && "$format_set" == 0 && ${#positional[@]} -le 1 ]] || fail "Usage: surface check [project] --platform $platform"
         export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -95,7 +103,13 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             ;;
         android)
             [[ ${#native_flags[@]} == 0 ]] || fail "${native_flags[0]} is only supported on Linux"
-            [[ "$format_set" == 0 ]] || fail "--format is only supported for Linux build"
+            [[ "$format_set" == 0 || "$command_name" == build ]] || fail "--format requires build"
+            if [[ "$format_set" == 0 ]]; then
+                format=apk
+                if [[ "$release" == 1 && "${positional[1]:-}" != *.apk ]]; then format=aab; fi
+            fi
+            [[ "$format" == apk || "$format" == aab ]] || fail "Expected --format apk or aab"
+            [[ "$format" != aab || "$release" == 1 ]] || fail "AAB requires --release"
             case "$command_name" in
                 build)
                     [[ -z "$serial" && "${#positional[@]}" -le 2 ]] || fail "Usage: surface build [project] [output] --platform android"
@@ -190,6 +204,7 @@ usage() {
   surface build [project] [output] [--platform linux|android]
                                            Build a Linux bundle or Android APK
     Linux: --format bundle|appimage|pacman|deb|rpm|flatpak
+    Android: --release [--format aab|apk]  Sign with your upload key (default: AAB)
     Linux: --without-webview               Omit WebKitGTK for native-only apps
     Linux run/build: --disable-gpu         Use software rendering for Native apps
     Package metadata: SURFACE_APP_ID, SURFACE_APP_VERSION, SURFACE_APP_LABEL
@@ -396,7 +411,12 @@ case "${1:-help}" in
     build-android)
         [[ $# -ge 2 && $# -le 3 ]] || fail "Usage: surface build-android <project> [output]"
         project="$(project_path "$2")"
-        output="${3:-${project}.apk}"
+        output="${3:-${project}.${format:-apk}}"
+        if [[ "${release:-0}" == 1 ]]; then
+            source "$root/android-release.sh"
+            exit 0
+        fi
+        [[ "$output" != *.aab ]] || fail "AAB requires --release"
         if [[ -f "$project/surface.web.json" ]]; then
             source_root="${SURFACE_SOURCE_ROOT:-$root/../..}"
             [[ -f "$source_root/platform/android/web/build-apk.sh" ]] \

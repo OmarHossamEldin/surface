@@ -11,7 +11,7 @@ android {
     packaging.jniLibs.useLegacyPackaging = true
     defaultConfig {
         minSdk = 33
-        targetSdk = 33
+        targetSdk = System.getenv('SURFACE_ANDROID_UNSIGNED') == '1' ? 36 : 33
         ndk.abiFilters.addAll(['arm64-v8a', 'x86_64'].findAll { file("lib/$it").isDirectory() })
     }
     sourceSets.main {

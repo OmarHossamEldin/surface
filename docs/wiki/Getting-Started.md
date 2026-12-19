@@ -137,6 +137,55 @@ SURFACE_ANDROID_LABEL='Hello' \
 surface build hello ./hello.apk --platform android
 ```
 
+### Sign an Android release
+
+The development APK uses a debug key. For a release, use JDK 17 and an
+existing upload keystore **outside the project**. Keep a secure backup of
+the key. Increase the version code for each upload.
+
+```bash
+export SURFACE_ANDROID_APP_ID=dev.example.hello SURFACE_ANDROID_LABEL=Hello
+export SURFACE_ANDROID_VERSION_NAME=1.0.0 SURFACE_ANDROID_VERSION_CODE=1
+export SURFACE_ANDROID_KEYSTORE="$HOME/keys/upload.jks" SURFACE_ANDROID_KEY_ALIAS=upload
+read -rs -p 'Keystore password: ' SURFACE_ANDROID_STORE_PASSWORD
+export SURFACE_ANDROID_STORE_PASSWORD
+surface build hello --platform android --release
+surface build hello ./hello-release.apk --platform android --release --format apk
+unset SURFACE_ANDROID_STORE_PASSWORD SURFACE_ANDROID_KEY_PASSWORD
+```
+
+The first command creates `hello.aab` for Google Play. The second creates
+a signed APK for direct installation. The default signing key password is
+the keystore password; set `SURFACE_ANDROID_KEY_PASSWORD` if it differs.
+Use masked secrets in CI. Never put passwords in project files.
+
+Release builds target Android API 36. AAB builds download Google bundletool
+1.18.3 on first use and verify its SHA-256. For offline builds point
+`SURFACE_BUNDLETOOL` at the same `bundletool-all-1.18.3.jar`.
+Signing and bundle validation do not check Play policy or device compatibility.
+
+### Sign native desktop and iOS builds
+
+Run each command on its corresponding SDK host. Keep signing material outside
+the project directory.
+
+- Windows: set `SURFACE_WINDOWS_CERT_THUMBPRINT` to the 40-digit hexadecimal
+  thumbprint of a trusted code signing certificate with a private key in
+  `Cert:\CurrentUser\My`. Optionally set `SURFACE_WINDOWS_TIMESTAMP_URL`.
+  `surface build hello hello-release --platform windows --release` signs
+  `app.exe`. Distribute the whole output directory; the signature covers the
+  launcher only.
+- On macOS, export `SURFACE_APP_VERSION=1.0.0` and `SURFACE_APP_BUILD=1`
+  for both Apple targets. For desktop, set `SURFACE_MACOS_APP_ID` and
+  `SURFACE_MACOS_SIGN_IDENTITY` (full `Developer ID Application: …` name).
+  `surface build hello Hello.app --platform macos --release` signs the bundle
+  with hardened runtime. Notarization is a separate step.
+- For iOS, set `SURFACE_APPLE_APP_ID`, `APPLE_SIGN_IDENTITY`,
+  `APPLE_PROVISIONING_PROFILE` and `APPLE_ENTITLEMENTS`. Use a device identity
+  and matching profile and entitlements files. `surface build hello --platform ios --release`
+  writes `hello/dist/ios/aarch64-apple-ios/SurfacePHP.ipa`. Device installation
+  and App Store validation require the appropriate Apple provisioning.
+
 ## Examples
 
 To try the [examples](https://github.com/SurfacePHP/surface/tree/main/examples),

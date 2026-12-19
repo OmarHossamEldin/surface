@@ -123,4 +123,14 @@ else
         echo "Device bundle is unsigned; sign before installation." >&2
     fi
 fi
-echo "$bundle"
+if [[ "${SURFACE_APPLE_RELEASE:-0}" == 1 ]]; then
+    [[ "$target" == aarch64-apple-ios && -s "$bundle/embedded.mobileprovision" ]] || exit 1
+    codesign --verify --deep --strict "$bundle"
+    mkdir "$stage/Payload"
+    mv "$bundle" "$stage/Payload/"
+    (cd "$stage" && /usr/bin/ditto -c -k --keepParent --norsrc Payload SurfacePHP.ipa)
+    mv "$stage/SurfacePHP.ipa" "$output/SurfacePHP.ipa"
+    echo "$output/SurfacePHP.ipa"
+else
+    echo "$bundle"
+fi

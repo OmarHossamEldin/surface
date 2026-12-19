@@ -171,6 +171,11 @@ mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 fi
 php "$root/platform/android/apk-payload.php" append "$stage" "$stage/dex"
+if [[ "${SURFACE_ANDROID_UNSIGNED:-0}" == 1 ]]; then
+    php "$root/platform/android/apk-payload.php" verify "$stage" "$stage/dex" "$stage/unaligned.apk" "$tools/aapt"
+    cp "$stage/unaligned.apk" "$output"
+    exit 0
+fi
 
 # Local development signing only; never use this key for production distribution.
 keystore="$work/debug.keystore"

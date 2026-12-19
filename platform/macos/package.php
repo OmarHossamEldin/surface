@@ -14,6 +14,17 @@ ensure(str_ends_with($output, '.app') && !file_exists($output) && !is_link($outp
 $identifier = getenv('SURFACE_MACOS_APP_ID') ?: 'dev.surfacephp.app';
 ensure((bool) preg_match('/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/D', $identifier), 'Invalid SURFACE_MACOS_APP_ID');
 $label = getenv('SURFACE_MACOS_LABEL') ?: basename($output, '.app');
+$release = getenv('SURFACE_APPLE_RELEASE') === '1';
+$identity = $release ? getenv('SURFACE_MACOS_SIGN_IDENTITY') : '-';
+if ($release) {
+    ensure((bool) getenv('SURFACE_MACOS_APP_ID'), 'Set SURFACE_MACOS_APP_ID');
+    ensure(is_string($identity) && str_starts_with($identity, 'Developer ID Application: '),
+        'Set SURFACE_MACOS_SIGN_IDENTITY to your Developer ID Application identity');
+}
+$sign = ['codesign', '--force', '--sign', $identity];
+if ($release) {
+    array_push($sign, '--options', 'runtime', '--timestamp');
+}
 directory(dirname($output));
 $temp = temporary(realpath(dirname($output)), '.surface-build-');
 try {
@@ -27,7 +38,7 @@ try {
     $plugins = "$build/Contents/Frameworks/plugins";
     stagePlugins($project, 'macos/' . php_uname('m'), $plugins, __DIR__ . '/plugins');
     foreach (glob("$plugins/*.dylib") as $lib) {
-        run(['codesign', '--force', '--sign', '-', $lib]);
+        run([...$sign, $lib]);
     }
     $app = "$build/Contents/Resources/app";
     removeTree($app);
@@ -38,6 +49,7 @@ try {
             && $name !== '.git'
             && $name !== '.env'
             && !str_starts_with($name, '.env.')
+            && !preg_match('/\.(jks|keystore|p12|pfx|key|mobileprovision)$/iD', $name)
             && !str_ends_with($name, '.app')
             && !($item->getPath() === $project && in_array($name, ['dist', 'build', 'target', '.surface'], true))
         );
@@ -59,7 +71,15 @@ try {
     ] as $key => $value) {
         run(['plutil', $key === 'CFBundleDisplayName' ? '-insert' : '-replace', $key, '-string', $value, $plist]);
     }
-    run(['codesign', '--force', '--sign', '-', $build]);
+    if ($release) {
+        foreach (['CFBundleVersion' => 'SURFACE_APP_BUILD', 'CFBundleShortVersionString' => 'SURFACE_APP_VERSION'] as $key => $env) {
+            run(['plutil', '-replace', $key, '-string', getenv($env), $plist]);
+        }
+        foreach (['Frameworks/libphp.dylib', 'MacOS/php', 'MacOS/surface.bin'] as $binary) {
+            run([...$sign, "$build/Contents/$binary"]);
+        }
+    }
+    run([...$sign, $build]);
     run(['codesign', '--verify', '--deep', '--strict', $build]);
     rename($build, $output);
     echo "$output\n";

@@ -65,6 +65,9 @@ $xml = new DOMDocument();
 $xml->load($argv[4] ?? "$root/platform/android/AndroidManifest.xml");
 $manifest = $xml->documentElement;
 $manifest->setAttribute('package', $appId);
+if (getenv('SURFACE_ANDROID_UNSIGNED') === '1') {
+    $manifest->getElementsByTagName('uses-sdk')->item(0)->setAttributeNS(ANDROID_NS, 'android:targetSdkVersion', '36');
+}
 $application = $manifest->getElementsByTagName('application')->item(0);
 $application->setAttributeNS(ANDROID_NS, 'android:label', $label);
 if (($version = getenv('SURFACE_ANDROID_VERSION_NAME')) !== false) {
@@ -190,6 +193,7 @@ if ($project !== '') {
             !isset($buildInputs[$file->getPathname()])
             && !in_array($name, ['.git', '.env', 'target'], true)
             && !str_starts_with($name, '.env.')
+            && !preg_match('/\.(jks|keystore|p12|pfx|key)$/iD', $name)
             && !($file->getPath() === $project && in_array($name, ['dist', 'build', '.surface'], true))
         );
     });

@@ -153,6 +153,7 @@ jobs:
           tar -C dist/surface-sdk-release -xf dist/android-template.tar
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           bash tests/android-libraries.sh dist/surface-sdk-release/android
+          bash tests/android-release.sh dist/surface-sdk-release/surface
       - name: Verify Surface Go bindings and stage offline packages
         if: inputs.private_plugins
         run: |
