@@ -582,6 +582,10 @@ fn command() -> Result<ExitCode, String> {
         return run_app(&bundle.join("surface-app/app/main.php"));
     }
     #[cfg(target_os = "linux")]
+    if (4..=11).contains(&args.len()) && args[2] == "--surface-share" {
+        return run_app(Path::new(&args[1]));
+    }
+    #[cfg(target_os = "linux")]
     if args.len() == 3 && std::env::var("SURFACE_APP_ID").is_ok_and(|id| {
         !id.is_empty() && args[2].to_str().is_some_and(|url| url.starts_with(&format!("{id}://open")))
     }) {

@@ -4018,6 +4018,7 @@ dependencies = [
  "nsh-testing",
  "serde_json",
  "tokio",
+ "ureq",
 ]
 
 [[package]]

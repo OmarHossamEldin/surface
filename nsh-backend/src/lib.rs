@@ -41,11 +41,16 @@ use refs::SurfaceRef;
 pub use nsh_bridge::{component_catalog, component_names, error_element};
 pub use services::SERVICES as SERVICE_NAMES;
 
+#[cfg(all(feature="push",any(target_os="linux",target_os="windows",target_os="macos")))]
+mod desktop_push;
+
 /// Installs upstream native module hooks on the platform's launch thread.
 pub fn install_native_modules() {
     let _ = nsh_extra::registry();
     #[cfg(any(feature = "photos", feature = "push"))]
     extra_events::install();
+    #[cfg(all(feature="push",any(target_os="linux",target_os="windows",target_os="macos")))]
+    desktop_push::install();
 }
 
 #[cfg(all(target_os = "ios", feature = "photos"))]

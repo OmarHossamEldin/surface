@@ -29,6 +29,18 @@ int main(int argc, char **argv) {
     }
     *strrchr(macos, '/') = '\0';
     join(resources, macos, "../Resources");
+    join(path, resources, "app-id");
+    FILE *file = fopen(path, "r");
+    if (file) {
+        char id[256];
+        if (!fgets(id, sizeof(id), file) || setenv("SURFACE_APP_ID", id, 1)) return 1;
+        fclose(file);
+    }
+    unsetenv("SURFACE_LAUNCH_SHORTCUT");
+    if (!check && argc == 2 && !strncmp(argv[1], "--surface-shortcut=", 19)) {
+        if (setenv("SURFACE_LAUNCH_SHORTCUT", argv[1]+19, 1)) return 1;
+        first++;
+    }
     join(path, resources, "sdk/autoload.php");
     if (setenv("SURFACE_AUTOLOAD", path, 1) != 0) return 1;
     if (argc > first) {

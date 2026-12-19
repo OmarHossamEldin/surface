@@ -9,6 +9,15 @@ if [[ -f "$root/app-id" ]]; then
     export SURFACE_APP_ID
 fi
 cd -- "$root/app"
+unset SURFACE_LAUNCH_SHORTCUT
+if [[ $# == 1 && "$1" =~ ^--surface-shortcut=([A-Za-z0-9_-]{1,64})$ &&
+      -f "$SURFACE_PLUGIN_DIR/libsurface_plugin_shortcuts.so" ]]; then
+    export SURFACE_LAUNCH_SHORTCUT="${BASH_REMATCH[1]}"
+    shift
+fi
+if [[ $# -gt 1 && "$1" == --surface-share && -f "$SURFACE_PLUGIN_DIR/libsurface_plugin_share_target.so" ]]; then
+    exec "$root/surface.bin" "$root/app/app.php" "$@"
+fi
 if [[ -f "$root/app/surface.web.json" ]]; then
     export SURFACE_PHP_BIN="$root/php.bin"
     export SURFACE_WEB_ROUTER="$root/sdk/web-router.php"

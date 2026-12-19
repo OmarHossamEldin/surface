@@ -14,7 +14,7 @@ network = []
 camera = ["nsh-extra/camera"]
 location = ["nsh-extra/location"]
 photos = ["nsh-extra/photos"]
-push = ["nsh-extra/push"]
+push = ["nsh-extra/push", "dep:ureq"]
 share = ["nsh-extra/share"]
 speech = ["nsh-extra/speech"]
 editor = ["nsh-base/editor"]
@@ -34,6 +34,9 @@ serde_json = "1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 tokio = { version = "1", features = ["sync"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+ureq = { version = "3.5", optional = true }
 
 [dev-dependencies]
 nsh-testing = { git = "https://github.com/longbridge/nsh", version = "0.10.1", rev = "b799cb02bf7b01ffec81b2d2df6b42fee56f9b74" }

@@ -55,6 +55,25 @@ try {
         );
     });
     $plist = "$build/Contents/Info.plist";
+    if (is_file("$plugins/libsurface_plugin_firebase.dylib")) {
+        run(['plutil', '-insert', 'FirebaseAppDelegateProxyEnabled', '-bool', 'NO', $plist]);
+        run(['plutil', '-insert', 'FirebaseMessagingAutoInitEnabled', '-bool', 'NO', $plist]);
+    }
+    file_put_contents("$build/Contents/Resources/app-id", $identifier);
+    if (is_file("$plugins/libsurface_plugin_camera.dylib")) {
+        run(['plutil', '-insert', 'NSCameraUsageDescription', '-string',
+            getenv('SURFACE_MACOS_CAMERA_REASON') ?: "$label takes a photo when you request one.", $plist]);
+    }
+    if (is_file("$plugins/libsurface_plugin_widgets.dylib")) {
+        $group = getenv('SURFACE_WIDGETS_GROUP');
+        ensure($group && preg_match('/^[A-Za-z0-9.-]+$/D', $group), 'Set SURFACE_WIDGETS_GROUP');
+        run(['plutil', '-insert', 'SurfaceWidgetGroup', '-string', $group, $plist]);
+    }
+    if (is_file("$plugins/libsurface_plugin_share_target.dylib")) {
+        $group = getenv('SURFACE_SHARE_TARGET_GROUP');
+        ensure($group && preg_match('/^[A-Za-z0-9.-]+$/D', $group), 'Set SURFACE_SHARE_TARGET_GROUP');
+        run(['plutil', '-insert', 'SurfaceShareGroup', '-string', $group, $plist]);
+    }
     if (is_file("$plugins/libsurface_plugin_ble.dylib")) {
         run(['plutil', '-insert', 'NSBluetoothAlwaysUsageDescription', '-string',
             getenv('SURFACE_MACOS_BLUETOOTH_REASON') ?: "$label connects to nearby Bluetooth devices.", $plist]);
