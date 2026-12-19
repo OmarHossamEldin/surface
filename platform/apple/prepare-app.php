@@ -119,6 +119,9 @@ if (str_starts_with($platform, 'iPhone')) {
     if (isset($enabled['push'])) {
         $info['UIBackgroundModes'][] = 'remote-notification';
     }
+    if (getenv('SURFACE_APPLE_BACKGROUND_AUDIO') === '1') {
+        $info['UIBackgroundModes'][] = 'audio';
+    }
     if (isset($enabled['background_tasks'])) {
         $info['UIBackgroundModes'][] = 'fetch';
         $info['BGTaskSchedulerPermittedIdentifiers'] = ["$id.refresh"];
@@ -143,6 +146,13 @@ if (str_starts_with($platform, 'iPhone')) {
         'UIInterfaceOrientationPortraitUpsideDown',
     ];
     foreach ($pluginInfo as $key => $value) {
+        if (in_array($key, ['NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription',
+            'NSLocationAlwaysAndWhenInUseUsageDescription'], true)) {
+            ensure(is_string($value) && trim($value) !== '', "Missing privacy description: $key");
+            // Multiple features can share a permission. The app can explain all uses together.
+            $info[$key] = getenv("SURFACE_APPLE_$key") ?: ($info[$key] ?? $value);
+            continue;
+        }
         ensure(!isset($info[$key]) && !preg_match('/^(CFBundle|NSAppTransportSecurity)/', $key),
             "Reserved Info.plist key: $key");
         $info[$key] = $value;
