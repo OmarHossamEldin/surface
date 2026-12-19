@@ -87,13 +87,35 @@ fn event(value: AudioEvent) -> Value {
         _ => json!({"type":"unknown"}),
     }
 }
+fn source(value: &Value) -> Result<e::SoundSource, String> {
+    match value {
+        Value::String(url) => Ok(url.into()),
+        _ => crate::nsh_bridge::decode_bytes(value)
+            .map(Into::into)
+            .ok_or_else(|| "Expected a sound URL, byte array or base64 object".into()),
+    }
+}
+
+#[test]
+fn sound_source_decodes_php_bytes() {
+    let expected = e::SoundSource::from(vec![0u8, 255]);
+    assert_eq!(source(&json!({"base64":"AP8="})).unwrap(), expected);
+    assert_eq!(source(&json!([0, 255])).unwrap(), expected);
+    assert!(source(&json!([256])).is_err());
+    assert!(source(&json!({"base64":"!"})).is_err());
+    assert_eq!(
+        source(&json!("a.wav")).unwrap(),
+        e::SoundSource::from("a.wav")
+    );
+}
+
 pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String> {
     if method == "Sound.available" || method == "AudioPlayer.available" {
         return Ok(json!(e::audio_available().await));
     }
     let state = state();
     if method == "Sound.load" {
-        let sound = e::load_sound(name(args, 0)?)
+        let sound = e::load_sound(source(args.first().ok_or("Missing sound source")?)?)
             .await
             .map_err(|error| format!("{error:?}"))?;
         let duration = sound.duration().as_secs_f64();

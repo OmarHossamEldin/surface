@@ -9,6 +9,10 @@ use std::sync::Arc;
 use nsh_core::prelude::*;
 
 mod nsh_bridge;
+mod host;
+mod desktop;
+mod downloads;
+mod web_resources;
 mod services;
 mod screen;
 mod refs;
@@ -660,25 +664,21 @@ fn stable_key(node: &Node) -> (String, String, Option<String>, bool, Option<Stri
     let layout = if list {
         let slots: Vec<_> = node.children.iter().filter_map(|child|
             child.props.get("slot").or_else(|| child.props.get("componentSlot"))).collect();
-        Some(serde_json::json!([node.props.get("attributes"), slots]).to_string())
+        Some(serde_json::json!([node.props.get("attributes"), node.props.get("events"), slots]).to_string())
     } else if generic {
-        Some(serde_json::json!([node.props.get("renderers"), node.props.get("componentRef"),
-            node.props.get("attributes").and_then(|attrs| attrs.get("animations"))]).to_string())
+        Some(nsh_bridge::mount_key(node, component.unwrap_or_default()))
     } else {
         None
     };
     (node.id.clone(), node.kind.clone(),
-        component.map(str::to_owned), generic && !list && node.children.is_empty(), layout)
+        component.map(str::to_owned), list, layout)
 }
 
 /// Render the body of one stable node row (already inside `each` keying).
 fn render_stable_node(sig: nsh_core::element::ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     let kind = sig.with_untracked(|n| n.kind.clone());
 
-    // Generic native NSH components render (and render children) themselves.
-    // They are re-created in a private region when *this* node changes, never
-    // touched by sibling updates; children use `render_with_events` inside
-    // `nsh_bridge`, as before. (Upstream never reuses components.)
+    // The bridge binds native props and keyed children to this row's signal.
     if matches!(kind.as_str(), "nsh" | "Nsh" | "NSH") {
         return nsh_bridge::render_stable_nsh(sig, sink);
     }

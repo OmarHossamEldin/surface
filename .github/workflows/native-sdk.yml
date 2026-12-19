@@ -94,6 +94,13 @@ jobs:
           sudo apt-get install -y clang lld libclang-dev
       - name: Test backend
         run: cargo test --locked --manifest-path nsh-backend/Cargo.toml -- --test-threads=1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check NSH bindings against pinned sources
+        run: php tests/nsh.php
 
   android-template:
     if: inputs.private_plugins && inputs.platform != 'windows' && inputs.platform != 'web-probes'

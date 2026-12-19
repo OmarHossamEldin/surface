@@ -6,7 +6,10 @@ require __DIR__ . '/support.php';
 
 function verifyCatalog(object $api): void
 {
-    ensure(count($api->services) === 187 && count(array_unique($api->services)) === 187, 'Service count mismatch');
+    ensure(
+        count($api->services) === 251 && count(array_unique($api->services)) === 251,
+        message: 'Service count mismatch',
+    );
     foreach ([
         'keepAwake',
         'navigationBar',
@@ -21,7 +24,7 @@ function verifyCatalog(object $api): void
         ensure(in_array("Screen.$name", $api->services, true), "Missing Screen.$name");
     }
     foreach ([
-        ['components', 'methods',   118, 124],
+        ['components', 'methods',   122, 124],
         ['classes',    'members',   50,  214],
         ['modules',    'functions', 37,  232],
     ] as [$group, $field, $count, $total]) {
@@ -42,8 +45,21 @@ function verifyCatalog(object $api): void
     $components = array_combine($names, $api->components);
     foreach ([
         'View' => [
-            ['dragValue', 'canDrop'],
-            ['auxClick', 'dragEnter', 'dragOver', 'dragLeave', 'drop'],
+            ['dragValue', 'canDrop', 'claimTouches', 'keepTouches'],
+            [
+                'auxClick',
+                'dragEnter',
+                'dragOver',
+                'dragLeave',
+                'drop',
+                'responderGrant',
+                'responderReject',
+                'responderStart',
+                'responderMove',
+                'responderEnd',
+                'responderRelease',
+                'responderTerminate',
+            ],
             ['dragPreview'],
         ],
         'Input' => [
@@ -57,6 +73,7 @@ function verifyCatalog(object $api): void
             ['headerLeft',      'headerRight',              'headerTitle'],
         ],
         'Overlay' => [['closing'], [], []],
+        'WebView' => [['urlSchemes'], ['resourceRequest', 'downloadPending', 'download'], []],
         'Scroll' => [['fadingEdgeLength'], [], []],
         'List' => [['fadingEdgeLength'], [], ['header', 'footer', 'empty']],
     ] as $name => [$attributes, $events, $slots]) {

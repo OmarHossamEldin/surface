@@ -172,11 +172,70 @@ are available through native classes.
 Use `sharedElement` or `sharedBounds` on native `View` nodes to identify
 matching views across commits. `Dialog` supports the `autoFocus` attribute.
 
-The development runtime registers 118 components and 187 native service methods,
+The development runtime registers 122 components and 251 native service methods,
 plus 124 component-specific methods exposed through component references.
 The catalog also enumerates 50 native classes (214 members) and 37 modules
 (232 functions). All 39 Base render callback properties
 accept PHP closures. Use `surface --nsh-api` to inspect the API catalog.
+Run `php tests/nsh-audit.php` for a read-only source inventory or `php tests/nsh.php`
+to compare registries and run headless tests. Device behavior needs platform tests.
+
+### Touch responder
+
+`claimTouches` takes `start`, `move`, `pan`, or a list of claims. A claim can also
+be `['phase' => 'start', 'capture' => true, 'blockNative' => true]`. NSH decides
+on the engine thread. Use `panActivation` for directional thresholds and
+`keepTouches` to refuse a transfer to a parent. Subscribe to `responderGrant`,
+`responderReject`, `responderStart`, `responderMove`, `responderEnd`,
+`responderRelease` and `responderTerminate`. Events contain `location`, `page`,
+`timestamp`, `modifiers` and `gesture` (position, origin, delta, vx, vy, activeTouches).
+
+### WebView resources
+
+Register `urlSchemes` when creating a WebView. On iOS, macOS, Linux and Windows,
+answer each `resourceRequest` once within 30 seconds. Only serve trusted resources:
+
+```php
+new Nsh('browser', 'WebView', [
+    'urlSchemes' => ['app-icon'],
+    'html' => '<img src="app-icon://icons/logo">',
+], handlers: [
+    'resourceRequest' => static function ($request) use ($logoPng) {
+        $r = (array) $request;
+        $allowed = $r['method'] === 'GET' && $r['url'] === 'app-icon://icons/logo';
+        $resource = $allowed ? ['mime' => 'image/png', 'base64' => base64_encode($logoPng)] : null;
+        Nsh::call('WebView.respondResource', ['browser', $r['id'], $resource]);
+    },
+]);
+```
+
+`downloadPending` opts into manual downloads. Call `WebView.acceptDownload`
+with `[viewId, downloadId, absoluteFilePath, overwrite]` (overwrite defaults to
+false) or `WebView.cancelDownload` with `[viewId, downloadId]`. Use `download`
+for the outcome. Pick the destination yourself; the page supplies the filename.
+
+### Reusable canvas paths
+
+```php
+$box = (new \Surface\Path2D())->roundRect(2, 2, 60, 40, 4);
+$path = (new \Surface\Path2D('M70 2h20v20z'))->addPath($box);
+new Nsh('art', 'Canvas', ['commands' => [
+    ['fillColor', '#2563eb'], ['fill', $path, 'evenOdd'],
+    ['stroke', $box], ['drawImage', 'asset:/logo.png', 8, 8],
+]]);
+```
+
+`addPath` copies the source geometry. Use `['addPath', $path]` to append to
+the current path. `fill`, `stroke`, `clip` and `Canvas.hitTest` accept paths.
+`drawImage` accepts a URL or an asset with `url` and `size`, followed by
+two, four or eight coordinates (natural size, scaled, cropped and scaled).
+
+### Audio and translations
+
+`Sound.load` accepts a URL, a byte list or `['base64' => base64_encode($wav)]`.
+`Locale.addTranslations` merges a dictionary such as `['ru' => ['hi' => 'Привет, %{name}!']]`.
+Use `Locale.availableLocales` to list languages, `Locale.set` to select one
+and `Locale.t` with `['hi', ['locale' => 'ru', 'name' => 'Мир']]` for a translation.
 
 With NSH 0.10.1, set `animation: "shared"` in the `NavPage` attributes
 and use matching `sharedElement` or `sharedBounds` keys on the two views.

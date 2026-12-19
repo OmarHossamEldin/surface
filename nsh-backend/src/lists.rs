@@ -22,10 +22,10 @@ pub(crate) fn render(sig: ReadSignal<Node>, sink: &EventSink) -> AnyElement {
             }
         }
     }
+    let known = ["estimatedItemSize", "columns", "horizontal", "inverted", "rowGap",
+             "columnGap", "contentPadding", "scrollbar", "followEnd", "testID", "fadingEdgeLength"];
     for name in attrs.keys() {
-        if !["estimatedItemSize", "columns", "horizontal", "inverted", "rowGap",
-             "columnGap", "contentPadding", "scrollbar", "followEnd", "testID", "fadingEdgeLength"]
-            .contains(&name.as_str()) {
+        if !name.starts_with("data-") && !known.contains(&name.as_str()) && !crate::host::props("List").any(|p| p == name) {
             return crate::error_element(format!("nsh: List has no prop '{name}'"));
         }
     }
@@ -77,6 +77,13 @@ pub(crate) fn render(sig: ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     }
     if flag("inverted", false) { list = list.inverted(); }
     if attrs.contains_key("followEnd") { list = list.follow_end(px(number("followEnd", 0.0))); }
+    let subscribed = initial.props.get("events").and_then(|v| v.as_array()).into_iter().flatten()
+        .filter_map(|v| v.as_str().map(str::to_owned)).collect::<Vec<_>>();
+    list = match crate::host::extend(list, "List", &attrs, &known, &subscribed,
+        &["scroll","loadMore","loadMoreAtStart","viewableItemsChange"], &id, sink) {
+        Ok(list) => list,
+        Err(message) => return crate::error_element(message),
+    };
     for name in ["header", "footer", "empty"] {
         if initial.children.iter().any(|child| slot(child) == Some(name)) {
             let sink = sink.clone();
