@@ -131,7 +131,11 @@ copyTree($source, $sdk);
 file_put_contents("$sdk/sdk-version", "0.0.0\n");
 $marker = "$sdk/previous-install";
 touch($marker);
-$withStudio = is_file("$release/surface-studio-$target.zip");
+$package = new ZipArchive();
+ensure($package->open("$release/surface-sdk-$target.zip") === true, 'Invalid SDK archive');
+$withStudio = $package->locateName('studio/start.php') !== false;
+$package->close();
+ensure($withStudio || ($argv[3] ?? '') === '--sdk-only', 'Release must include Studio');
 if ($withStudio) {
     directory("$sdk/studio");
     file_put_contents("$sdk/studio/studio-version", '0.0.0');

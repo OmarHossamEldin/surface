@@ -203,10 +203,11 @@ jobs:
             cp "$SURFACE_DATA_DIR/contracts.jsonl" artifacts/contracts.jsonl
           '
           php tests/smoke.php contracts
+      - uses: ./.github/actions/build-studio
       - name: Package and test installation
         run: |
-          php scripts/package-sdk-release.php dist/surface-sdk-release linux-x64 artifacts/release
-          php tests/sdk-release.php dist/surface-sdk-release artifacts/release
+          php scripts/package-sdk-release.php dist/surface-sdk-release linux-x64 artifacts/release "$SURFACE_PACKAGE_MODE"
+          php tests/sdk-release.php dist/surface-sdk-release artifacts/release "$SURFACE_PACKAGE_MODE"
           SURFACE_RELEASE_BASE="file://$PWD/artifacts/release" \
             SURFACE_INSTALL_DIR="$RUNNER_TEMP/installed-sdk" sh installer/install.sh
           bash tests/cli.sh "$RUNNER_TEMP/installed-sdk/surface"
@@ -270,11 +271,12 @@ jobs:
           $sdk = "$PWD/dist/surface-sdk-windows-x64-release"
           & "$sdk/surface.cmd" check templates
           if ($LASTEXITCODE -ne 0) { throw 'Native CLI check failed' }
+      - uses: ./.github/actions/build-studio
       - name: Package SDK and verify ZIP update and rollback
         run: |
-          php scripts/package-sdk-release.php dist/surface-sdk-windows-x64-release windows-x64 artifacts/release
+          php scripts/package-sdk-release.php dist/surface-sdk-windows-x64-release windows-x64 artifacts/release $env:SURFACE_PACKAGE_MODE
           if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
-          php tests/sdk-release.php dist/surface-sdk-windows-x64-release artifacts/release
+          php tests/sdk-release.php dist/surface-sdk-windows-x64-release artifacts/release $env:SURFACE_PACKAGE_MODE
       - name: Test native classes and animation in a Windows window
         run: |
           $env:SURFACE_DATA_DIR = "$env:RUNNER_TEMP/surface-smoke"

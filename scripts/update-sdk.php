@@ -343,7 +343,12 @@ try {
         ensure(hash_file('sha256', $archive) === strtolower($digest), 'SDK archive SHA-256 mismatch');
         $replacement = extractSdk($archive, "$work/extracted");
         validateSdk($replacement, $name);
-        if (is_dir("$root/studio")) {
+        if (is_dir("$replacement/studio")) {
+            ensure(trim(file_get_contents("$replacement/studio/studio-version")) === $name, 'Studio version mismatch');
+            foreach (['start.php', 'mcp.php', 'public/index.php', 'vendor/autoload.php', 'public/build/app.js', 'public/build/app.css'] as $file) {
+                ensure(is_file("$replacement/studio/$file"), "Incomplete Studio: missing $file");
+            }
+        } elseif (is_dir("$root/studio")) {
             installStudio($replacement, $url, $work, $name);
         }
         file_put_contents("$replacement/release-index-url", "$base\n");

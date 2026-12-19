@@ -43,6 +43,13 @@ composer global require surfacephp/surface
 On Windows, open a new terminal. Run `surface --version` to verify the
 installation. See the [installation guide](https://surfacephp.com/wiki/Getting-Started#install-the-cli).
 
+## Surface Studio
+
+Run `surface studio` to open the local dashboard at `http://127.0.0.1:8731/`.
+Studio comes with the desktop SDK and works offline. Use `--no-open` to
+skip browser launch. Stop Studio before running `surface upgrade` to update
+both together. `surface upgrade --rollback` restores the previous SDK and Studio.
+
 ## Mobile plugins
 
 Install plugins with Composer. Check native dependencies and required settings

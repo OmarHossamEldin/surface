@@ -2,7 +2,7 @@
 set -euo pipefail
 
 source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/.."
-if [[ "${1:-}" == studio && -d "$source_dir/.git" && -z "${SURFACE_INSTALL_DIR:-}" ]]; then
+if [[ "${1:-}" == studio && -e "$source_dir/.git" && -f "$source_dir/apps/studio/start.php" && -z "${SURFACE_INSTALL_DIR:-}" ]]; then
     shift
     exec php "$source_dir/scripts/studio.php" "$@"
 fi

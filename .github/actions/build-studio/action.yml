@@ -1,0 +1,39 @@
+name: Prepare Surface Studio
+description: Build the pinned public Studio source for a self-contained desktop SDK
+runs:
+  using: composite
+  steps:
+    - name: Fetch Studio without private credentials
+      id: source
+      shell: bash
+      run: |
+        set -euo pipefail
+        revision="$(tr -d '\r\n' < scripts/studio-revision)"
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+        archive="$(mktemp)"
+        trap 'rm -f "$archive"' EXIT
+        status="$(curl -sS --proto '=https' --retry 2 -w '%{http_code}' \
+          "https://codeload.github.com/SurfacePHP/studio/tar.gz/$revision" -o "$archive")"
+        if [[ "$status" == 404 && "$GITHUB_REF_TYPE" != tag ]]; then
+          echo "::warning::Studio is private or the pin is unavailable. SDK smoke tests only; release assembly will reject this ZIP."
+          echo 'SURFACE_PACKAGE_MODE=--sdk-only' >> "$GITHUB_ENV"
+          exit 0
+        fi
+        [[ "$status" == 200 ]] || { echo "Cannot fetch Studio ($status)"; exit 1; }
+        mkdir -p apps
+        mkdir apps/studio
+        tar -xzf "$archive" --strip-components=1 -C apps/studio
+        echo 'ready=true' >> "$GITHUB_OUTPUT"
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      if: steps.source.outputs.ready == 'true'
+      with:
+        bun-version: 1.5.0
+    - name: Build Studio
+      if: steps.source.outputs.ready == 'true'
+      shell: bash
+      working-directory: apps/studio
+      run: |
+        composer install --no-dev --no-plugins --no-scripts --no-interaction --no-progress
+        bun install --frozen-lockfile
+        bun run verify
+        echo 'SURFACE_PACKAGE_MODE=--with-studio' >> "$GITHUB_ENV"

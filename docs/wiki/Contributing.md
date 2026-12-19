@@ -82,15 +82,13 @@ contains the version and SHA-256 checksum. The updater reads the index from
 GitHub's latest release. Use `SURFACE_RELEASE_INDEX` to test a local index
 before publishing.
 
-Studio is a separate private repository. Public SDK builds must use a clean
-output directory and omit `--with-studio`.
-
-For private integration testing, clone Studio into `apps/studio`, run
-`composer install --no-dev`, `bun install --frozen-lockfile` and `bun run verify`
-there. Use Bun 1.5 or newer. Append `--with-studio` to the packaging and
-assembly commands, then keep both ZIPs next to the release index.
-`surface studio` verifies the companion archive on first use. Close Studio
-before `surface upgrade` or `surface upgrade --rollback`.
+Studio ships inside each desktop SDK ZIP. Clone the separate `SurfacePHP/studio`
+repository at the commit in `scripts/studio-revision` into `apps/studio`.
+Run `composer install --no-dev`, `bun install --frozen-lockfile` and
+`bun run verify` there (Bun 1.5+). Keep these builds private while Studio
+is private. Public CI uses anonymous downloads only. `--sdk-only` is for
+smoke tests; release assembly rejects ZIPs missing Studio.
+Run `surface studio` offline and close it before `surface upgrade` or rollback.
 
 For a Linux SDK with the Android template and offline packages, run
 `bash scripts/build-plugins.sh linux arm64-v8a x86_64` before staging the SDK.

@@ -101,6 +101,7 @@ jobs:
           cp "$result" artifacts/macos-result.json
           php tests/smoke.php macos
           screencapture -x artifacts/macos.png || true
+      - uses: ./.github/actions/build-studio
       - name: Package SDK
         run: |
           arch="$(uname -m)"
@@ -109,8 +110,8 @@ jobs:
             x86_64) target=macos-x64 ;;
             *) exit 1 ;;
           esac
-          php scripts/package-sdk-release.php "dist/surface-sdk-macos-$arch" "$target" artifacts/release
-          php tests/sdk-release.php "dist/surface-sdk-macos-$arch" artifacts/release
+          php scripts/package-sdk-release.php "dist/surface-sdk-macos-$arch" "$target" artifacts/release "$SURFACE_PACKAGE_MODE"
+          php tests/sdk-release.php "dist/surface-sdk-macos-$arch" artifacts/release "$SURFACE_PACKAGE_MODE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

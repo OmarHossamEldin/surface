@@ -12,35 +12,31 @@ if (is_file("$sdk/android/build-apk.sh") && is_dir("$sdk/packages/device")) {
     }
 }
 directory($out);
-$studioName = "surface-studio-$target.zip";
-$withStudio = ($argv[4] ?? null) === '--with-studio';
+$mode = $argv[4] ?? '';
+ensure(in_array($mode, ['', '--with-studio', '--sdk-only'], true), 'Unknown SDK packaging option');
+$withStudio = $mode !== '--sdk-only';
+ensure(!glob("$out/surface-studio-*.zip"), 'Use a clean release directory without old companion ZIPs');
 if ($withStudio) {
     $studio = ROOT . '/apps/studio';
-    $bundle = new ZipArchive();
-    ensure($bundle->open("$out/$studioName", ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 'Cannot create Studio archive');
-    foreach (['vendor/autoload.php', 'public/build/app.js', 'public/build/app.css'] as $required) {
-        ensure(is_file("$studio/$required"), 'Build apps/studio before packaging the SDK');
+    foreach (['vendor/autoload.php', 'public/build/app.js', 'public/build/app.css', 'start.php', 'mcp.php'] as $required) {
+        ensure(is_file("$studio/$required"), 'Build apps/studio first. --sdk-only is for SDK smoke tests only.');
     }
-    foreach (['config', 'public', 'src', 'templates', 'vendor'] as $folder) {
-        foreach (filesIn("$studio/$folder") as $entry => $path) {
-            ensure($bundle->addFile($path, "$folder/$entry"), "Cannot add $entry");
-        }
-    }
-    foreach (['composer.json', 'start.php', 'mcp.php', 'LICENSE'] as $entry) {
-        ensure($bundle->addFile("$studio/$entry", $entry), "Cannot add $entry");
-    }
-    $bundle->addFromString('studio-version', $version);
-    ensure($bundle->close(), 'Cannot write Studio archive');
-} else {
-    ensure(!glob("$out/surface-studio-*.zip"), 'Use a clean release folder without private Studio archives');
 }
 $name = "surface-sdk-$target.zip";
 $zip = new ZipArchive();
 ensure($zip->open("$out/$name", ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, "Cannot create $name");
 $files = iterator_to_array(filesIn(realpath($sdk)));
-ensure(!is_dir("$sdk/studio") && !isset($files['studio.sha256']), 'Package a clean SDK without installed Studio');
+ensure(!file_exists("$sdk/studio") && !isset($files['studio.sha256']), 'Package a clean SDK without installed Studio');
 if ($withStudio) {
-    $zip->addFromString('studio.sha256', hash_file('sha256', "$out/$studioName"));
+    foreach (['config', 'public', 'src', 'templates', 'vendor'] as $folder) {
+        foreach (filesIn("$studio/$folder") as $entry => $path) {
+            ensure($zip->addFile($path, "studio/$folder/$entry"), "Cannot add $entry");
+        }
+    }
+    foreach (['composer.json', 'start.php', 'mcp.php', 'LICENSE'] as $entry) {
+        ensure($zip->addFile("$studio/$entry", "studio/$entry"), "Cannot add $entry");
+    }
+    $zip->addFromString('studio/studio-version', $version);
 }
 ksort($files);
 foreach ($files as $entry => $path) {
