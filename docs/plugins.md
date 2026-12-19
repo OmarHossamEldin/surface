@@ -1,10 +1,14 @@
 # SurfacePHP plugins
 
-Official plugins are optional, MIT-licensed Composer packages. The 23 native
+Official plugins are optional, MIT-licensed Composer packages. The 24 native
 plugins ship their own platform implementations. Another 10 packages expose
 typed PHP APIs and select native NSH features at build time: `push`, `speech`,
 `photos`, `editor`, `rich-editor`, `terminal`, `charts`, `emoji-picker`,
 `math` and `syntax-highlight`. Each has a separate repository.
+
+Surface Go includes 33 of the 34 plugins. [AdMob](https://github.com/SurfacePHP/admob)
+requires an Android or iOS app build with the Google Mobile Ads SDK.
+Install it with `composer require surfacephp/admob` and follow the linked setup guide.
 
 ## Install a plugin offline
 

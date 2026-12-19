@@ -77,7 +77,7 @@ $ids = array_map(fn($line) => explode('=', $line, 2)[0], explode("\n", $apple));
 sort($ids);
 ensure($ids === array_keys($plugins), 'Apple selection mismatch');
 $manifests = glob(ROOT . '/plugins/*/composer.json');
-ensure(count($manifests) === 33 && count($required) === 33, 'Expected 33 packages');
+ensure(count($manifests) === 34 && count($required) === 33, 'Expected 34 plugins, 33 in Surface Go');
 foreach ($manifests as $file) {
     $source = dirname($file);
     $slug = basename($source);
@@ -85,12 +85,18 @@ foreach ($manifests as $file) {
     $name = "surfacephp/$slug";
     ensure(
         $package->name === $name
-        && in_array($name, $required, true)
+        && in_array($name, $required, true) === ($slug !== 'admob')
         && $package->license === 'MIT'
         && is_file("$source/LICENSE")
         && is_file("$source/README.md"),
         $slug,
     );
+    if ($slug === 'admob') {
+        copyTree("$source/android", "$project/vendor/$name/android");
+        writeJson($metadata, ['packages' => [$package]]);
+        ensure(array_keys(discover($project)) === ['admob'] && !nativeFeatures($project), $slug);
+        continue;
+    }
     foreach (['src', 'android', 'native/apple-mobile'] as $folder) {
         ensure(treeHashes("$source/$folder") == treeHashes("$go/vendor/$name/$folder"), "Stale Go copy: $slug/$folder");
     }
@@ -198,4 +204,4 @@ ensure(
     && end($calls)['arguments'] == [['limit' => 2, 'maxDimension' => 640, 'quality' => .75]],
     'Invalid dispatch',
 );
-echo "23 native plugins and 10 NSH feature packages: selection, bindings and dispatch passed\n";
+echo "34 plugins: AdMob selection and Surface Go selection, bindings and dispatch passed\n";

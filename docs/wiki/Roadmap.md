@@ -2,7 +2,7 @@
 
 ## Release scope through 1.0
 
-Freeze the official catalog at **33 packages**: 23 native plugins and 10 NSH
+Freeze the Surface Go catalog at **33 packages**: 23 native plugins and 10 NSH
 feature packages. Finish existing APIs, platform implementations, packaging,
 documentation and tests before adding more plugins. Additional packages are
 post-1.0 work. Development builds and published artifacts have different coverage.
@@ -20,7 +20,7 @@ The SDK already includes Native Mode, Web Mode, Surface Go and the official plug
 | Mobile | Android ARM64 and x86_64 APKs built; emulator UI and lifecycle tested; iOS ARM64 simulator smoke passed |
 | Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
 | Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
-| Plugins | [33 pinned packages](../plugins.md), with [platform-specific limitations](../plugin-platforms.md) |
+| Plugins | [34 pinned packages](../plugins.md), 33 in Surface Go. AdMob requires a custom mobile build. See [platform support](../plugin-platforms.md). |
 | Distribution | [Public 0.5.0 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.5.0) for Linux x64, Windows x64 and macOS ARM64 |
 | Quality | PHPUnit, NSH headless mount checks and platform smoke tests |
 
@@ -114,10 +114,10 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 
 ## 0.8.0 — Private beta
 
-[Local acceptance record and open checks for all 33 plugins](../private-beta-audit.md)
+[Local acceptance record and open checks for the 33 Surface Go plugins](../private-beta-audit.md)
 
 - [ ] Verify offline Composer installation from the same candidate ZIP on Linux, Windows and macOS.
-- [ ] Check each of the 33 packages against its documented support matrix: real result, failure, cancellation where applicable, and absence from an unselected app.
+- [ ] Check each of the 34 packages against its documented support matrix: real result, failure, cancellation where applicable, and absence from an unselected app.
 - [ ] Invite developers to install versioned SDK, Go and plugin builds without a source checkout.
 - [ ] Verify upgrade and rollback between two hosted versions on each supported desktop.
 - [ ] Run native, Web Mode and plugin acceptance scenarios against the proposed support matrix, including physical phones.
