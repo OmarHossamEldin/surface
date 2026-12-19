@@ -6,6 +6,10 @@ require __DIR__ . '/../../scripts/plugins.php';
 [, $root, $bundle, $project, $platform, $minimum, $sdk] = $argv;
 $id = getenv('SURFACE_APPLE_APP_ID') ?: 'dev.surfacephp.app';
 $label = getenv('SURFACE_APPLE_LABEL') ?: 'SurfacePHP';
+$devClient = getenv('SURFACE_DEV_CLIENT') === '1';
+if ($devClient) {
+    $label .= ' (Dev)';
+}
 ensure(
     preg_match('/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/D', $id) && trim($label) !== '',
     'Invalid Apple bundle identifier or display name',
@@ -13,7 +17,10 @@ ensure(
 $app = "$bundle/surface-app";
 stagePhpSdk($root, $app, false);
 directory("$app/app");
-if ($project !== '') {
+if ($devClient) {
+    stageDevClient($project, $app, $label);
+    $entry = 'dev.php';
+} elseif ($project !== '') {
     ensure(is_file("$project/app.php"), 'Project must contain app.php');
     copyTree($project, "$app/app/project", static function (SplFileInfo $file) use ($project): bool {
         $name = $file->getFilename();
@@ -81,9 +88,11 @@ if (str_starts_with($platform, 'iPhone')) {
             }
         }
     }
-    if (getenv('SURFACE_APPLE_GO') === '1') {
+    if ($devClient || getenv('SURFACE_APPLE_GO') === '1') {
         $info['NSLocalNetworkUsageDescription'] = 'Connect to your SurfacePHP development server over the local network.';
         $info['NSAppTransportSecurity'] = ['NSAllowsLocalNetworking' => true];
+    }
+    if (getenv('SURFACE_APPLE_GO') === '1') {
         $info['CFBundleShortVersionString'] = getenv('SURFACE_GO_VERSION');
         $info['CFBundleVersion'] = getenv('SURFACE_GO_BUILD');
         ensure($info['CFBundleShortVersionString'] && $info['CFBundleVersion'], 'Missing Go version or build');

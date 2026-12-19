@@ -12,6 +12,7 @@ final class PreviewSession
 {
     private readonly PreviewConnection $connection;
     private readonly ?string $homeId;
+    private readonly string $clientName;
     private ?string $shownFailure = null;
     /** @var array<string, true> */
     private array $windowOverrides = [];
@@ -33,8 +34,10 @@ final class PreviewSession
         string $token,
         bool $showHome,
         ?ClientInterface $http,
+        ?PreviewPlugins $plugins = null,
     ) {
-        $this->connection = new PreviewConnection($url, $token, $http);
+        $this->connection = new PreviewConnection($url, $token, $http, $plugins);
+        $this->clientName = $plugins === null ? 'Surface Go' : 'Dev Client';
         $this->homeId = $showHome ? 'surface-go-' . bin2hex(random_bytes(12)) : null;
     }
 
@@ -73,7 +76,7 @@ final class PreviewSession
             $message = new Text($this->homeId . '-error', 'Reconnecting... ' . $error, class: 'p-4 text-destructive');
             return $this->wrap(json_encode([
                 'version' => Protocol::SNAPSHOT,
-                'window' => ['title' => 'Surface Go', 'width' => 420, 'height' => 800],
+                'window' => ['title' => $this->clientName, 'width' => 420, 'height' => 800],
                 'root' => NodeSnapshot::serialize($message, $nodes),
             ], JSON_THROW_ON_ERROR));
         }
@@ -105,7 +108,7 @@ final class PreviewSession
         $home = new Row(
             $id . '-toolbar',
             [
-                new Text($id . '-label', 'Surface Go', class: 'flex-1 font-semibold text-sm'),
+                new Text($id . '-label', $this->clientName, class: 'flex-1 font-semibold text-sm'),
                 new Button(
                     $id,
                     'Home',

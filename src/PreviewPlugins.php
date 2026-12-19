@@ -14,6 +14,34 @@ final class PreviewPlugins
     /** @var array<string, true> */
     private array $pluginRequests = [];
 
+    /** @var array<string, list<string>> */
+    private readonly array $operations;
+
+    /** @param array<string, list<string>|null>|null $installed Null selects the stock Surface Go catalog. */
+    public function __construct(?array $installed = null)
+    {
+        if ($installed === null) {
+            $this->operations = self::PLUGINS;
+            return;
+        }
+        $routes = [];
+        foreach ($installed as $id => $allowed) {
+            $routes[$id] = $allowed ?? self::PLUGINS[$id] ?? self::DEV_PLUGINS[$id] ?? [];
+        }
+        $this->operations = $routes;
+    }
+
+    private const DEV_PLUGINS = [
+        'admob' => ['initialize', 'banner', 'hideBanner', 'interstitial', 'rewarded'],
+        'firebase' => ['requestPermission', 'register', 'unregister', 'nextEvent'],
+        'in_app_purchases' => ['product', 'buy', 'restore', 'reconcile', 'finish'],
+        'media_pipeline' => ['photo', 'video'],
+        'passkeys' => ['register', 'authenticate'],
+        'share_target' => ['peek', 'remove'],
+        'social_auth' => ['google', 'apple'],
+        'stripe' => ['present'],
+    ];
+
     private const PLUGINS = [
         'device' => ['info'],
         'clipboard' => ['readText', 'writeText'],
@@ -107,10 +135,19 @@ final class PreviewPlugins
             $plugin = $call->arguments[0];
             $operation = $call->arguments[1];
             $payload = $call->arguments[2];
-            if (!in_array($operation, self::PLUGINS[$plugin] ?? [], strict: true)) {
+            if ($operation === 'poll' || !in_array($operation, $this->operations[$plugin] ?? [], strict: true)) {
                 throw new InvalidArgumentException(
-                    "Surface Go does not support {$plugin}.{$operation}. Update the client or build a client with this plugin.",
+                    "This preview client does not support {$plugin}.{$operation}. Check the installed plugins and rebuild the client.",
                 );
+            }
+            if (
+                $plugin === 'stripe'
+                && (
+                    !is_string($payload->publishableKey ?? null)
+                    || !str_starts_with($payload->publishableKey, 'pk_test_')
+                )
+            ) {
+                throw new InvalidArgumentException('Stripe preview requires a test publishable key.');
             }
             Native::request($plugin, $operation, Json::items(get_object_vars($payload)))->then(
                 static fn(array|\stdClass|string|int|float|bool|null $value) => $complete($value, error: null),

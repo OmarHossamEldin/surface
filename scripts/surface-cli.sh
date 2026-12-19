@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export -n SURFACE_ANDROID_STORE_PASSWORD SURFACE_ANDROID_KEY_PASSWORD
+unset SURFACE_DEV_CLIENT
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fail() {
@@ -18,6 +19,7 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     format=bundle
     format_set=0
     release=0
+    dev_client=0
     native_flags=()
     disable_gpu=0
     without_webview=0
@@ -25,6 +27,11 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     positional=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --dev)
+                [[ "$command_name" == build && "$dev_client" == 0 ]] || fail "--dev requires a mobile build"
+                dev_client=1
+                shift
+                ;;
             --release)
                 [[ "$command_name" == build && "$release" == 0 ]] || fail "--release requires an Android build"
                 release=1
@@ -80,6 +87,12 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             *) positional+=("$1"); shift ;;
         esac
     done
+    if [[ "$dev_client" == 1 ]]; then
+        if [[ "$platform_set" == 0 ]]; then platform=android; fi
+        [[ "$platform" == android && "$release" == 0 && "${SURFACE_ANDROID_UNSIGNED:-0}" != 1 ]] ||
+            fail "--dev requires a non-release Android APK"
+        export SURFACE_DEV_CLIENT=1
+    fi
     if [[ "$command_name" == check && ( "$platform" == android || "$platform" == ios ) ]]; then
         [[ -z "$serial" && "$format_set" == 0 && ${#positional[@]} -le 1 ]] || fail "Usage: surface check [project] --platform $platform"
         export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -214,6 +227,7 @@ usage() {
     Linux: --format bundle|appimage|pacman|deb|rpm|flatpak
            --release creates a detached GPG .sig for a package (SURFACE_LINUX_GPG_KEY)
     Android: --release [--format aab|apk]  Sign with your upload key (default: AAB)
+    Android: --dev                         Build a project-specific preview client (debug APK)
     Linux: --without-webview               Omit WebKitGTK for native-only apps
     Linux run/build: --disable-gpu         Use software rendering for Native apps
     Package metadata: SURFACE_APP_ID, SURFACE_APP_VERSION, SURFACE_APP_LABEL
@@ -224,8 +238,8 @@ usage() {
   surface --nsh-api                        Inspect the native NSH API catalog
   surface update [version] [--check|--rollback]
                                            Update SDK or restore previous version
-  surface go [project] [--host IP] [--port PORT]
-                                           Start a Surface Go preview server
+  surface dev [project] [--host IP] [--port PORT]
+                                           Start the Dev Client / Surface Go server (alias: go)
 EOF
 }
 
@@ -242,7 +256,7 @@ case "${1:-help}" in
         shift
         exec "$root/php.bin" "$root/update-sdk.php" --sdk "$root" "$@"
         ;;
-    go)
+    go|dev)
         shift
         exec "$root/php.bin" "$root/preview-server.php" "$@"
         ;;
@@ -421,6 +435,11 @@ case "${1:-help}" in
         [[ $# -ge 2 && $# -le 3 ]] || fail "Usage: surface build-android <project> [output]"
         project="$(project_path "$2")"
         output="${3:-${project}.${format:-apk}}"
+        if [[ "${dev_client:-0}" == 1 ]]; then
+            [[ -f "$project/app.php" && ! -f "$project/surface.web.json" ]] || fail "--dev requires a native project"
+            output="${3:-$project.dev.apk}"
+            [[ "$output" == *.apk ]] || fail "--dev requires an APK output"
+        fi
         if [[ "${release:-0}" == 1 ]]; then
             source "$root/android-release.sh"
             exit 0
@@ -435,12 +454,18 @@ case "${1:-help}" in
             exec bash "$source_root/platform/android/web/build-apk.sh" "$source" "$output"
         fi
         if [[ -f "$root/android/build-apk.sh" && "${SURFACE_ANDROID_FORCE_SOURCE:-0}" != 1 ]]; then
+            if [[ "${dev_client:-0}" == 1 ]]; then
+                grep -q 'stageDevClient(' "$root/android/prepare-app.php" || fail "Update the Android SDK template for --dev"
+            fi
             exec env SURFACE_ANDROID_PROJECT="$project" SURFACE_ANDROID_OUTPUT="$output" \
                 bash "$root/android/build-apk.sh"
         fi
         source="${SURFACE_SOURCE_ROOT:-$root/../..}"
         [[ -f "$source/platform/android/build-apk.sh" ]] \
             || fail "Set SURFACE_SOURCE_ROOT to the SurfacePHP source checkout with the Android build toolchain"
+        if [[ "${dev_client:-0}" == 1 ]]; then
+            grep -q 'stageDevClient(' "$source/platform/android/prepare-app.php" || fail "Update SURFACE_SOURCE_ROOT for --dev"
+        fi
         if [[ -z "${SURFACE_PLUGIN_CACHE:-}" && -d "$root/plugins/android" ]]; then
             export SURFACE_PLUGIN_SDK_CACHE="$root/plugins"
         fi

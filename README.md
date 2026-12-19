@@ -80,6 +80,9 @@ For devices see [signing and targets](platform/apple/README.md).
 
 [Download Android APK](https://github.com/SurfacePHP/go/releases) · [Pair your device](docs/wiki/Surface-Go.md)
 
+Need your own application ID or native dependencies? [Build a Dev Client](docs/dev-client.md)
+with `surface build --dev`, then run `surface dev` for live PHP changes.
+
 ![Preview native PHP apps on Android with live reload](resources/branding/preview.png)
 
 ## Sponsors

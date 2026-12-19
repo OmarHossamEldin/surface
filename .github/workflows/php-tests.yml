@@ -23,6 +23,7 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer install --no-interaction --prefer-dist
+      - run: php tests/dev-client.php
       - run: composer check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

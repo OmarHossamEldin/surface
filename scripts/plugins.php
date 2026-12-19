@@ -237,6 +237,44 @@ function discover(string $project): array
     return $plugins;
 }
 
+/** Stage only the pairing launcher. The developer's PHP project runs on the host. */
+function stageDevClient(string $project, string $app, string $label): void
+{
+    ensure($project !== '' && is_file("$project/app.php") && !is_file("$project/surface.web.json"),
+        'Dev Client requires a native app.php project');
+    ensure(getenv('SURFACE_ANDROID_UNSIGNED') !== '1' && getenv('SURFACE_APPLE_RELEASE') !== '1',
+        'A Dev Client cannot be packaged for release');
+    ensure(is_file("$app/src/DevClient.php"), 'Update the SDK to build a Dev Client');
+    $plugins = [];
+    foreach (installedPackages($project) as $package) {
+        $id = $package->extra->surfacephp->plugin ?? null;
+        if ($id === null) {
+            continue;
+        }
+        ensure(is_string($id) && preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $id), 'Invalid Dev Client plugin ID');
+        $plugins[$id] = null;
+    }
+    $manifest = is_file("$project/composer.json") ? readJson("$project/composer.json") : new stdClass();
+    $custom = $manifest->extra->surfacephp->devClient ?? new stdClass();
+    ensure(is_object($custom), 'Expected an object at extra.surfacephp.devClient');
+    foreach ($custom as $id => $operations) {
+        ensure(array_key_exists($id, $plugins), "Dev Client plugin '$id' is not installed");
+        ensure(is_array($operations) && array_is_list($operations) && array_all($operations, static fn($op) =>
+            is_string($op) && $op !== 'poll' && preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $op)),
+            "Invalid Dev Client operations for '$id'");
+        $plugins[$id] = $operations;
+    }
+    ksort($plugins);
+    $arguments = var_export($label, true) . ', ' . var_export($plugins, true);
+    directory("$app/app");
+    file_put_contents("$app/app/dev.php", "<?php\nrequire getenv('SURFACE_AUTOLOAD');\n"
+        . "\\Surface\\DevClient::run($arguments);\n");
+    echo "Dev Client: " . (implode(', ', array_keys($plugins)) ?: 'no native plugins') . PHP_EOL;
+    if (!array_key_exists('qr_scanner', $plugins)) {
+        echo "Manual pairing enabled. Install surfacephp/qr-scanner for QR pairing.\n";
+    }
+}
+
 function stagePlugins(string $project, string $platform, string $destination, string $fallback): void
 {
     ensure(

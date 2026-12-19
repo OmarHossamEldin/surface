@@ -56,11 +56,15 @@ function stageZxing(string $stage): void
 
 $appId = getenv('SURFACE_ANDROID_APP_ID') === false ? 'dev.surfacephp.app' : getenv('SURFACE_ANDROID_APP_ID');
 $label = getenv('SURFACE_ANDROID_LABEL') === false ? 'SurfacePHP' : getenv('SURFACE_ANDROID_LABEL');
+ensure(trim($label) !== '', 'Android application label must not be empty');
+$devClient = getenv('SURFACE_DEV_CLIENT') === '1';
+if ($devClient) {
+    $label .= ' (Dev)';
+}
 ensure(
     (bool) preg_match('/^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/D', $appId),
     "Invalid Android application ID: $appId",
 );
-ensure(trim($label) !== '', 'Android application label must not be empty');
 $xml = new DOMDocument();
 $xml->load($argv[4] ?? "$root/platform/android/AndroidManifest.xml");
 $manifest = $xml->documentElement;
@@ -186,7 +190,10 @@ $xml->save("$stage/AndroidManifest.xml");
 
 $app = "$stage/assets/surface-app";
 stagePhpSdk($root, $app, $prebuilt);
-if ($project !== '') {
+if ($devClient) {
+    stageDevClient($project, $app, $label);
+    $entry = 'dev.php';
+} elseif ($project !== '') {
     copyTree($project, "$app/app/project", static function (SplFileInfo $file) use ($project, $buildInputs): bool {
         $name = $file->getFilename();
         return (

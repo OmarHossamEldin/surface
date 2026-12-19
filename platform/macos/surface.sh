@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset SURFACE_DEV_CLIENT
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 php="$root/Surface.app/Contents/MacOS/php"
 if [[ "${1:-}" == check || "${1:-}" == build ]]; then
@@ -7,19 +8,29 @@ if [[ "${1:-}" == check || "${1:-}" == build ]]; then
     shift
     platform=macos
     release=0
+    dev_client=0
+    platform_set=0
     paths=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --dev)
+                [[ "$command" == build && "$dev_client" == 0 ]] || { echo "Expected build --dev" >&2; exit 2; }
+                dev_client=1 ;;
             --release)
                 [[ "$command" == build && "$release" == 0 ]] || { echo "Expected build --release" >&2; exit 2; }
                 release=1 ;;
-            --platform) platform="${2:?Specify a platform}"; shift ;;
-            --platform=*) platform="${1#*=}" ;;
+            --platform) platform="${2:?Specify a platform}"; platform_set=1; shift ;;
+            --platform=*) platform="${1#*=}"; platform_set=1 ;;
             --*) echo "Unknown option: $1" >&2; exit 2 ;;
             *) paths+=("$1") ;;
         esac
         shift
     done
+    if [[ "$dev_client" == 1 ]]; then
+        if [[ "$platform_set" == 0 ]]; then platform=ios; fi
+        [[ "$platform" == ios && "$release" == 0 ]] || { echo "--dev requires a non-release iOS build" >&2; exit 2; }
+        export SURFACE_DEV_CLIENT=1
+    fi
     if [[ "$release" == 1 ]]; then
         export SURFACE_APPLE_RELEASE=1
         : "${SURFACE_APP_VERSION:?Set SURFACE_APP_VERSION}"
@@ -89,7 +100,7 @@ case "${1:-help}" in
         shift
         exec "$php" "$root/update-sdk.php" --sdk "$root" "$@"
         ;;
-    go)
+    go|dev)
         shift
         exec "$php" "$root/preview-server.php" "$@"
         ;;
@@ -98,5 +109,5 @@ case "${1:-help}" in
         [[ $# -eq 1 ]] || exit 2
         exec "$root/Surface.app/Contents/MacOS/surface.bin" "$1"
         ;;
-    *) echo "Usage: surface {new|run|check|build} [project] [output.app]; check --platform android|ios; build --platform ios; run --no-reload disables live reload" ;;
+    *) echo "Usage: surface {new|run|check|build|go|dev} [project] [output.app]; check --platform android|ios; build --platform ios [--dev]; run --no-reload disables live reload" ;;
 esac
