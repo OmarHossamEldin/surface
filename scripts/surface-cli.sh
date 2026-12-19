@@ -80,7 +80,6 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             *) positional+=("$1"); shift ;;
         esac
     done
-    [[ "$release" == 0 || "$platform" == android ]] || fail "--release requires --platform android"
     if [[ "$command_name" == check && ( "$platform" == android || "$platform" == ios ) ]]; then
         [[ -z "$serial" && "$format_set" == 0 && ${#positional[@]} -le 1 ]] || fail "Usage: surface check [project] --platform $platform"
         export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -88,6 +87,15 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     fi
     case "$platform" in
         linux|desktop)
+            if [[ "$release" == 1 ]]; then
+                [[ "$format" != bundle ]] || fail "Linux --release requires --format appimage, flatpak, pacman, deb or rpm"
+                command -v gpg >/dev/null || fail "Linux signing requires GnuPG"
+                key="${SURFACE_LINUX_GPG_KEY:-}"
+                [[ "$key" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]] ||
+                    fail "Set SURFACE_LINUX_GPG_KEY to a full signing key fingerprint"
+                gpg --no-options --batch --list-secret-keys "$key" >/dev/null ||
+                    fail "Signing key unavailable: $key"
+            fi
             [[ -z "$serial" ]] || fail "--device is only supported for Android run"
             if [[ "$format_set" == 1 && "$command_name" != build ]]; then
                 fail "--format is only supported for Linux build"
@@ -204,6 +212,7 @@ usage() {
   surface build [project] [output] [--platform linux|android]
                                            Build a Linux bundle or Android APK
     Linux: --format bundle|appimage|pacman|deb|rpm|flatpak
+           --release creates a detached GPG .sig for a package (SURFACE_LINUX_GPG_KEY)
     Android: --release [--format aab|apk]  Sign with your upload key (default: AAB)
     Linux: --without-webview               Omit WebKitGTK for native-only apps
     Linux run/build: --disable-gpu         Use software rendering for Native apps
@@ -459,11 +468,28 @@ case "${1:-help}" in
         [[ -f "$package_root/$packager/package.sh" ]] || fail "Packager unavailable for $format"
         staging="$(mktemp -d)"
         trap 'rm -rf -- "$staging"' EXIT
+        if [[ "${release:-0}" == 1 ]]; then
+            destination="$output"
+            [[ ! -e "$destination.sig" && ! -L "$destination.sig" ]] || fail "Signature already exists: $destination.sig"
+            output="$staging/release.$suffix"
+        fi
         "$root/surface" build "$project" "$staging/bundle" "${native_flags[@]}"
         if [[ "$format" == pacman ]]; then
             bash "$package_root/$packager/package.sh" "$staging/bundle" "$output" "$app_id" "$version" "$label"
         else
             bash "$package_root/$packager/package.sh" "$format" "$staging/bundle" "$output" "$app_id" "$version" "$label"
+        fi
+        if [[ "${release:-0}" == 1 ]]; then
+            gpg --no-options --local-user "$key" --detach-sign --output "$output.sig" -- "$output"
+            gpg --no-options --batch --verify "$output.sig" "$output"
+            mkdir -p -- "$(dirname -- "$destination")"
+            mv -nT -- "$output.sig" "$destination.sig"
+            [[ ! -e "$output.sig" ]] || fail "Signature already exists: $destination.sig"
+            if ! mv -nT -- "$output" "$destination" || [[ -e "$output" ]]; then
+                rm -f -- "$destination.sig"
+                fail "Cannot publish package: $destination"
+            fi
+            echo "Signed package: $destination ($destination.sig)"
         fi
         ;;
     run-android)
