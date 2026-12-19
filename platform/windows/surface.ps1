@@ -71,6 +71,8 @@ if ($Command -eq 'build') {
     if ($Release) {
         $thumb = $env:SURFACE_WINDOWS_CERT_THUMBPRINT
         if ($thumb -notmatch '^[0-9a-f]{40}$') { throw 'Set SURFACE_WINDOWS_CERT_THUMBPRINT to a code signing certificate thumbprint.' }
+        # -NoProfile sessions do not autoload the Cert: provider on path lookup.
+        Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1" -ErrorAction Stop
         $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$thumb"
         if (-not $cert.HasPrivateKey) { throw 'The signing certificate has no private key.' }
     }
