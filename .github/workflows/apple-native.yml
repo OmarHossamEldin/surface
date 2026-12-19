@@ -30,6 +30,7 @@ on:
       - 'templates/**'
       - 'tests/runtime/**'
       - 'tests/sdk-release.php'
+      - 'tests/apple-release.sh'
       - '.github/workflows/apple-native.yml'
       - '.github/actions/native-cache/**'
 
@@ -77,6 +78,8 @@ jobs:
         run: bash platform/macos/build-plugins.sh
       - name: Build SDK
         run: bash platform/macos/build-sdk.sh
+      - name: Verify Apple signing requirements and ad hoc macOS packaging
+        run: bash tests/apple-release.sh "dist/surface-sdk-macos-$(uname -m)" smoke
       - name: Stage offline packages
         if: inputs.private_plugins
         run: |
@@ -181,6 +184,15 @@ jobs:
           export SURFACE_APPLE_APP_ID=dev.surfacephp.smoke SURFACE_IOS_TARGET="$APPLE_TARGET"
           export CARGO_TARGET_DIR="$PWD/target/apple"
           bash "$sdk/surface" build tests/runtime/apple --platform ios
+      - name: Verify iOS archive layout and reject simulator signatures for distribution
+        run: |
+          bundle="$(find "dist/apple/$APPLE_TARGET" -name SurfacePHP.app -type d -print -quit)"
+          if bash platform/apple/verify-device.sh "$bundle"; then exit 1; fi
+          bash platform/apple/archive-ipa.sh "$bundle" "$RUNNER_TEMP/layout.ipa"
+          ditto -x -k "$RUNNER_TEMP/layout.ipa" "$RUNNER_TEMP/layout"
+          app="$RUNNER_TEMP/layout/Payload/SurfacePHP.app"
+          test -x "$app/surface"
+          codesign --verify --strict --deep "$app"
       - name: Launch iOS simulator application
         run: |
           set -euo pipefail

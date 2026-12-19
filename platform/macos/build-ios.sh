@@ -11,8 +11,12 @@ if [[ "${SURFACE_APPLE_RELEASE:-0}" == 1 ]]; then
     : "${APPLE_ENTITLEMENTS:?Set APPLE_ENTITLEMENTS}"
     [[ "$APPLE_SIGN_IDENTITY" != - && -f "$APPLE_PROVISIONING_PROFILE" && -f "$APPLE_ENTITLEMENTS" ]] ||
         { echo "Expected device signing identity, provisioning profile and entitlements" >&2; exit 1; }
-    export APPLE_PROVISIONING_PROFILE="$(realpath "$APPLE_PROVISIONING_PROFILE")"
-    export APPLE_ENTITLEMENTS="$(realpath "$APPLE_ENTITLEMENTS")"
+    APPLE_PROVISIONING_PROFILE="$(realpath "$APPLE_PROVISIONING_PROFILE")"
+    APPLE_ENTITLEMENTS="$(realpath "$APPLE_ENTITLEMENTS")"
+    export APPLE_PROVISIONING_PROFILE APPLE_ENTITLEMENTS
+    [[ "$APPLE_PROVISIONING_PROFILE" != "$project/"* ]] ||
+        { echo 'Keep the provisioning profile outside the project' >&2; exit 1; }
+    /usr/bin/plutil -lint "$APPLE_ENTITLEMENTS"
 fi
 case "$target" in
     aarch64-apple-ios-sim|aarch64-apple-ios|x86_64-apple-ios) ;;

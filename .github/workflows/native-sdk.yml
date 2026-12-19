@@ -119,7 +119,7 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libclang-dev lld build-essential pkg-config \
+          sudo apt-get install -y gnupg clang libclang-dev lld build-essential pkg-config \
             autoconf bison re2c libxml2-dev libsqlite3-dev libssl-dev libcurl4-openssl-dev \
             libsodium-dev libzip-dev libonig-dev libicu-dev zlib1g-dev libsecret-1-dev \
             libgtk-4-dev libwebkitgtk-6.0-dev libasound2-dev libgstreamer1.0-dev \
@@ -164,6 +164,7 @@ jobs:
       - name: Test CLI and updater
         run: |
           SURFACE_TEST_CORE=1 bash tests/cli.sh dist/surface-sdk-release/surface
+          bash tests/linux-release.sh dist/surface-sdk-release/surface deb
           php tests/preview-protocol.php dist/surface-sdk-release/surface
           php tests/update-sdk.php
       - name: Test native runtime in Xvfb
@@ -271,6 +272,8 @@ jobs:
           $sdk = "$PWD/dist/surface-sdk-windows-x64-release"
           & "$sdk/surface.cmd" check templates
           if ($LASTEXITCODE -ne 0) { throw 'Native CLI check failed' }
+      - name: Verify Authenticode with an ephemeral certificate
+        run: ./tests/windows-release.ps1 dist/surface-sdk-windows-x64-release
       - name: Package SDK and verify ZIP update and rollback
         run: |
           php scripts/package-sdk-release.php dist/surface-sdk-windows-x64-release windows-x64 artifacts/release

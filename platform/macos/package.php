@@ -81,6 +81,9 @@ try {
     }
     run([...$sign, $build]);
     run(['codesign', '--verify', '--deep', '--strict', $build]);
+    if ($release) {
+        run(['codesign', '--verify', '-R=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists', $build]);
+    }
     rename($build, $output);
     echo "$output\n";
 } finally {

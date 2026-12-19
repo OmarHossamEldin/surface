@@ -39,6 +39,8 @@ SURFACE_ANDROID_UNSIGNED=1 SURFACE_PROFILE=release "$root/surface" build "$proje
 "$tools/aapt" dump badging "$work/input.apk" > "$work/badging"
 grep -qx "targetSdkVersion:'36'" "$work/badging" || fail "Release requires Android target SDK 36"
 grep -q "^package: .*versionCode='$SURFACE_ANDROID_VERSION_CODE' " "$work/badging" || fail "Incorrect version code"
+grep '^package: ' "$work/badging" | grep -F " versionName='$SURFACE_ANDROID_VERSION_NAME'" >/dev/null ||
+    fail "Incorrect version name"
 if grep -q '^application-debuggable' "$work/badging"; then fail "Refusing to sign a debuggable app"; fi
 sign() {
     SURFACE_ANDROID_STORE_PASSWORD="$SURFACE_ANDROID_STORE_PASSWORD" \
@@ -58,7 +60,9 @@ else
     java -jar "$work/tool.jar" build-bundle --modules="$work/base.zip" --output="$work/unsigned.aab"
     sign jarsigner -keystore "$keystore" -storepass:env SURFACE_ANDROID_STORE_PASSWORD \
         -keypass:env SURFACE_ANDROID_KEY_PASSWORD -signedjar "$work/app.aab" "$work/unsigned.aab" "$alias_name"
-    jarsigner -verify "$work/app.aab"
+    sign jarsigner -verify -strict -keystore "$keystore" -storepass:env SURFACE_ANDROID_STORE_PASSWORD \
+        "$work/app.aab" "$alias_name" > "$work/verification.log" ||
+        { tail -20 "$work/verification.log" >&2; fail "Invalid JAR signature"; }
     java -jar "$work/tool.jar" validate --bundle="$work/app.aab" > "$work/validation.log" ||
         { tail -20 "$work/validation.log" >&2; fail "Invalid Android App Bundle"; }
 fi

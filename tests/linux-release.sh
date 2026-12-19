@@ -6,8 +6,14 @@ export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME" "$work/demo"
 trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$work"' EXIT
 echo '<?php' > "$work/demo/app.php"
-out="$work/my app.pkg.tar.zst"
-build=("$cli" build "$work/demo" "$out" --platform linux --format pacman --release)
+format="${2:-pacman}"
+case "$format" in
+    deb) suffix=deb ;;
+    pacman) suffix=pkg.tar.zst ;;
+    *) exit 2 ;;
+esac
+out="$work/my app.$suffix"
+build=("$cli" build "$work/demo" "$out" --platform linux --format "$format" --release)
 unset SURFACE_LINUX_GPG_KEY
 if "${build[@]}"; then exit 1; fi
 gpg --batch --passphrase '' --quick-generate-key 'Surface Test <test@example.invalid>' ed25519 sign 1d
