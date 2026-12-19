@@ -98,9 +98,13 @@ fn source(value: &Value) -> Result<e::SoundSource, String> {
 
 #[test]
 fn sound_source_decodes_php_bytes() {
-    let expected = e::SoundSource::from(vec![0u8, 255]);
-    assert_eq!(source(&json!({"base64":"AP8="})).unwrap(), expected);
-    assert_eq!(source(&json!([0, 255])).unwrap(), expected);
+    for input in [json!({"base64":"AP8="}), json!([0, 255])] {
+        let e::SoundSource::Bytes(data) = source(&input).unwrap() else {
+            panic!("expected sound bytes for {input}");
+        };
+        // NSH compares ImageData by allocation identity.
+        assert_eq!(data.bytes(), &[0, 255]);
+    }
     assert!(source(&json!([256])).is_err());
     assert!(source(&json!({"base64":"!"})).is_err());
     assert_eq!(
