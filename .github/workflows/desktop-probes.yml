@@ -2,6 +2,7 @@ name: Desktop plugin probes
 on:
   push:
     branches: [ci/desktop-probes]
+    paths: ['tests/desktop-*', '.github/workflows/desktop-probes.yml']
   workflow_dispatch:
 permissions:
   contents: read

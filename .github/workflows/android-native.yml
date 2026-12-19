@@ -23,6 +23,10 @@ on:
       - '.github/actions/native-cache/**'
   workflow_dispatch:
     inputs:
+      plugin_checks:
+        description: Run hardware plugin checks on an isolated emulator
+        type: boolean
+        default: false
       surface_go:
         description: Build and test Surface Go
         type: boolean
@@ -55,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: ${{ inputs.surface_go && 'recursive' || 'false' }}
+          submodules: ${{ (inputs.surface_go || inputs.plugin_checks) && 'recursive' || 'false' }}
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -83,9 +87,20 @@ jobs:
             .surface/android/php-8.5.12/*/install
             .surface/android/php-8.5.12/*/source.*/LICENSE
       - name: Build counter APK
+        if: ${{ !inputs.plugin_checks }}
         env:
           SURFACE_FULL_RUNTIME: ${{ inputs.template && '1' || '0' }}
         run: bash platform/android/build-apk.sh
+      - name: Build hardware plugin probe
+        if: inputs.plugin_checks
+        env:
+          SURFACE_ANDROID_PROJECT: ${{ github.workspace }}/tests/runtime/android-checks
+          SURFACE_ANDROID_APP_ID: dev.surfacephp.checks
+          SURFACE_ANDROID_LABEL: Surface Checks
+          SURFACE_ANDROID_OUTPUT: ${{ github.workspace }}/dist/surface-checks.apk
+        run: |
+          composer install --no-dev --no-interaction --working-dir=tests/runtime/android-checks
+          bash platform/android/build-apk.sh
       - name: Export dual-ABI Android SDK
         if: inputs.template
         run: |
@@ -120,6 +135,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          submodules: ${{ inputs.plugin_checks && 'recursive' || 'false' }}
           persist-credentials: false
       - name: Verify reused APK build provenance
         if: inputs.apk_run_id
@@ -175,9 +191,16 @@ jobs:
           bash tests/setup-android-emulator.sh
           df -h "$PWD"
       - name: Test Android lifecycle and optional Go pairing on one emulator
+        if: ${{ !inputs.plugin_checks }}
         env:
           SURFACE_GO_TEST_APK: ${{ inputs.surface_go && 'dist/surface-go.apk' || '' }}
         run: bash tests/run-android-emulator.sh counter dist/surface-android.apk
+      - name: Verify plugin operations on emulator
+        if: inputs.plugin_checks
+        run: |
+          sudo apt-get install -y tesseract-ocr-rus
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          bash tests/run-android-emulator.sh checks dist/surface-checks.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -185,5 +208,6 @@ jobs:
           include-hidden-files: true
           path: |
             .surface/android/gui-test/
+            .surface/android/checks-test/
             .surface/android/go-api-test/
             .surface/android/emulator.log
