@@ -21,8 +21,8 @@ The SDK already includes Native Mode, Web Mode, Surface Go and the official plug
 | Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
 | Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
 | Plugins | [33 pinned packages](../plugins.md), with [platform-specific limitations](../plugin-platforms.md) |
-| Distribution | [Public 0.3.1 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.3.1) for Linux x64, Windows x64 and macOS ARM64 |
-| Quality | 42 PHPUnit tests; NSH headless mount checks for 118 components |
+| Distribution | [Public 0.5.0 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.5.0) for Linux x64, Windows x64 and macOS ARM64 |
+| Quality | PHPUnit, NSH headless mount checks and platform smoke tests |
 
 The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.com/SurfacePHP/go) and plugins are public and versioned independently.
 
@@ -98,6 +98,19 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 - [ ] Validate signed client distribution and preview sessions on physical devices.
 
 **Gate:** developers can use the same PHP preview workflow on supported Android and iOS devices, without rebuilding the client for ordinary PHP edits.
+
+## 0.5.0 — Published SDK
+
+- [x] Ship desktop SDKs and the Android builder, with versioned updates and rollback.
+- [x] Support Composer plugins with native dependencies and mobile preflight checks.
+
+## 0.6.0 — Native API, performance and signed builds
+
+- [x] Pin NSH 0.10.1 across runtime and backend.
+- [ ] Compare the live catalog against upstream and test dispatch, events, slots and refs.
+- [ ] Exercise signed APK and AAB builds with the new Android runtime.
+- [ ] Verify Authenticode, Developer ID and device IPA builds on their target hosts.
+- [ ] Measure startup memory, idle CPU and update latency on the same application.
 
 ## 0.8.0 — Private beta
 

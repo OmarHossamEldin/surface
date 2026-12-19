@@ -800,7 +800,7 @@ pub fn component_catalog() -> serde_json::Value {
                 "name": name,
                 "kind": "core-primitive",
                 "props": primitive_props(name).iter().chain(if name == "List" { &["testID"][..] } else { COMMON_PRIMITIVE_PROPS }).map(|name| serde_json::json!({"name": name, "kind": "value", "optional": true})).collect::<Vec<_>>(),
-                "slots": if name == "List" { vec!["header", "footer", "empty"] } else { vec![] },
+                "slots": slot_names(name),
                 "events": primitive_events(name),
                 "methods": [],
             }));
@@ -893,6 +893,12 @@ pub(crate) fn native_json<T: nsh_core::element::JsValue>(value: &T) -> Result<se
 
 /// Slot names for a registered component.
 fn slot_names(component: &str) -> Vec<&'static str> {
+    match component {
+        "List" => return vec!["header", "footer", "empty"],
+        "NavPage" => return vec!["headerLeft", "headerRight", "headerTitle"],
+        "View" => return vec!["dragPreview"],
+        _ => {}
+    }
     // Cache slot names once; don't construct the whole registry per render.
     static SLOTS: OnceLock<HashMap<String, Vec<&'static str>>> = OnceLock::new();
     let cache = SLOTS.get_or_init(|| {
@@ -947,23 +953,25 @@ fn primitive_events(component: &str) -> Vec<&'static str> {
     }
     let mut events = match component {
         "View" => vec!["backProgress"],
-        "Input" => vec!["change", "submit"],
+        "Input" => vec!["change", "submit", "keyPress", "selectionChange", "caretMove",
+            "compositionChange", "contentSizeChange"],
         "Scroll" => vec!["scroll"],
         "WebView" => vec!["load", "error", "message"],
         "Video" => vec!["loadStart", "load", "progress", "end", "buffer", "error"],
         "Image" => vec!["loadStart", "load", "loadEnd", "error", "progress"],
         "Native" | "GpuView" => vec!["native"],
         "Dialog" => vec!["cancel"],
-        "NavPage" => vec!["backPress", "dismiss"],
+        "NavPage" => vec!["backPress", "dismiss", "transitionStart", "transitionEnd", "gestureCancel"],
         "Window" => return vec![],
         _ => vec![],
     };
-    events.extend(["press", "pressDown", "pressUp", "focus", "blur"]);
+    events.extend(["press", "pressDown", "pressUp", "focus", "blur", "auxClick",
+        "dragEnter", "dragOver", "dragLeave", "drop"]);
     events
 }
 
 const COMMON_PRIMITIVE_PROPS: &[&str] = &["style", "testID", "disabled", "focusable", "animations",
-    "accessible", "accessibilityLabel", "accessibilityHint", "accessibilityElementsHidden",
+    "dragValue", "canDrop", "accessible", "accessibilityLabel", "accessibilityHint", "accessibilityElementsHidden",
     "accessibilityRole", "accessibilityState", "accessibilityLiveRegion", "accessibilityDescription"];
 
 #[derive(Default)]
@@ -1023,12 +1031,18 @@ fn primitive_props(component: &str) -> &'static [&'static str] {
     match component {
         "View" => &["sharedElement", "sharedBounds"],
         "Text" => &["text", "value"],
-        "Input" => &["value", "placeholder", "masked", "multiline", "readonly", "autoFocus", "selectTextOnFocus", "caret", "autoCapitalize", "autoCorrect", "autoFill", "keyboardType", "returnKeyType", "submitBehavior"],
-        "Scroll" => &["horizontal", "scrollbar", "zoom", "zoomable", "centerContent", "bouncesZoom"],
+        "Input" => &["value", "defaultValue", "maxLength", "selectedRange", "inputAccessoryViewID",
+            "placeholder", "masked", "multiline", "readonly", "autoFocus", "selectTextOnFocus",
+            "caret", "autoCapitalize", "autoCorrect", "autoFill", "keyboardType", "returnKeyType", "submitBehavior"],
+        "Scroll" => &["horizontal", "scrollbar", "zoom", "zoomable", "centerContent", "bouncesZoom", "fadingEdgeLength"],
+        "Overlay" => &["closing"],
         "Svg" | "Image" => &["src", "path"],
         "WebView" => &["url", "src", "html", "baseUrl", "javaScriptEnabled", "scrollable", "userAgent", "allowOrigin", "allowNavigation", "injectedJavaScript", "injectedJavaScriptBeforeContent", "incognito", "zoomable"],
         "Video" => &["url", "src", "poster", "paused", "muted", "volume", "rate", "repeat", "controls", "progressInterval", "audioSession"],
-        "NavPage" => &["title", "headerVisible", "headerLargeTitle", "headerTransparent", "supportedOrientations", "statusBar", "popOnBack", "popOnSwipe"],
+        "NavPage" => &["title", "animation", "headerVisible", "headerLargeTitle", "headerTransparent",
+            "headerBackgroundOnScroll", "headerShadowVisible", "headerTitleAlign", "headerBackVisible",
+            "headerBackTitle", "headerLeftSymbol", "headerRightSymbol", "headerStyle",
+            "supportedOrientations", "statusBar", "popOnBack", "popOnSwipe"],
         "Dialog" => &["open", "animation", "presentation", "closeOnEscape", "closeOnBackdropPress", "autoFocus", "supportedOrientations", "statusBar"],
         "Window" => &["title", "id", "open", "width", "height"],
         "GpuView" => &["renderer", "name", "rendererName", "props"],
@@ -1037,7 +1051,7 @@ fn primitive_props(component: &str) -> &'static [&'static str] {
         "Native" => &["name", "component"],
         "InputAccessoryView" => &["nativeId", "native_id"],
         "List" => &["estimatedItemSize", "columns", "horizontal", "inverted", "rowGap",
-            "columnGap", "contentPadding", "scrollbar", "followEnd"],
+            "columnGap", "contentPadding", "scrollbar", "followEnd", "fadingEdgeLength"],
         _ => &[],
     }
 }
@@ -1076,6 +1090,38 @@ fn apply_primitive_common<E: Element + Interactive + nsh_core::element::Accessib
     if subscribed(ctx, "press") { el = el.on_press(event("press")); }
     if subscribed(ctx, "pressDown") { el = el.on_press_down(event("pressDown")); }
     if subscribed(ctx, "pressUp") { el = el.on_press_up(event("pressUp")); }
+    if ctx.subscribed.is_some() && subscribed(ctx, "auxClick") {
+        let (sink, id) = (ctx.sink.clone(), ctx.id.clone());
+        el = el.on_aux_click(move |ev: &nsh_core::AuxClickEvent| {
+            let mut data = serde_json::json!({
+                "button": ev.button.name(), "x":ev.position.x.0, "y":ev.position.y.0,
+                "pageX":ev.page_position.x.0, "pageY":ev.page_position.y.0,
+                "ctrlKey":ev.modifiers.ctrl, "shiftKey":ev.modifiers.shift,
+                "altKey":ev.modifiers.alt, "metaKey":ev.modifiers.cmd
+            });
+            if let Some(n) = ev.button.native_button() { data["nativeButton"] = n.into(); }
+            sink(SurfaceEvent { id:id.clone(), name:"auxClick", value:Some(data) });
+        });
+    }
+    if let Some(value) = ctx.attributes.get("dragValue") {
+        let value = nsh_core::DragValue::new(value.clone());
+        el = el.drag_value(move || value.clone());
+    }
+    if let Some(allowed) = ctx.attributes.get("canDrop").and_then(|v| v.as_bool()) {
+        el = el.can_drop(nsh_core::CanDrop::new(move |_| allowed));
+    }
+    if ctx.subscribed.is_some() {
+        let drag = |name| {
+            let (sink, id) = (ctx.sink.clone(), ctx.id.clone());
+            move |ev: &nsh_core::DragEvent| sink(SurfaceEvent { id:id.clone(), name,
+                value:Some(serde_json::json!({"value":ev.value.json(), "x":ev.position.x.0,
+                    "y":ev.position.y.0, "width":ev.size.width.0, "height":ev.size.height.0})) })
+        };
+        if subscribed(ctx, "dragEnter") { el = el.on_drag_enter(drag("dragEnter")); }
+        if subscribed(ctx, "dragOver") { el = el.on_drag_over(drag("dragOver")); }
+        if subscribed(ctx, "dragLeave") { el = el.on_drag_leave(drag("dragLeave")); }
+        if subscribed(ctx, "drop") { el = el.on_drop(drag("drop")); }
+    }
     let event = |name| {
         let sink = ctx.sink.clone();
         let id = ctx.id.clone();
@@ -1098,10 +1144,30 @@ fn check_primitive_attrs(component: &str, attributes: &serde_json::Map<String, s
     Ok(())
 }
 
+pub(crate) fn fading_edge(value: &serde_json::Value) -> Result<nsh_core::FadingEdge, &'static str> {
+    let length = |v: &serde_json::Value| v.as_f64().map(|n| n as f32)
+        .filter(|n| n.is_finite() && *n >= 0.0).map(nsh_core::geometry::px)
+        .ok_or("nsh: fadingEdgeLength expects non-negative lengths");
+    if let Some(edges) = value.as_object() {
+        if edges.keys().any(|k| k != "start" && k != "end") {
+            return Err("nsh: fadingEdgeLength accepts start and end");
+        }
+        Ok(nsh_core::FadingEdge {
+            start: edges.get("start").map(length).transpose()?.unwrap_or_default(),
+            end: edges.get("end").map(length).transpose()?.unwrap_or_default(),
+        })
+    } else {
+        Ok(nsh_core::FadingEdge::both(length(value)?))
+    }
+}
+
 fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Option<AnyElement> {
     use nsh_core::element as e;
     use nsh_core::element::Scrollable;
     let attrs = ctx.attributes.clone();
+    if attrs.get("canDrop").is_some_and(|v| !v.is_boolean()) {
+        return Some(error_element("nsh: canDrop expects a boolean"));
+    }
     if let Err(error) = crate::animations::bind(e::view(), attrs.get("animations")) {
         return Some(error_element(error));
     }
@@ -1161,6 +1227,7 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
     match component {
         "View" => {
             let mut el = e::view();
+            if let Some((_, preview)) = ctx.slots.pop() { el = el.drag_preview(preview); }
             // Register only on explicit subscription: the listener takes over
             // the system's predictive pop preview while its owner exists.
             if ctx.subscribed.is_some() && event_allowed("backProgress") {
@@ -1190,6 +1257,12 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
         }
         "Scroll" => {
             let mut el = e::scroll();
+            if let Some(value) = attrs.get("fadingEdgeLength") {
+                match fading_edge(value) {
+                    Ok(edge) => el = el.fading_edge_length(move || edge),
+                    Err(error) => return Some(error_element(error)),
+                }
+            }
             el = apply_primitive_common(el, &ctx);
             if get_bool("horizontal", false) { el = el.horizontal(); }
             if let Some(shown) = attrs.get("scrollbar").and_then(|v| v.as_bool()) {
@@ -1205,7 +1278,26 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
         }
         "Input" => {
             let mut el = e::input();
-            el = el.value(get_str("value")).placeholder(get_str("placeholder")).disabled(get_bool("disabled", false)).masked(get_bool("masked", false)).multiline(get_bool("multiline", false));
+            if attrs.contains_key("defaultValue") && !attrs.contains_key("value") {
+                el = el.default_value(get_str("defaultValue"));
+            } else {
+                el = el.value(get_str("value"));
+            }
+            el = el.placeholder(get_str("placeholder")).disabled(get_bool("disabled", false)).masked(get_bool("masked", false)).multiline(get_bool("multiline", false));
+            let index = |v: &serde_json::Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
+            if let Some(v) = attrs.get("maxLength") {
+                let Some(n) = index(v) else { return Some(error_element("Invalid Input maxLength")); };
+                el = el.max_length(n);
+            }
+            if let Some(v) = attrs.get("selectedRange") {
+                let (Some(start), Some(end)) = (index(&v["start"]), index(v.get("end").unwrap_or(&v["start"]))) else {
+                    return Some(error_element("Input selectedRange requires a start and optional end"));
+                };
+                el = el.selected_range(move || (start, end));
+            }
+            if let Some(v) = attrs.get("inputAccessoryViewID").and_then(|v| v.as_str()) {
+                el = el.input_accessory(v.to_owned());
+            }
             el = el.readonly(get_bool("readonly", false)).auto_focus(get_bool("autoFocus", false))
                 .select_text_on_focus(get_bool("selectTextOnFocus", false)).caret(get_bool("caret", true))
                 .auto_correct(get_bool("autoCorrect", true));
@@ -1219,6 +1311,30 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             enum_prop!(el, "keyboardType", keyboard_type, nsh_core::KeyboardType);
             enum_prop!(el, "returnKeyType", return_key_type, nsh_core::ReturnKeyType);
             enum_prop!(el, "submitBehavior", submit_behavior, nsh_core::SubmitBehavior);
+            macro_rules! input_event {
+                ($name:literal, $method:ident, $v:ident: $ty:ty, $value:expr) => {
+                    if event_allowed($name) {
+                        let (sink, id) = (sink.clone(), id.clone());
+                        el = el.$method(move |$v: &$ty| sink(SurfaceEvent {
+                            id: id.clone(), name: $name, value: Some($value),
+                        }));
+                    }
+                }
+            }
+            use serde_json::json;
+            input_event!("keyPress", on_key_press, v: str, json!(v));
+            input_event!("selectionChange", on_selection_change, v: e::Selection,
+                json!({"start":v.start, "end":v.end}));
+            input_event!("compositionChange", on_composition_change, v: e::Composition,
+                json!({"composing":v.composing, "text":v.text}));
+            input_event!("contentSizeChange", on_content_size_change, v: nsh_core::geometry::Size<nsh_core::geometry::Points>,
+                json!({"width":v.width.0, "height":v.height.0}));
+            input_event!("caretMove", on_caret_move, v: e::CaretEvent, {
+                let rect = |b: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| json!({
+                    "x":b.origin.x.0, "y":b.origin.y.0, "width":b.size.width.0, "height":b.size.height.0
+                });
+                json!({"bounds":rect(&v.bounds), "pageBounds":rect(&v.page_bounds)})
+            });
             el = apply_primitive_common(el, &ctx);
             if event_allowed("change") { let sink = sink.clone(); let id = id.clone(); el = el.on_change(move |v: &str| sink(SurfaceEvent { id: id.clone(), name: "change", value: Some(serde_json::Value::String(v.to_owned())) })); }
             if event_allowed("submit") { let sink = sink.clone(); let id = id.clone(); el = el.on_submit(move |v: &str| sink(SurfaceEvent { id: id.clone(), name: "submit", value: Some(serde_json::Value::String(v.to_owned())) })); }
@@ -1290,6 +1406,33 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
         "NavPage" => {
             let mut el = nsh_base::nav_page();
             screen_props!(el);
+            enum_prop!(el, "animation", animation, nsh_core::ScreenAnimation);
+            enum_prop!(el, "headerTitleAlign", header_title_align, nsh_core::HeaderTitleAlign);
+            for (slot, content) in std::mem::take(&mut ctx.slots) {
+                el = match slot {
+                    "headerLeft" => el.header_left(content),
+                    "headerRight" => el.header_right(content),
+                    "headerTitle" => el.header_title(content),
+                    _ => unreachable!(),
+                };
+            }
+            if let Some(v) = attrs.get("headerBackgroundOnScroll").and_then(|v| v.as_bool()) { el = el.header_background_on_scroll(v); }
+            if let Some(v) = attrs.get("headerShadowVisible").and_then(|v| v.as_bool()) { el = el.header_shadow_visible(v); }
+            if let Some(v) = attrs.get("headerBackVisible").and_then(|v| v.as_bool()) { el = el.header_back_visible(v); }
+            if let Some(v) = attrs.get("headerBackTitle").and_then(|v| v.as_str()) { el = el.header_back_title(SharedString::from(v.to_owned())); }
+            if let Some(v) = attrs.get("headerLeftSymbol").and_then(|v| v.as_str()) { el = el.header_left_symbol(SharedString::from(v.to_owned())); }
+            if let Some(v) = attrs.get("headerRightSymbol").and_then(|v| v.as_str()) { el = el.header_right_symbol(SharedString::from(v.to_owned())); }
+            if let Some(v) = attrs.get("headerStyle") {
+                let Some(style) = JsonHost::default().native_style(v) else { return Some(error_element("nsh: invalid headerStyle")); };
+                el = el.header_style(style);
+            }
+            let transition = |name| {
+                let (sink, id) = (sink.clone(), id.clone());
+                move |closing: &bool| sink(SurfaceEvent { id:id.clone(), name, value:Some((*closing).into()) })
+            };
+            if event_allowed("transitionStart") { el = el.on_transition_start(transition("transitionStart")); }
+            if event_allowed("transitionEnd") { el = el.on_transition_end(transition("transitionEnd")); }
+            if event_allowed("gestureCancel") { el = el.on_gesture_cancel(transition("gestureCancel")); }
             el = el.pop_on_back(get_bool("popOnBack", true)).pop_on_swipe(get_bool("popOnSwipe", true));
             if event_allowed("backPress") {
                 let (sink, id) = (sink.clone(), id.clone());
@@ -1315,7 +1458,10 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             if event_allowed("cancel") { let sink = sink.clone(); let id = id.clone(); el = el.on_cancel(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "cancel", value: None })); }
             Some(apply_primitive_common(el, &ctx).children(kids).into_element())
         }
-        "Overlay" => { let mut el = e::overlay(); el = apply_primitive_common(el, &ctx); Some(el.children(kids).into_element()) }
+        "Overlay" => {
+            let el = e::overlay().closing(get_bool("closing", false));
+            Some(apply_primitive_common(el, &ctx).children(kids).into_element())
+        }
         "Window" => {
             let mut w = e::desktop::window();
             if let Some(t) = attrs.get("title").and_then(|v| v.as_str()) { w = w.title(t.to_owned()); }
@@ -1325,7 +1471,7 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
                 w = w.default_size(nsh_core::geometry::Size::new(nsh_core::geometry::px(width as f32), nsh_core::geometry::px(height as f32)));
             }
             // Real window content: re-render cloned Node children with sink.
-            let node_children: Vec<Node> = node.children.clone();
+            let node_children = node.children.clone();
             let sink2 = ctx.sink.clone();
             let class = ctx.class.clone(); let style = ctx.style.clone(); let test_id = ctx.test_id.clone(); let cid = ctx.id.clone();
             w = w.content(move || {
@@ -1495,7 +1641,7 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
 
     let mut children = Vec::new();
     let mut slots = Vec::new();
-    for child in &node.children {
+    for child in node.children.iter() {
         let slot_marker = child
             .props
             .get("slot")
@@ -1529,7 +1675,7 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
             },
             attributes: attributes.clone(),
             children: std::mem::take(&mut children),
-            slots: Vec::new(),
+            slots,
             class: class.clone(),
             style: style.clone(),
             test_id: test_id.clone(),

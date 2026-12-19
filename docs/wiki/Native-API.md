@@ -135,7 +135,7 @@ and `pressed`. The last two also accept `"mixed"`.
 
 ## NSH components
 
-Use explicit width, height and flex utilities for native controls. NSH 0.9
+Use explicit width, height and flex utilities for native controls. NSH 0.10
 ignores `appearance-none` and `appearance-auto`. Browser `field-sizing`
 and CSS resize handles are not supported by the native renderer.
 
@@ -177,6 +177,25 @@ plus 124 component-specific methods exposed through component references.
 The catalog also enumerates 50 native classes (214 members) and 37 modules
 (232 functions). All 39 Base render callback properties
 accept PHP closures. Use `surface --nsh-api` to inspect the API catalog.
+
+With NSH 0.10.1, set `animation: "shared"` in the `NavPage` attributes
+and use matching `sharedElement` or `sharedBounds` keys on the two views.
+Subscribe to `transitionStart`, `transitionEnd` and `gestureCancel` for
+the closing flag. `headerLeft`, `headerRight` and `headerTitle` are slots.
+`headerBackgroundOnScroll` controls the Android header background.
+
+`Scroll` and `List` accept `fadingEdgeLength` as a length or an array
+such as `['start' => 8, 'end' => 20]`. `Overlay` accepts `closing`.
+For an in-app drag, set `dragValue` to a JSON value on a `View` and
+optionally supply a `dragPreview` slot. Destinations accept a boolean
+`canDrop` and emit `dragEnter`, `dragOver`, `dragLeave` and `drop` with
+`value`, `x`, `y`, `width` and `height`. `auxClick` reports the mouse
+button, local and page coordinates and keyboard modifiers.
+
+`Input` supports `defaultValue`, `maxLength`, `inputAccessoryViewID` (iOS)
+and `selectedRange` (`['start' => 2, 'end' => 5]` in UTF-16 units; omit
+`end` for a caret). Events include `selectionChange`, `keyPress`, `caretMove`,
+`compositionChange` and `contentSizeChange`.
 Services are asynchronous:
 
 ```php

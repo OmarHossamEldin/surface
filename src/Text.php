@@ -29,6 +29,8 @@ final readonly class Text extends Node
 
     public function props(): array
     {
-        return ['text' => $this->text] + ($this->fontSize === null ? [] : ['fontSize' => $this->fontSize]);
+        return (
+            $this->fontSize === null ? ['text' => $this->text] : ['text' => $this->text, 'fontSize' => $this->fontSize]
+        );
     }
 }

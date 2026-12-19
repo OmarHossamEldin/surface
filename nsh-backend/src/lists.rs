@@ -13,8 +13,10 @@ pub(crate) fn render(sig: ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     let id = initial.id.clone();
     let attrs = initial.props.get("attributes").and_then(|value| value.as_object())
         .cloned().unwrap_or_default();
-    for child in &initial.children {
+    let mut has_slots = false;
+    for child in initial.children.iter() {
         if let Some(name) = slot(child) {
+            has_slots = true;
             if !["header", "footer", "empty"].contains(&name) {
                 return crate::error_element(format!("nsh: List has no slot '{name}'"));
             }
@@ -22,7 +24,7 @@ pub(crate) fn render(sig: ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     }
     for name in attrs.keys() {
         if !["estimatedItemSize", "columns", "horizontal", "inverted", "rowGap",
-             "columnGap", "contentPadding", "scrollbar", "followEnd", "testID"]
+             "columnGap", "contentPadding", "scrollbar", "followEnd", "testID", "fadingEdgeLength"]
             .contains(&name.as_str()) {
             return crate::error_element(format!("nsh: List has no prop '{name}'"));
         }
@@ -33,12 +35,24 @@ pub(crate) fn render(sig: ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     let rows = sig;
     let row_sink = sink.clone();
     let mut list = e::list(
-        move || rows.with(|node| node.children.iter().filter(|row| slot(row).is_none()).count()),
+        move || rows.with(|node| if has_slots {
+            node.children.iter().filter(|row| slot(row).is_none()).count()
+        } else {
+            node.children.len()
+        }),
         move |position| {
             let row_sink = row_sink.clone();
             e::each(
-                move || rows.with(|node| node.children.iter().filter(|row| slot(row).is_none())
-                    .nth(position.index()).cloned().into_iter().collect::<Vec<_>>()),
+                move || rows.with(|node| {
+                    // stable_key remounts the list when its slot names change.
+                    let index = position.index();
+                    let row = if has_slots {
+                        node.children.iter().filter(|row| slot(row).is_none()).nth(index)
+                    } else {
+                        node.children.get(index)
+                    };
+                    row.cloned().into_iter().collect::<Vec<_>>()
+                }),
                 crate::stable_key,
                 move |row, _| crate::render_stable_node(row, &row_sink),
             )
@@ -55,6 +69,12 @@ pub(crate) fn render(sig: ReadSignal<Node>, sink: &EventSink) -> AnyElement {
         .test_id(attrs.get("testID").and_then(|v| v.as_str()).unwrap_or(&id))
         .surface_ref(&id);
     if flag("horizontal", false) { list = list.horizontal(); }
+    if let Some(value) = attrs.get("fadingEdgeLength") {
+        match crate::nsh_bridge::fading_edge(value) {
+            Ok(edge) => list = list.fading_edge_length(move || edge),
+            Err(error) => return crate::error_element(error),
+        }
+    }
     if flag("inverted", false) { list = list.inverted(); }
     if attrs.contains_key("followEnd") { list = list.follow_end(px(number("followEnd", 0.0))); }
     for name in ["header", "footer", "empty"] {

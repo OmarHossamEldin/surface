@@ -214,7 +214,7 @@ impl RuntimeWorker {
     }
 }
 
-fn start_runtime(path: PathBuf) -> Result<(Arc<Value>, Dispatcher, RuntimeWorker), String> {
+fn start_runtime(path: PathBuf) -> Result<(Value, Dispatcher, RuntimeWorker), String> {
     let (request_tx, request_rx) = mpsc::channel::<Request>();
     let (initial_tx, initial_rx) = mpsc::sync_channel(0);
     let worker = std::thread::spawn(move || {
@@ -228,8 +228,7 @@ fn start_runtime(path: PathBuf) -> Result<(Arc<Value>, Dispatcher, RuntimeWorker
                 return;
             }
         };
-        let mut current = Arc::new(initial);
-        if initial_tx.send(Ok(Arc::clone(&current))).is_err() {
+        if initial_tx.send(Ok(initial)).is_err() {
             return;
         }
         for request in request_rx {
@@ -257,11 +256,9 @@ fn start_runtime(path: PathBuf) -> Result<(Arc<Value>, Dispatcher, RuntimeWorker
                 php.render(Some((&event.id, event.name, event.value.as_ref())))
                     .map(Some)
             };
-            let result = result.and_then(|updated| {
-                if let Some(snapshot) = updated {
-                    current = Arc::new(snapshot);
-                }
-                node(&current)
+            let result = result.and_then(|updated| match updated {
+                Some(snapshot) => node(&snapshot),
+                None => Ok(Node::idle_tick()),
             });
             let _ = reply.send(result);
         }

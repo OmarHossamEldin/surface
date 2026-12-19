@@ -53,11 +53,17 @@ pub struct Node {
     pub id: String,
     pub kind: String,
     pub props: serde_json::Map<String, serde_json::Value>,
-    pub children: Vec<Node>,
+    // Keyed rows own their node but share immutable descendants across signals.
+    pub children: Arc<[Node]>,
     pub text: Option<String>,
 }
 
 impl Node {
+    /// Internal poll reply. PHP node IDs cannot contain NUL.
+    pub fn idle_tick() -> Self {
+        Self { id: "\0".into(), ..Self::default() }
+    }
+
     pub fn from_snapshot(snapshot: &serde_json::Value) -> Option<Node> {
         let mut root = Self::from_json(snapshot.get("root")?)?;
         for (key, marker, default) in [
@@ -96,14 +102,19 @@ impl Node {
         if let Some(data) = obj.get("data").and_then(|v| v.as_object()) {
             props.entry("data".to_string()).or_insert_with(|| serde_json::Value::Object(data.clone()));
         }
-        let mut children = Vec::new();
-        if let Some(list) = obj.get("children").and_then(|v| v.as_array()) {
+        let list = obj.get("children").and_then(|v| v.as_array());
+        let children = if let Some(list) = list.filter(|rows| !rows.is_empty()) {
+            let mut children = Vec::with_capacity(list.len());
             for child in list {
                 if let Some(node) = Node::from_json(child) {
                     children.push(node);
                 }
             }
-        }
+            Arc::from(children)
+        } else {
+            static EMPTY: std::sync::OnceLock<Arc<[Node]>> = std::sync::OnceLock::new();
+            EMPTY.get_or_init(|| Arc::from([])).clone()
+        };
         let text = obj
             .get("text")
             .and_then(|v| v.as_str())
@@ -439,7 +450,6 @@ impl nsh_core::element::Component for SurfaceRoot {
     type Event = nsh_core::element::NoEvent;
 
     fn view(props: SurfaceRootProps, _: Scope<Self::Event>) -> impl IntoElement {
-    let snap = signal(props.initial.clone());
     let dispatcher = props.dispatcher;
     renderers::install(dispatcher.clone());
     // Dynamic color scheme (`_surfaceColorScheme` root marker).
@@ -449,12 +459,14 @@ impl nsh_core::element::Component for SurfaceRoot {
     // Commands belong to every incoming frame, not just the last rendered one.
     let initial_calls = props.initial.props.get("_surfaceCalls")
         .and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let snap = signal(props.initial);
     let pending = Arc::new(std::sync::Mutex::new(initial_calls));
     let queue = pending.clone();
     let sink: EventSink = Arc::new(move |event| {
         if let Some(dispatcher) = &dispatcher {
             let tick = event.name == "__tick";
             match (dispatcher.0)(event) {
+                Ok(node) if tick && node.id == "\0" => return,
                 Ok(node) => {
                     let scheme = scheme_of(&node);
                     let changed = snap.with_untracked(|previous| previous != &node);
@@ -464,7 +476,7 @@ impl nsh_core::element::Component for SurfaceRoot {
                         }
                     }
                     nsh_core::element::batch(|| {
-                        snap.set(node);
+                        if changed { snap.set(node); }
                         if changed || !tick {
                             renderers::refresh();
                         }
@@ -623,7 +635,7 @@ fn stable_children(sig: &nsh_core::element::ReadSignal<Node>, sink: &EventSink) 
     let sig = sig.clone();
     let sink = sink.clone();
     nsh_core::element::each(
-        move || sig.with(|n| n.children.clone()),
+        move || sig.with(|n| n.children.to_vec()),
         stable_key,
         move |item, _index| render_stable_node(item, &sink),
     )

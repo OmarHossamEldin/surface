@@ -39,6 +39,32 @@ function verifyCatalog(object $api): void
         ensure($total === 0, "$group member count mismatch");
     }
     $names = array_column($api->components, 'name');
+    $components = array_combine($names, $api->components);
+    foreach ([
+        'View' => [
+            ['dragValue', 'canDrop'],
+            ['auxClick', 'dragEnter', 'dragOver', 'dragLeave', 'drop'],
+            ['dragPreview'],
+        ],
+        'Input' => [
+            ['defaultValue', 'maxLength', 'selectedRange', 'inputAccessoryViewID'],
+            ['keyPress', 'selectionChange', 'caretMove', 'compositionChange', 'contentSizeChange'],
+            [],
+        ],
+        'NavPage' => [
+            ['animation',       'headerBackgroundOnScroll', 'headerTitleAlign'],
+            ['transitionStart', 'transitionEnd',            'gestureCancel'],
+            ['headerLeft',      'headerRight',              'headerTitle'],
+        ],
+        'Overlay' => [['closing'], [], []],
+        'Scroll' => [['fadingEdgeLength'], [], []],
+        'List' => [['fadingEdgeLength'], [], ['header', 'footer', 'empty']],
+    ] as $name => [$attributes, $events, $slots]) {
+        $component = $components[$name] ?? throw new RuntimeException("Missing $name");
+        ensure(!array_diff($attributes, array_column($component->props, 'name')), "$name props");
+        ensure(!array_diff($events, $component->events), "$name events");
+        ensure(!array_diff($slots, $component->slots), "$name slots");
+    }
     ensure(
         !array_diff(['NavStack', 'NavPage', 'Dialog', 'List'], $names)
         && !array_intersect(['Stack', 'Screen', 'Modal', 'VirtualList'], $names),
