@@ -14,7 +14,7 @@
 //! The [`JsonHost`] JSON adapter here is adapted from upstream NSH
 //! `nsh-core/src/element/json_host.rs` (Apache-2.0, Copyright the NSH
 //! authors / Longbridge). Full upstream license text: `NSH-LICENSE`
-//! (repository root). Pinned NSH commit `138a434c038b0d7604eb8eaf82719aeb882629b2`.
+//! (repository root). Pinned NSH commit `b799cb02bf7b01ffec81b2d2df6b42fee56f9b74`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

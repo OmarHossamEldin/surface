@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/build.php';
 
-const REVISION = '138a434c038b0d7604eb8eaf82719aeb882629b2';
+const REVISION = 'b799cb02bf7b01ffec81b2d2df6b42fee56f9b74';
 
 const REPOSITORY = 'https://github.com/longbridge/nsh';
 

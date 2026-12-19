@@ -1,7 +1,7 @@
 # nsh-backend
 
-SurfacePHP → native [NSH 0.10.0](https://github.com/longbridge/nsh) rendering, pinned
-to upstream commit `138a434c038b0d7604eb8eaf82719aeb882629b2` (`rev`; no JS).
+SurfacePHP → native [NSH 0.10.1](https://github.com/longbridge/nsh) rendering, pinned
+to upstream commit `b799cb02bf7b01ffec81b2d2df6b42fee56f9b74` (`rev`; no JS).
 
 ## Public interface (unchanged)
 
@@ -107,7 +107,7 @@ See `examples/nsh-native.php` for an executable example.
 
 On Linux, `bash tests/run-gpu.sh` runs the Rust renderer probe with the
 real SurfacePHP PHP application and checks rendered pixels, JSON and
-animated renderer props, events and animated shader uniforms. NSH 0.10.0
+animated renderer props, events and animated shader uniforms. NSH 0.10.1
 uses the visible application window's frame clock directly.
 
 `platform/linux/nsh-initial-appearance.patch` seeds the initial color scheme
@@ -129,7 +129,7 @@ override this choice.
   services, including theme changes.
 - Native `data-*` not emitted; `testID` only (`data.testid`).
 - Canvas exposes declarative drawing commands. `ShaderView` accepts shader
-  source and uniforms; `GpuView` requires a registered renderer. NSH 0.10.0
+  source and uniforms; `GpuView` requires a registered renderer. NSH 0.10.1
   currently ignores `MountItem::GpuView` on Android and Windows.
 - Generic leaf components retain their mounted owner across prop updates.
   Generic components with children or slots and core primitives still use

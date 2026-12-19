@@ -164,7 +164,7 @@ regular `Node`s; handlers receive the event JSON value. The runtime's
 events. See `docs/architecture.md` for the remaining restrictions on
 native handles and component-specific imperative methods.
 
-SurfacePHP targets NSH 0.10.0. Native navigation uses `NavStack`, `NavPage`
+SurfacePHP targets NSH 0.10.1. Native navigation uses `NavStack`, `NavPage`
 and `Dialog`; virtualized collections use `List`. NSH Tailwind
 container queries, design-token arbitrary values and font smoothing
 are available through native classes.
