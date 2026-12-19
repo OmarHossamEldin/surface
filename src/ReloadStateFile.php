@@ -10,6 +10,8 @@ final class ReloadStateFile
     public const MAX_BYTES = 2 * 1024 * 1024;
 
     private ?string $lastCheckpoint = null;
+    /** @var array<string, string> */
+    private array $inspected = [];
 
     public function __construct(
         private readonly string $path,
@@ -66,6 +68,24 @@ final class ReloadStateFile
         }
         if (strlen($json) > self::MAX_BYTES || $json === $this->lastCheckpoint) {
             return;
+        }
+        if (getenv('SURFACE_DEVTOOLS') === '1' && getenv('SURFACE_PREVIEW_HOST') === '1') {
+            $next = [];
+            $changes = 0;
+            foreach ($values as $id => $record) {
+                $next[$id] = hash('xxh3', json_encode($record, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+                if (($this->inspected[$id] ?? null) === $next[$id] || ++$changes > 50) {
+                    continue;
+                }
+                $key = preg_replace('/[\p{C}\p{Zl}\p{Zp}]/u', ' ', $id) ?? '';
+                $type = get_debug_type($record['value']);
+                fwrite(STDERR, '[State] ' . substr($key, 0, 100) . " : $type changed\n");
+            }
+            $removed = count(array_diff_key($this->inspected, $next));
+            if ($removed > 0 || $changes > 50) {
+                fwrite(STDERR, "[State] $changes changed, $removed removed\n");
+            }
+            $this->inspected = $next;
         }
         $temporary = @tempnam(dirname($this->path), prefix: '.reload-');
         if ($temporary === false) {

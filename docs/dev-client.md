@@ -95,3 +95,24 @@ Each entry replaces the default operations for that installed plugin.
 An empty list disables remote calls. Unknown plugins start with no operations.
 The internal `poll` operation is reserved. Synchronous `Native::call()` and
 arbitrary native code downloaded from the server are unsupported.
+
+## Terminal DevTools
+
+Run `surface dev . --inspect` to see changes to the UI tree (first 150 nodes),
+live-reload signal keys and types, preview events, request sizes, timings and
+plugin logs on stderr. Unchanged trees and empty ticks are suppressed.
+Signals created with `key: false` are excluded. The inspector omits signal
+values and node text. Keep node IDs and signal names free of private data.
+The application’s own logs and error messages can still contain secrets.
+
+Wrap your PSR-18 client to include outbound HTTP timings:
+
+```php
+$client = new Surface\DevHttpClient(new GuzzleHttp\Client());
+$response = $client->sendRequest($request);
+```
+
+Only requests through the wrapper are traced. It prints method, hostname,
+status or failure and duration, without URL paths, queries, headers or bodies.
+Outside inspected previews it forwards requests unchanged. No additional
+listening port or device rebuild is needed.

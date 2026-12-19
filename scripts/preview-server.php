@@ -243,6 +243,10 @@ function handlePreview($client, string $token, Preview $preview): void
         );
         $started = hrtime(true);
         $result = $preview->request($body, array_map('trim', explode(',', $headers['surface-preview-features'] ?? '')));
+        if (getenv('SURFACE_DEVTOOLS') === '1' && ($body->action !== 'tick' || isset($result->snapshot))) {
+            $action = $body->action === 'event' ? "event {$body->event} #{$body->id}" : $body->action;
+            previewLog('DEV', sprintf('%s · %.1f ms · %d bytes in', $action, (hrtime(true) - $started) / 1e6, $length));
+        }
         if (getenv('SURFACE_PREVIEW_TRACE') === '1') {
             previewLog('INFO', sprintf('%s response in %.3fs', $body->action, (hrtime(true) - $started) / 1e9));
         }
@@ -264,7 +268,8 @@ function handlePreview($client, string $token, Preview $preview): void
     );
 }
 
-$args = options(['host', 'port']);
+$args = options(['host', 'port'], ['inspect']);
+putenv('SURFACE_DEVTOOLS=' . (isset($args['inspect']) ? '1' : '0'));
 $host = $args['host'] ?? '127.0.0.1';
 $port = filter_var($args['port'] ?? 8765, FILTER_VALIDATE_INT);
 ensure($port !== false && $port >= 0 && $port <= 65535, 'Invalid port');

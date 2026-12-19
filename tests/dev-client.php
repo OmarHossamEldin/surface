@@ -41,6 +41,11 @@ chmod("$sdk/surface", 0755);
 $source = <<<'PHP'
     <?php
     use Surface\{App, Native, Signal, Text};
+    $client = new Surface\DevHttpClient(new GuzzleHttp\Client([
+        'handler' => new GuzzleHttp\Handler\MockHandler([new GuzzleHttp\Psr7\Response(204)]),
+    ]));
+    $client->sendRequest(new GuzzleHttp\Psr7\Request('GET', 'https://example.org/private-path?secret=private-query'));
+    $secret = new Signal('private-signal', key: 'session');
     $result = new Signal('pending', key: false);
     Native::request('fixture', 'read')->then(static fn($value) => $result->set($value));
     App::run(static fn() => new Text('result', 'First: ' . $result->get()));
@@ -77,7 +82,11 @@ foreach (['https://example.com:80', 'http://8.8.8.8:8765', 'http://127.0.0.1:876
     } catch (InvalidArgumentException) {
     }
 }
-$process = proc_open([$sdk . '/surface', 'dev', $project, '--port', '0'], [STDIN, ['pipe', 'w'], STDERR], $pipes);
+$process = proc_open(
+    [$sdk . '/surface', 'dev', $project, '--port', '0', '--inspect'],
+    [STDIN, ['pipe', 'w'], ['file', "$dir/inspect.log", 'w']],
+    $pipes,
+);
 try {
     $url = trim(substr(fgets($pipes[1]), strlen('Surface Go: ')));
     $token = trim(substr(fgets($pipes[1]), strlen('Pairing token: ')));
@@ -100,4 +109,15 @@ try {
 } finally {
     stopTest($process);
 }
+$logs = file_get_contents("$dir/inspect.log");
+foreach ([
+    '[UI] text #result',
+    '[State] key:session',
+    '[HTTP] GET example.org → 204',
+    'DEV: snapshot',
+    'fixture.read completed',
+] as $marker) {
+    ensure(str_contains($logs, $marker), "Missing inspector output: $marker");
+}
+ensure(!str_contains($logs, 'private-') && !str_contains($logs, $token), 'Private values reached the inspector');
 echo "Dev Client pairing, native permissions, request dispatch, hot reload and Home passed\n";

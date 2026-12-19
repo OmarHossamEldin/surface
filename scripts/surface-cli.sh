@@ -238,8 +238,9 @@ usage() {
   surface --nsh-api                        Inspect the native NSH API catalog
   surface update [version] [--check|--rollback]
                                            Update SDK or restore previous version
-  surface dev [project] [--host IP] [--port PORT]
+  surface dev [project] [--host IP] [--port PORT] [--inspect]
                                            Start the Dev Client / Surface Go server (alias: go)
+    --inspect                              Show UI tree, signal changes and timings in the terminal
 EOF
 }
 
