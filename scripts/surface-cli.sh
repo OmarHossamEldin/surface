@@ -284,10 +284,6 @@ case "${1:-help}" in
             mkdir -p -- "$2"
         fi
         cp -- "$root/templates/app.php" "$root/templates/composer.json" "$2/"
-        if [[ -d "$root/packages" ]]; then
-            mkdir -- "$2/.surface"
-            cp -R -- "$root/packages" "$2/.surface/"
-        fi
         printf '/vendor/\n/dist/\n/.surface/\n' > "$2/.gitignore"
         echo "Created $2"
         ;;

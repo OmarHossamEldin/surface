@@ -37,19 +37,6 @@ install -m 644 "$root/platform/android/"{prepare-app,apk-payload}.php "$staging/
 install -m 644 "$root/platform/android/"{build-libraries.sh,libraries.gradle} "$staging/"
 helper="$(bash "$root/platform/android/build-library-tool.sh" "$nsh")"
 install -m 755 "$helper" "$staging/"
-if [[ -d "$sdk_root/packages/device" ]]; then
-    cache="${SURFACE_PLUGIN_CACHE:-$root/.surface/plugins}"
-    for abi in arm64-v8a x86_64; do
-        library="android/$abi/libsurface_plugin_device.so"
-        if [[ ! -f "$sdk_root/plugins/$library" ]]; then
-            [[ -f "$cache/$library" ]] || {
-                echo "Build Device first: bash scripts/build-plugins.sh $abi" >&2
-                exit 1
-            }
-            install -D -m 644 "$cache/$library" "$sdk_root/plugins/$library"
-        fi
-    done
-fi
 mv -T -- "$staging" "$destination"
 trap - EXIT
 echo "Android template installed at $destination"

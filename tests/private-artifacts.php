@@ -44,24 +44,28 @@ $versions = array_filter(
     ARRAY_FILTER_USE_KEY,
 );
 $registry = [];
-for ($i = 0; $i < $sdk->numFiles; ++$i) {
-    if (!preg_match('~^packages/([^/]+)/composer.json$~', $sdk->getNameIndex($i), $match)) {
+ensure($sdk->locateName('packages/device/composer.json') === false, 'SDK bundled plugin sources');
+foreach (readJson(ROOT . '/apps/surface-go/composer.json')->require as $name => $version) {
+    if (!str_starts_with($name, 'surfacephp/')) {
         continue;
     }
-    $slug = $match[1];
-    $name = "surfacephp/$slug";
-    $package = json_decode($sdk->getFromIndex($i), flags: JSON_THROW_ON_ERROR);
-    $extra = $package->extra->surfacephp;
+    $slug = substr($name, strlen('surfacephp/'));
+    $path = ROOT . "/plugins/$slug";
     ensure(
-        $package->name === $name
-        && $versions[$name] === $package->version
-        && $extra->revision === revision("plugins/$slug"),
+        $versions[$name] === $version
+        && trim(output(['git', 'rev-parse', 'HEAD'], $path)) === revision("plugins/$slug"),
         $name,
     );
+    $extra = readJson("$path/composer.json")->extra->surfacephp;
     if (isset($extra->plugin)) {
         $registry[$extra->plugin] = $extra->android->class ?? null;
     }
-    $files = sources($sdk, "packages/$slug/src/");
+    $files = [];
+    foreach (filesIn("$path/src") as $relative => $file) {
+        if (str_ends_with($relative, '.php')) {
+            $files[$relative] = str_replace("\r\n", "\n", file_get_contents($file));
+        }
+    }
     ensure($files && $files == sources($go, "$vendor$name/src/"), $name);
     unset($versions[$name]);
     $seen[] = $name;

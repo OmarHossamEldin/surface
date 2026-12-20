@@ -5,7 +5,6 @@ prefix="${SURFACE_PHP_PREFIX:-$root/.surface/runtime}"
 profile="${SURFACE_PROFILE:-release}"
 [[ "$profile" =~ ^[[:alnum:]_-]+$ ]] || { echo "Invalid SDK profile" >&2; exit 1; }
 destination="$root/dist/surface-sdk-$profile"
-cache="$(realpath -m -- "${SURFACE_PLUGIN_CACHE:-$root/.surface/plugins}")"
 
 if [[ ! -x "$prefix/bin/php-config" || ! -x "$prefix/bin/php" || ! -f "$prefix/lib/libphp.so" ]]; then
     echo "Build embedded PHP first: bash scripts/build-linux-runtime.sh" >&2
@@ -50,10 +49,6 @@ install -m 644 "$root/scripts/"{cli,plugins,mobile,project,watch-project,update-
 php "$root/scripts/build.php" > "$destination/sdk-version"
 if [[ -d "$root/platform/linux" ]]; then
     cp -a "$root/platform/linux" "$destination/"
-fi
-if [[ -d "$cache" ]]; then
-    mkdir -p "$destination/plugins"
-    cp -a "$cache/." "$destination/plugins/"
 fi
 install -m 644 "$root/LICENSE" "$destination/LICENSE"
 install -m 644 "$root/NSH-LICENSE" "$destination/NSH-LICENSE"

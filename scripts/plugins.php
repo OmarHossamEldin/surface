@@ -94,13 +94,17 @@ function pluginSettings(string $id, mixed $settings): array
         if (is_object($value)) {
             $env = $value->env ?? '';
             $prefix = 'SURFACE_' . strtoupper($id) . '_';
-            ensure(is_string($env) && str_starts_with($env, $prefix) && preg_match('/^[A-Z0-9_]+$/D', $env),
-                "Invalid environment variable for '$id'");
+            ensure(
+                is_string($env) && str_starts_with($env, $prefix) && preg_match('/^[A-Z0-9_]+$/D', $env),
+                "Invalid environment variable for '$id'",
+            );
             $pattern = $value->pattern ?? '.+';
             ensure(is_string($pattern) && !str_contains($pattern, '#'), "Invalid pattern for $env");
             $value = getenv($env);
-            ensure(is_string($value) && $value !== '' && preg_match("#^(?:$pattern)$#D", $value),
-                "Missing or invalid $env for plugin '$id'");
+            ensure(
+                is_string($value) && $value !== '' && preg_match("#^(?:$pattern)$#D", $value),
+                "Missing or invalid $env for plugin '$id'",
+            );
         }
         ensure(is_string($value) || is_bool($value) || is_int($value), "Invalid value for $key");
         $values[$key] = $value;
@@ -171,18 +175,34 @@ function androidPlugin(string $project, object $package, string $id, mixed $andr
         if ($path === 'zxing-core') {
             continue;
         }
-        ensure(is_string($path) && preg_match('~^(?:[\w.-]+/)*[\w.-]+\.(jar|aar|dex)$~D', $path)
-            && !in_array('..', explode('/', $path), true), "Invalid Android library for '$id'");
+        ensure(
+            is_string($path)
+            && preg_match('~^(?:[\w.-]+/)*[\w.-]+\.(jar|aar|dex)$~D', $path)
+            && !in_array('..', explode('/', $path), true),
+            "Invalid Android library for '$id'",
+        );
         $file = realpath("$base/$path");
-        ensure($file && is_file($file) && !is_link("$base/$path") && str_starts_with($file, $base . DIRECTORY_SEPARATOR),
-            "Missing or unsafe Android library '$path' for '$id'");
+        ensure(
+            $file && is_file($file) && !is_link("$base/$path") && str_starts_with($file, $base . DIRECTORY_SEPARATOR),
+            "Missing or unsafe Android library '$path' for '$id'",
+        );
         $libraries[$index] = $file;
     }
     $maven = $android['maven'] ?? [];
-    ensure(is_array($maven) && array_is_list($maven) && array_all($maven, fn($entry) =>
-        is_string($entry) && preg_match('/^[\w.-]+:[\w.-]+:\d[\w.-]*$/D', $entry)
-        && !str_contains($entry, '..') && !str_ends_with(strtoupper($entry), '-SNAPSHOT')),
-        "Expected pinned Maven coordinates for '$id'");
+    ensure(
+        is_array($maven)
+        && array_is_list($maven)
+        && array_all(
+            $maven,
+            fn($entry) => (
+                is_string($entry)
+                && preg_match('/^[\w.-]+:[\w.-]+:\d[\w.-]*$/D', $entry)
+                && !str_contains($entry, '..')
+                && !str_ends_with(strtoupper($entry), '-SNAPSHOT')
+            ),
+        ),
+        "Expected pinned Maven coordinates for '$id'",
+    );
     $metadata = $android['metadata'] ?? new stdClass();
     $features = [];
     ensure(is_array($android['features']), "Invalid Android features for plugin '$id'");
@@ -249,7 +269,10 @@ function devClientBranding(string $project): ?string
         if (!$dir) {
             return null;
         }
-        ensure($vendor && str_starts_with($dir, $vendor . DIRECTORY_SEPARATOR), 'Invalid Dev Client branding directory');
+        ensure(
+            $vendor && str_starts_with($dir, $vendor . DIRECTORY_SEPARATOR),
+            'Invalid Dev Client branding directory',
+        );
         return $dir;
     }
     return null;
@@ -259,8 +282,10 @@ function stageDevIcons(string $branding, string $destination, array $files): voi
 {
     foreach ($files as $file) {
         $source = realpath("$branding/$file");
-        ensure($source && str_starts_with($source, $branding . DIRECTORY_SEPARATOR) && is_file($source),
-            "Missing or invalid Dev Client icon: $file");
+        ensure(
+            $source && str_starts_with($source, $branding . DIRECTORY_SEPARATOR) && is_file($source),
+            "Missing or invalid Dev Client icon: $file",
+        );
         directory(dirname("$destination/$file"));
         ensure(copy($source, "$destination/$file"), "Cannot stage Dev Client icon: $file");
     }
@@ -269,18 +294,24 @@ function stageDevIcons(string $branding, string $destination, array $files): voi
 /** Stage only the pairing launcher. The developer's PHP project runs on the host. */
 function stageDevClient(string $project, string $app, string $label): void
 {
-    ensure($project !== '' && is_file("$project/app.php") && !is_file("$project/surface.web.json"),
-        'Dev Client requires a native app.php project');
-    ensure(getenv('SURFACE_ANDROID_UNSIGNED') !== '1' && getenv('SURFACE_APPLE_RELEASE') !== '1',
-        'A Dev Client cannot be packaged for release');
+    ensure(
+        $project !== '' && is_file("$project/app.php") && !is_file("$project/surface.web.json"),
+        'Dev Client requires a native app.php project',
+    );
+    ensure(
+        getenv('SURFACE_ANDROID_UNSIGNED') !== '1' && getenv('SURFACE_APPLE_RELEASE') !== '1',
+        'A Dev Client cannot be packaged for release',
+    );
     ensure(is_file("$app/src/DevClient.php"), 'Update the SDK to build a Dev Client');
     $plugins = [];
     foreach (installedPackages($project) as $package) {
         if (($package->name ?? null) === 'surfacephp/dev-client') {
             $vendor = realpath("$project/vendor");
             $source = realpath("$project/vendor/surfacephp/dev-client/src/DevClient.php");
-            ensure($vendor && $source && is_file($source) && str_starts_with($source, $vendor . DIRECTORY_SEPARATOR),
-                'Install surfacephp/dev-client inside vendor to use the custom launcher');
+            ensure(
+                $vendor && $source && is_file($source) && str_starts_with($source, $vendor . DIRECTORY_SEPARATOR),
+                'Install surfacephp/dev-client inside vendor to use the custom launcher',
+            );
             ensure(copy($source, "$app/src/DevClient.php"), 'Could not stage the Dev Client launcher');
             continue;
         }
@@ -296,19 +327,83 @@ function stageDevClient(string $project, string $app, string $label): void
     ensure(is_object($custom), 'Expected an object at extra.surfacephp.devClient');
     foreach ($custom as $id => $operations) {
         ensure(array_key_exists($id, $plugins), "Dev Client plugin '$id' is not installed");
-        ensure(is_array($operations) && array_is_list($operations) && array_all($operations, static fn($op) =>
-            is_string($op) && $op !== 'poll' && preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $op)),
-            "Invalid Dev Client operations for '$id'");
+        ensure(
+            is_array($operations)
+            && array_is_list($operations)
+            && array_all(
+                $operations,
+                static fn($op) => (
+                    is_string($op)
+                    && $op !== 'poll'
+                    && preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $op)
+                ),
+            ),
+            "Invalid Dev Client operations for '$id'",
+        );
         $plugins[$id] = $operations;
     }
     ksort($plugins);
     $arguments = var_export($label, true) . ', ' . var_export($plugins, true);
     directory("$app/app");
-    file_put_contents("$app/app/dev.php", "<?php\nrequire getenv('SURFACE_AUTOLOAD');\n"
-        . "\\Surface\\DevClient::run($arguments);\n");
-    echo "Dev Client: " . (implode(', ', array_keys($plugins)) ?: 'no native plugins') . PHP_EOL;
+    file_put_contents(
+        "$app/app/dev.php",
+        "<?php\nrequire getenv('SURFACE_AUTOLOAD');\n" . "\\Surface\\DevClient::run($arguments);\n",
+    );
+    echo 'Dev Client: ' . (implode(', ', array_keys($plugins)) ?: 'no native plugins') . PHP_EOL;
     if (!array_key_exists('qr_scanner', $plugins)) {
         echo "Manual pairing enabled. Install surfacephp/qr-scanner for QR pairing.\n";
+    }
+}
+
+function selectedLibrary(string $platform, string $name): ?string
+{
+    $index = __DIR__ . '/plugin-assets.json';
+    if (!is_file($index)) {
+        return null;
+    }
+    $key = "$platform/$name";
+    $hash = readJson($index)->$key ?? null;
+    if ($hash === null) {
+        return null;
+    }
+    ensure(is_string($hash) && preg_match('/^[a-f0-9]{64}$/D', $hash), "Invalid checksum for $key");
+    $base = getenv('SURFACE_PLUGIN_DOWNLOAD_CACHE');
+    if (!$base) {
+        $home = getenv('LOCALAPPDATA') ?: getenv('XDG_CACHE_HOME')
+        ?: (getenv('HOME') ? getenv('HOME') . '/.cache' : '');
+        ensure($home !== '', 'Set SURFACE_PLUGIN_DOWNLOAD_CACHE to a writable directory');
+        $base = "$home/surfacephp/plugins";
+    }
+    $cache = "$base/$hash";
+    $file = "$cache/$name";
+    if (is_file($file)) {
+        ensure(!is_link($file) && hash_file('sha256', $file) === $hash, "Corrupt cached plugin: $file");
+        return $file;
+    }
+    $version = trim(file_get_contents(__DIR__ . '/sdk-version'));
+    ensure(preg_match('/^\d+\.\d+\.\d+(?:-[a-z0-9.]+)?$/D', $version) === 1, 'Invalid SDK version');
+    $asset = str_replace('/', '-', $key);
+    $local = getenv('SURFACE_PLUGIN_ASSETS');
+    $url = $local
+        ? 'file://' . (PHP_OS_FAMILY === 'Windows' ? '/' : '') . str_replace('\\', '/', "$local/$asset")
+        : "https://github.com/SurfacePHP/surface/releases/download/v$version/$asset";
+    directory($cache);
+    $temp = temporary($cache, '.download-');
+    try {
+        $stream = fopen("$temp/binary", 'xb');
+        try {
+            download($url, $stream, 134217728);
+        } finally {
+            fclose($stream);
+        }
+        ensure(hash_file('sha256', "$temp/binary") === $hash, "Checksum mismatch for $asset");
+        if (!is_file($file)) {
+            rename("$temp/binary", $file);
+        }
+        ensure(!is_link($file) && hash_file('sha256', $file) === $hash, "Invalid cached plugin: $file");
+        return $file;
+    } finally {
+        removeTree($temp);
     }
 }
 
@@ -328,8 +423,17 @@ function stagePlugins(string $project, string $platform, string $destination, st
     // These mobile packages have no desktop library. Keep native dependencies
     // such as Device mandatory even when a project also targets Android.
     $mobileOnly = [
-        'background_tasks', 'ble', 'calendar', 'contacts', 'force_update', 'native_maps',
-        'nfc', 'qr_scanner', 'screenshots', 'shortcuts', 'text_to_speech',
+        'background_tasks',
+        'ble',
+        'calendar',
+        'contacts',
+        'force_update',
+        'native_maps',
+        'nfc',
+        'qr_scanner',
+        'screenshots',
+        'shortcuts',
+        'text_to_speech',
     ];
     $unavailable = [];
     foreach (discover($project) as $id => $android) {
@@ -348,6 +452,10 @@ function stagePlugins(string $project, string $platform, string $destination, st
                 copy($path, "$destination/$name");
                 continue 2;
             }
+        }
+        if (!$override && ($library = selectedLibrary($platform, $name)) !== null) {
+            copy($library, "$destination/$name");
+            continue;
         }
         if ($android !== null && str_starts_with($platform, 'android/')) {
             continue;

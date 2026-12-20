@@ -12,7 +12,7 @@ on:
         type: string
         default: ''
       private_plugins:
-        description: Build a macOS SDK with the pinned offline plugin catalog
+        description: Build separate native plugin downloads for macOS
         type: boolean
         default: false
   pull_request:
@@ -81,11 +81,6 @@ jobs:
         run: bash platform/macos/build-sdk.sh
       - name: Verify Apple signing requirements and ad hoc macOS packaging
         run: bash tests/apple-release.sh "dist/surface-sdk-macos-$(uname -m)" smoke
-      - name: Stage offline packages
-        if: inputs.private_plugins
-        run: |
-          arch="$(uname -m)"
-          php scripts/stage-official-plugins.php "dist/surface-sdk-macos-$arch" "macos-${arch/x86_64/x64}"
       - name: Launch native application
         run: |
           set -euo pipefail

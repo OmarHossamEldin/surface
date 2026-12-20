@@ -70,8 +70,8 @@ optional Surface Go job, configure `SURFACE_REPO_READ_TOKEN` with read-only
 Contents access to the SDK, Go, plugin-skeleton and all 34 plugin repositories. The standard
 native jobs do not require cross-repository credentials. For private desktop
 archives, manually run both desktop workflows with `private_plugins` enabled.
-This builds native libraries, stages pinned Composer packages, and tests
-offline installation from the resulting ZIP. Use `surface_go` for Android.
+This builds separate native libraries and tests on-demand loading from a
+clean SDK. Select PHP packages with Composer. Use `surface_go` for Android.
 
 ### Private preview installation
 

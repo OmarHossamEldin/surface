@@ -6,12 +6,12 @@ require __DIR__ . '/build.php';
 [, $sdk, $target, $out] = $argv;
 ensure((bool) preg_match('/^(linux|macos|windows)-(x64|arm64)$/D', $target), 'Invalid release target');
 $version = trim(file_get_contents("$sdk/sdk-version"));
-if (is_file("$sdk/android/build-apk.sh") && is_dir("$sdk/packages/device")) {
+ensure(!is_dir("$sdk/packages"), 'Remove the legacy offline catalog before packaging');
+$cache = getenv('SURFACE_PLUGIN_CACHE') ?: ROOT . '/.surface/plugins';
+ensure(!is_dir("$sdk/plugins"), 'Native plugins must be staged outside the SDK');
+if (is_file("$sdk/android/build-apk.sh")) {
     foreach (['arm64-v8a', 'x86_64'] as $abi) {
-        ensure(
-            is_file("$sdk/plugins/android/$abi/libsurface_plugin_device.so"),
-            "Missing Android Device library for $abi",
-        );
+        ensure(is_file("$cache/android/$abi/libsurface_plugin_device.so"), "Missing Android Device library for $abi");
     }
 }
 directory($out);
@@ -57,9 +57,51 @@ if ($withStudio) {
     $zip->addFromString('studio/studio-revision', $revision);
 }
 ksort($files);
+$assets = [];
+$platforms = match ($target) {
+    'linux-x64' => is_dir("$sdk/android") ? ['linux', 'android/arm64-v8a', 'android/x86_64'] : ['linux'],
+    'windows-x64' => ['windows/x64'],
+    'macos-arm64' => ['macos/arm64'],
+    'macos-x64' => ['macos/x86_64'],
+    default => throw new RuntimeException("Unsupported release target $target"),
+};
+foreach ($platforms as $platform) {
+    foreach (glob("$cache/$platform/*surface_plugin_*") as $path) {
+        $key = "$platform/" . basename($path);
+        ensure(
+            is_file($path)
+            && !is_link($path)
+            && preg_match('~^(lib)?surface_plugin_[a-z0-9_]+\.(so|dll|dylib)$~D', basename($path)) === 1,
+            "Unexpected plugin file $key",
+        );
+        $assets[$key] = hash_file('sha256', $path);
+        copy($path, "$out/" . str_replace('/', '-', $key));
+    }
+}
 foreach ($files as $entry => $path) {
+    if ($entry === 'templates/composer.json') {
+        $template = readJson($path);
+        $template->provide = ['surfacephp/surface' => $version];
+        ensure(!isset($template->repositories), 'User templates must resolve plugins through Composer');
+        ensure(
+            $zip->addFromString(
+                $entry,
+                json_encode($template, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n",
+            ),
+            'Cannot add template',
+        );
+        $zip->setExternalAttributesName($entry, ZipArchive::OPSYS_UNIX, 0100644 << 16);
+        continue;
+    }
     ensure($zip->addFile($path, $entry), "Cannot add $entry");
     $zip->setExternalAttributesName($entry, ZipArchive::OPSYS_UNIX, fileperms($path) << 16);
+}
+if ($assets) {
+    ensure(
+        $zip->addFromString('plugin-assets.json', json_encode($assets, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)),
+        'Cannot add plugin checksums',
+    );
+    $zip->setExternalAttributesName('plugin-assets.json', ZipArchive::OPSYS_UNIX, 0100644 << 16);
 }
 ensure($zip->close(), "Cannot write $name");
 $hash = hash_file('sha256', "$out/$name");

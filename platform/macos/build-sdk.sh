@@ -41,10 +41,6 @@ install -m 644 "$root/platform/macos/package.php" "$stage/package.php"
 install -m 644 "$root/scripts/"{cli,plugins,mobile,watch-project,update-sdk,studio,preview-server,preview-worker}.php "$stage/"
 bash platform/macos/stage-ios.sh "$stage"
 php "$root/scripts/build.php" > "$stage/sdk-version"
-if [[ -d "$root/.surface/plugins/macos/$arch" ]]; then
-    mkdir -p "$stage/plugins/macos/$arch"
-    cp -R "$root/.surface/plugins/macos/$arch/." "$stage/plugins/macos/$arch/"
-fi
 install -m 644 "$root/platform/macos/Info.plist" "$bundle/Info.plist"
 plutil -lint "$bundle/Info.plist"
 for binary in "$bundle/MacOS/surface" "$bundle/MacOS/surface.bin" \

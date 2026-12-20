@@ -116,7 +116,7 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 
 [Local acceptance record and open checks for the 33 Surface Go plugins](../private-beta-audit.md)
 
-- [ ] Verify offline Composer installation from the same candidate ZIP on Linux, Windows and macOS.
+- [ ] Verify clean projects and on-demand plugin downloads on Linux, Windows and macOS.
 - [ ] Check each of the 34 packages against its documented support matrix: real result, failure, cancellation where applicable, and absence from an unselected app.
 - [ ] Invite developers to install versioned SDK, Go and plugin builds without a source checkout.
 - [ ] Verify upgrade and rollback between two hosted versions on each supported desktop.

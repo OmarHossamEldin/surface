@@ -91,25 +91,39 @@ function verifyCatalog(object $api): void
     ensure(count(array_filter($props, fn($p) => $p->kind === 'renderer')) === 39, 'Renderer count mismatch');
 }
 
-function offline(string $cli, string $work, string $system): void
+function selectedPlugin(string $cli, string $work, string $system, string $release): void
 {
-    $project = "$work/offline project";
+    $project = "$work/selected plugin";
     run([$cli, 'new', $project]);
-    putenv('COMPOSER_DISABLE_NETWORK=1');
-    putenv("COMPOSER_HOME=$work/empty composer home");
-    putenv('SURFACE_PLUGIN_CACHE');
+    ensure(!is_dir("$project/.surface/packages"), 'New project contains a plugin catalog');
     $manifest = readJson("$project/composer.json");
-    $manifest->repositories[] = ['packagist.org' => false];
-    writeJson("$project/composer.json", $manifest);
-    $composer = composerCommand();
-    $flags = ['--no-plugins', '--no-scripts', '--no-interaction'];
-    run([...$composer, 'require', 'surfacephp/device', ...$flags, '--no-audit'], $project);
-    ensure(!is_link("$project/vendor/surfacephp/device"), 'SDK package was symlinked');
-    $url = str_replace('\\', '/', readJson("$project/composer.lock")->packages[0]->dist->url);
     ensure(
-        str_ends_with($url, '.surface/packages/device') && !preg_match('~^(?:/|[A-Za-z]:)~', $url),
-        'Not a relocatable dependency',
+        !isset($manifest->repositories) && isset($manifest->provide->{'surfacephp/surface'}),
+        'Invalid Composer template',
     );
+    // Use a single local Composer fixture to avoid network access during release checks.
+    $manifest->repositories = [
+        [
+            'type' => 'path',
+            'url' => ROOT . '/plugins/device',
+            'options' => ['symlink' => false, 'versions' => ['surfacephp/device' => '0.1.0']],
+        ],
+        ['packagist.org' => false],
+    ];
+    writeJson("$project/composer.json", $manifest);
+    putenv('COMPOSER_DISABLE_NETWORK=1');
+    putenv('SURFACE_PLUGIN_CACHE');
+    putenv('SURFACE_PLUGIN_ASSETS=' . realpath($release));
+    putenv("SURFACE_PLUGIN_DOWNLOAD_CACHE=$work/cache");
+    run([
+        ...composerCommand(),
+        'require',
+        'surfacephp/device',
+        '--no-plugins',
+        '--no-scripts',
+        '--no-interaction',
+        '--no-audit',
+    ], $project);
     file_put_contents("$project/app.php", <<<'APP'
         <?php
         require getenv('SURFACE_AUTOLOAD');
@@ -135,18 +149,9 @@ function offline(string $cli, string $work, string $system): void
         }],
         'Incorrect native libraries',
     );
-    removeTree("$project/vendor");
-    rename($project, "$work/relocated");
-    $project = "$work/relocated";
-    run([...$composer, 'install', ...$flags], $project);
-    ensure(is_file("$project/vendor/surfacephp/device/src/Device.php"), 'Missing relocated package');
-    $required = array_map(fn($p) => readJson($p)->name, glob("$project/.surface/packages/*/composer.json"));
-    ensure(count(array_unique($required)) === 33, 'Incomplete offline catalog');
-    run([...$composer, 'require', ...$required, ...$flags, '--no-audit', '--quiet'], $project);
-    $installed = array_column(readJson("$project/vendor/composer/installed.json")->packages, 'name');
-    sort($installed);
-    sort($required);
-    ensure($installed === $required, 'Incorrect offline dependencies');
+    ensure(count(glob("$work/cache/*/*")) === 1, 'Expected only the selected native library');
+    putenv("SURFACE_PLUGIN_ASSETS=$work/unavailable");
+    ensure(str_contains(output([$cli, 'check', $project]), 'Device plugin:'), 'Cached device dispatch failed');
 }
 
 [, $source, $release] = $argv;
@@ -223,8 +228,9 @@ if ($system === 'macos') {
 } else {
     ensure(hash_file('sha256', $runner) === hash_file('sha256', $core), 'Wrong runner');
 }
-if (is_dir("$source/packages")) {
-    offline($cli, $dir, $system);
+ensure(!is_dir("$sdk/packages") && !is_dir("$sdk/plugins"), 'SDK bundled optional plugins');
+if (is_file("$sdk/plugin-assets.json")) {
+    selectedPlugin($cli, $dir, $system, $release);
 }
 run([$cli, 'update', '--rollback']);
 clearstatcache();

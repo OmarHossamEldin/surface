@@ -48,49 +48,6 @@ function validateSdk(string $root, ?string $expected = null): string
     return $version;
 }
 
-function download(string $url, $output, int $limit): void
-{
-    if (str_starts_with($url, 'https://')) {
-        if (function_exists('curl_init')) {
-            $curl = curl_init($url);
-            curl_setopt_array($curl, [
-                CURLOPT_FILE => $output,
-                CURLOPT_FAILONERROR => true,
-                CURLOPT_TIMEOUT => 60,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_MAXREDIRS => 8,
-                CURLOPT_MAXFILESIZE_LARGE => $limit,
-                CURLOPT_PROTOCOLS_STR => 'https',
-                CURLOPT_REDIR_PROTOCOLS_STR => 'https',
-            ]);
-            ensure(curl_exec($curl) === true, 'Download failed: ' . curl_error($curl));
-        } else {
-            // The minimal macOS runtime uses the system TLS and certificate store.
-            $command = [
-                '/usr/bin/curl',
-                '--proto',
-                '=https',
-                '--proto-redir',
-                '=https',
-                '-fsSL',
-                '--max-time',
-                '60',
-                '--max-filesize',
-                (string) $limit,
-                $url,
-            ];
-            $process = proc_open($command, [STDIN, $output, STDERR], $pipes);
-            ensure(proc_close($process) === 0, 'Download failed');
-        }
-    } else {
-        ensure(str_starts_with($url, 'file://'), 'Release URLs must use HTTPS or an explicitly configured local file');
-        $input = fopen(rawurldecode($url), 'rb');
-        stream_copy_to_stream($input, $output, $limit + 1);
-        fclose($input);
-    }
-    ensure(fstat($output)['size'] <= $limit, 'Download exceeds the size limit');
-}
-
 function channel(string $root): string
 {
     $base = getenv('SURFACE_RELEASE_INDEX')

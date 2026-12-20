@@ -66,10 +66,6 @@ Copy-Item "$root/scripts/plugins.php", "$root/scripts/watch-project.php", "$root
 $version = php "$root/scripts/build.php"
 if ($LASTEXITCODE -ne 0) { throw 'Could not read SDK version.' }
 Set-Content "$destination/sdk-version" -Encoding ASCII $version
-if (Test-Path "$root/.surface/plugins/windows/x64") {
-    New-Item -ItemType Directory -Force "$destination/plugins/windows/x64" | Out-Null
-    Copy-Item "$root/.surface/plugins/windows/x64/*" "$destination/plugins/windows/x64" -Force
-}
 Copy-Item "$root/LICENSE" $destination -Force
 Copy-Item "$root/NSH-LICENSE" $destination -Force
 Copy-Item "$php/license.txt" "$destination/PHP-LICENSE" -Force

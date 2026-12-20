@@ -87,11 +87,11 @@ tested. Include a screenshot for visible UI changes.
 
 ## Release packaging for maintainers
 
-Run the desktop and Apple workflows with the offline plugin catalog enabled.
+Run the desktop and Apple workflows with separate native plugin builds enabled.
 Download `linux-sdk`, `windows-sdk` and `macos-native-smoke` into separate
 directories under `artifacts/`, preserving each `release/` subdirectory.
 Use a new output directory and enable `private_plugins` on both desktop
-workflows. Assembly requires all 33 offline packages, the Android template,
+workflows. Publish the native libraries alongside the archives. Assembly requires the Android template,
 executable launchers and the same Studio revision on all three platforms.
 
 ```sh
@@ -118,7 +118,7 @@ Run `composer install --no-dev`, `bun install --frozen-lockfile` and
 smoke tests; release assembly rejects ZIPs missing Studio.
 Run `surface studio` offline and close it before `surface upgrade` or rollback.
 
-For a Linux SDK with the Android template and offline packages, run
+For a Linux SDK with the Android template and separate plugin assets, run
 `bash scripts/build-plugins.sh linux arm64-v8a x86_64` before staging the SDK.
 Both Android ABIs need Device. Desktop builds warn about mobile-only plugins;
 their native operations remain unavailable on desktop.
