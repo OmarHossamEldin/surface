@@ -46,7 +46,7 @@ installation. See the [installation guide](https://surfacephp.com/wiki/Getting-S
 
 ## Surface Studio
 
-Studio is available in the [0.6.0 beta](https://github.com/SurfacePHP/surface/releases/tag/v0.6.0-beta.1).
+Studio is available in the [0.6.0 beta](https://github.com/SurfacePHP/surface/releases/tag/v0.6.0-beta.2).
 The standard installer still installs 0.5.0. See the [Studio repository](https://github.com/SurfacePHP/studio)
 for source code and [Linux packages](platform/linux/sdk/README.md) for installation options.
 

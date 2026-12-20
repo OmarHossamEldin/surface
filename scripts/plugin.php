@@ -109,7 +109,9 @@ function validatePlugin(string $path, object $data): void
         "Invalid features: $path",
     );
     ensure(
-        isset($meta->plugin) ? $meta->plugin === $plugin : $features && !isset($meta->android),
+        property_exists($meta, 'phpOnly')
+            ? (array) $meta === ['phpOnly' => true]
+            : (isset($meta->plugin) ? $meta->plugin === $plugin : $features && !isset($meta->android)),
         "Invalid plugin id or features: $path",
     );
     if (isset($meta->android)) {
