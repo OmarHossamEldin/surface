@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+prefix="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+payload="$prefix/share/surfacephp"
+read -r version digest < "$payload/install-linux-x64.txt"
+[[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+case "${1:-}" in
+    upgrade|update)
+        echo "SurfacePHP $version is managed by your Linux package. Update or roll back the package or AppImage."
+        [[ "${2:-}" == --check ]] && exit 0
+        exit 1 ;;
+esac
+
+# System packages and portable mounts are read-only. Symfony and the SDK
+# need a writable cache, and MCP needs an SDK path that survives unmount.
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/surfacephp"
+sdk="$cache/$digest"
+if [[ ! -x "$sdk/surface" ]]; then
+    (
+        umask 077
+        mkdir -p "$cache"
+        exec 9>"$cache/$digest.lock"
+        flock 9
+        [[ ! -x "$sdk/surface" ]] || exit 0
+        archive="$payload/surface-sdk-linux-x64.zip"
+        [[ "$(sha256sum < "$archive" | cut -d' ' -f1)" == "$digest" ]] || {
+            echo 'SurfacePHP SDK checksum mismatch' >&2
+            exit 1
+        }
+        tmp="$(mktemp -d "$cache/.install.XXXXXXXX")"
+        trap 'rm -rf -- "$tmp"' EXIT
+        unzip -q "$archive" -d "$tmp"
+        [[ -x "$tmp/surface" && -f "$tmp/studio/start.php" && "$(cat "$tmp/sdk-version")" == "$version" ]]
+        mv -T "$tmp" "$sdk"
+    )
+fi
+if [[ -f /.flatpak-info ]]; then
+    export SURFACE_STUDIO_DATA="${SURFACE_STUDIO_DATA:-$XDG_DATA_HOME/studio}"
+fi
+exec "$sdk/surface" "$@"

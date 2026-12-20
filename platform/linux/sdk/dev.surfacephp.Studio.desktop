@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Surface Studio
+Comment=Create, run and package SurfacePHP projects
+Exec=surface studio
+Icon=dev.surfacephp.Studio
+Terminal=true
+Categories=Development;IDE;
+Keywords=PHP;SurfacePHP;SDK;

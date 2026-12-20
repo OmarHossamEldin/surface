@@ -1,0 +1,27 @@
+pkgname=surfacephp-bin
+pkgver=@ARCH_VERSION@
+pkgrel=1
+pkgdesc='SurfacePHP SDK and Surface Studio'
+arch=('x86_64')
+url='https://github.com/SurfacePHP/surface'
+license=('MIT')
+depends=('bash' 'coreutils' 'util-linux' 'unzip' 'webkitgtk-6.0' 'gst-plugins-base' 'xdg-utils')
+optdepends=('zenity: native folder selection' 'github-cli: GitHub Actions builds')
+provides=('surfacephp')
+conflicts=('surfacephp')
+options=('!strip' '!debug')
+source=("surface-sdk-@VERSION@.zip::$url/releases/download/v@VERSION@/surface-sdk-linux-x64.zip"
+        'surface' 'dev.surfacephp.Studio.desktop' 'dev.surfacephp.Studio.svg')
+noextract=('surface-sdk-@VERSION@.zip')
+sha256sums=(@SUMS@)
+
+package() {
+    local dir="$pkgdir/usr/share/surfacephp"
+    install -Dm644 surface-sdk-@VERSION@.zip "$dir/surface-sdk-linux-x64.zip"
+    printf '%s %s\n' '@VERSION@' "${sha256sums[0]}" > "$dir/install-linux-x64.txt"
+    install -Dm755 surface "$pkgdir/usr/bin/surface"
+    install -Dm644 dev.surfacephp.Studio.desktop -t "$pkgdir/usr/share/applications"
+    install -Dm644 dev.surfacephp.Studio.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    install -d "$pkgdir/usr/share/licenses/$pkgname"
+    unzip -p surface-sdk-@VERSION@.zip LICENSE > "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
