@@ -3990,6 +3990,7 @@ dependencies = [
  "nsh-extra",
  "serde_json",
  "tokio",
+ "ureq",
 ]
 
 [[package]]

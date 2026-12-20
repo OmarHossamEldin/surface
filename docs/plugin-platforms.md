@@ -21,6 +21,28 @@ Optional Composer packages share the PHP request API. Implementation
 availability differs by OS; an unavailable capability fails explicitly
 and never simulates success.
 
+### Desktop development branches
+
+The following overrides the release table below only when using this SDK
+branch with the matching `feat/desktop-support` plugin branches. Build the
+plugin for the target architecture and stage it in the application cache.
+These are source capabilities; Windows cross-builds and macOS Rust checks
+do not verify native UI, permissions or hardware.
+
+| Package | Desktop behavior |
+| --- | --- |
+| Camera | Linux and Windows: FFmpeg after confirmation. macOS: ImageKit camera sheet, JPEG or cancellation. Set `SURFACE_MACOS_CAMERA_REASON` when packaging. |
+| Location | Linux: XDG portal. macOS: one Core Location fix with authorization and timeout. Windows requires location access. |
+| Background Tasks | Persistent deadlines. Drain on resume. Notifications are best effort while running; no wakeup of a closed app. |
+| Force Update | Compile each release with `SURFACE_APP_BUILD` and `SURFACE_UPDATE_URL`. Opens an HTTPS page. |
+| Screenshots | Linux: interactive portal, potentially the entire screen. macOS: window picker. Windows: PrintWindow. No protection against capture. |
+| Shortcuts | XDG applications, Windows Start menu or macOS `.command` launchers. Handle launch IDs once; no automatic pinning. |
+| Push | Optional HTTPS ntfy subscription while running. Configure `SURFACE_NTFY_SERVER`, `SURFACE_NTFY_TOPIC` and a read-only `SURFACE_NTFY_TOKEN` for a private topic. |
+| QR Scanner, Contacts, Calendar, Native Maps, Share | Image files, vCard, iCalendar, external maps and mail handoffs respectively where no native picker is available. |
+| Speech | Linux requires FFmpeg and whisper-cli. See the plugin README for model configuration. |
+
+### Release baseline
+
 | Plugin | Android | Linux | Windows | macOS | iOS/iPadOS | tvOS |
 | --- | --- | --- | --- | --- | --- | --- |
 | [AdMob](https://github.com/SurfacePHP/admob) | Demo ads verified on emulator | Unavailable | Unavailable | Unavailable | Demo ads verified on iOS simulator | Unavailable |

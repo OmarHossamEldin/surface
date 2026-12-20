@@ -41,11 +41,16 @@ use refs::SurfaceRef;
 pub use nsh_bridge::{component_catalog, component_names, error_element};
 pub use services::SERVICES as SERVICE_NAMES;
 
+#[cfg(all(feature="push",any(target_os="linux",target_os="windows",target_os="macos")))]
+mod desktop_push;
+
 /// Installs upstream native module hooks on the platform's launch thread.
 pub fn install_native_modules() {
     let _ = nsh_extra::registry();
     #[cfg(any(feature = "photos", feature = "push"))]
     extra_events::install();
+    #[cfg(all(feature="push",any(target_os="linux",target_os="windows",target_os="macos")))]
+    desktop_push::install();
 }
 
 #[cfg(all(target_os = "ios", feature = "photos"))]
@@ -449,11 +454,26 @@ fn apply_color_scheme(scheme: Option<nsh_core::platform::Appearance>) {
 /// NSH component rendering the current SurfacePHP snapshot.
 pub struct SurfaceRoot;
 
+static LINK_HANDLER: std::sync::OnceLock<(String, fn(String))> = std::sync::OnceLock::new();
+
+pub fn install_link_handler(scheme: String, handler: fn(String)) {
+    let _ = LINK_HANDLER.set((scheme, handler));
+}
+
 impl nsh_core::element::Component for SurfaceRoot {
     type Props = SurfaceRootProps;
     type Event = nsh_core::element::NoEvent;
 
     fn view(props: SurfaceRootProps, _: Scope<Self::Event>) -> impl IntoElement {
+    if props.poll {
+        if let Some((scheme, handler)) = LINK_HANDLER.get() {
+            nsh_core::element::spawn(async move {
+                loop {
+                    handler(nsh_core::element::next_url_scheme_open_for(scheme.clone()).await);
+                }
+            });
+        }
+    }
     let dispatcher = props.dispatcher;
     renderers::install(dispatcher.clone());
     // Dynamic color scheme (`_surfaceColorScheme` root marker).
@@ -577,6 +597,10 @@ pub fn root_with_runtime(node: Node, dispatcher: Dispatcher, scheme: Option<&str
         dispatcher: Some(dispatcher.clone()),
         poll: true,
     });
+    let root = match LINK_HANDLER.get() {
+        Some((name, _)) => root.url_schemes([name.clone()]),
+        None => root,
+    };
     match scheme {
         Some("light") => root.appearance(nsh_core::platform::Appearance::Light),
         Some("dark") => root.appearance(nsh_core::platform::Appearance::Dark),

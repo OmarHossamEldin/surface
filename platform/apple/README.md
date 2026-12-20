@@ -1,5 +1,12 @@
 # Apple mobile native apps (iOS / tvOS)
 
+Set `SURFACE_APPLE_BACKGROUND_AUDIO=1` only for apps that need background
+playback. This adds `audio` alongside any existing `UIBackgroundModes`.
+When plugins share camera or location access, set `SURFACE_APPLE_NSCameraUsageDescription`,
+`SURFACE_APPLE_NSLocationWhenInUseUsageDescription` and
+`SURFACE_APPLE_NSLocationAlwaysAndWhenInUseUsageDescription` as applicable
+to explain all uses in the system prompts. Application descriptions override defaults.
+
 The macOS SDK includes an iOS builder. Use `surface check . --platform ios`
 and `surface build . --platform ios` for the Apple silicon simulator.
 Set `SURFACE_IOS_TARGET=aarch64-apple-ios` for a device build; configure

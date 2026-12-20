@@ -87,6 +87,15 @@ if (str_starts_with($platform, 'iPhone')) {
             }
         }
     }
+    if (isset($enabled['deep_links'])) {
+        ensure((bool) preg_match('/^[a-zA-Z][a-zA-Z0-9.-]+$/D', $id), 'Invalid URL scheme');
+        $info['CFBundleURLTypes'] = [['CFBundleURLSchemes' => [$id]]];
+    }
+    if (isset($enabled['firebase'])) {
+        $info['FirebaseAppDelegateProxyEnabled'] = false;
+        $info['FirebaseMessagingAutoInitEnabled'] = false;
+        $enabled['push'] = true;
+    }
     if (isset($enabled['force_update']) && getenv('SURFACE_APP_STORE_ID')) {
         $info['SurfaceAppStoreID'] = getenv('SURFACE_APP_STORE_ID');
     }
@@ -133,6 +142,9 @@ if (str_starts_with($platform, 'iPhone')) {
     if (isset($enabled['push'])) {
         $info['UIBackgroundModes'][] = 'remote-notification';
     }
+    if (getenv('SURFACE_APPLE_BACKGROUND_AUDIO') === '1') {
+        $info['UIBackgroundModes'][] = 'audio';
+    }
     if (isset($enabled['background_tasks'])) {
         $info['UIBackgroundModes'][] = 'fetch';
         $info['BGTaskSchedulerPermittedIdentifiers'] = ["$id.refresh"];
@@ -157,6 +169,13 @@ if (str_starts_with($platform, 'iPhone')) {
         'UIInterfaceOrientationPortraitUpsideDown',
     ];
     foreach ($pluginInfo as $key => $value) {
+        if (in_array($key, ['NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription',
+            'NSLocationAlwaysAndWhenInUseUsageDescription'], true)) {
+            ensure(is_string($value) && trim($value) !== '', "Missing privacy description: $key");
+            // Multiple features can share a permission. The app can explain all uses together.
+            $info[$key] = getenv("SURFACE_APPLE_$key") ?: ($info[$key] ?? $value);
+            continue;
+        }
         ensure(!isset($info[$key]) && !preg_match('/^(CFBundle|NSAppTransportSecurity)/', $key),
             "Reserved Info.plist key: $key");
         $info[$key] = $value;

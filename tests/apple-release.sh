@@ -21,6 +21,35 @@ case "$mode" in
         grep -F APPLE_SIGN_IDENTITY "$work/log"
         "$sdk/surface" build templates "$app" --platform macos
         codesign --verify --deep --strict "$app"
+        root="$(cd "$(dirname "$0")/.." && pwd -P)"
+        mkdir -p "$work/project/vendor/composer"
+        touch "$work/project/app.php"
+        cat > "$work/project/vendor/composer/installed.json" <<'JSON'
+{"packages":[
+  {"name":"example/scanner","extra":{"surfacephp":{"plugin":"scanner","ios":{"infoPlist":{
+    "NSCameraUsageDescription":"Scan a page",
+    "NSLocationWhenInUseUsageDescription":"Select a place",
+    "NSLocationAlwaysAndWhenInUseUsageDescription":"Notify on arrival"
+  }}}}},
+  {"name":"example/features","extra":{"surfacephp":{"features":["camera","location","push"]}}},
+  {"name":"example/tasks","extra":{"surfacephp":{"plugin":"background_tasks"}}},
+  {"name":"example/links","extra":{"surfacephp":{"plugin":"deep_links"}}},
+  {"name":"example/messaging","extra":{"surfacephp":{"plugin":"firebase"}}}
+]}
+JSON
+        SURFACE_APPLE_BACKGROUND_AUDIO=1 SURFACE_APPLE_NSCameraUsageDescription='Capture and scan' \
+            SURFACE_APPLE_NSLocationWhenInUseUsageDescription='Locate and select' \
+            php "$root/platform/apple/prepare-app.php" "$root" "$work/stage" "$work/project" iPhoneOS 17.0 18.0
+        plist="$work/stage/Info.plist"
+        [[ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw -o - "$plist")" == "$SURFACE_APPLE_APP_ID" ]]
+        [[ "$(plutil -extract FirebaseMessagingAutoInitEnabled raw -o - "$plist")" == false ]]
+        [[ "$(plutil -extract FirebaseAppDelegateProxyEnabled raw -o - "$plist")" == false ]]
+        [[ "$(plutil -extract NSCameraUsageDescription raw -o - "$plist")" == 'Capture and scan' ]]
+        [[ "$(plutil -extract NSLocationWhenInUseUsageDescription raw -o - "$plist")" == 'Locate and select' ]]
+        [[ "$(plutil -extract NSLocationAlwaysAndWhenInUseUsageDescription raw -o - "$plist")" == 'Notify on arrival' ]]
+        for mode in audio fetch remote-notification; do
+            plutil -extract UIBackgroundModes json -o - "$plist" | grep -F "\"$mode\""
+        done
         ;;
     macos)
         "$sdk/surface" build templates "$app" --platform macos --release

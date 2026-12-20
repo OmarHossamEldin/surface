@@ -1,0 +1,31 @@
+name: Desktop plugin probes
+on:
+  push:
+    branches: [ci/desktop-probes]
+    paths: ['tests/desktop-*', '.github/workflows/desktop-probes.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      SURFACE_APP_BUILD: '17'
+      SURFACE_UPDATE_URL: https://example.org/update
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libudev-dev
+      - run: rustup update stable
+      - run: python3 tests/desktop-probes.py
+        if: runner.os != 'Windows'
+      - run: python tests/desktop-probes.py
+        if: runner.os == 'Windows'

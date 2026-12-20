@@ -341,6 +341,17 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
         .parent()
         .ok_or("Application directory unavailable")?
         .to_path_buf();
+    #[cfg(target_os = "macos")]
+    if let Some(dir) = native_plugins::configure().filter(|d| d.join("libsurface_plugin_deep_links.dylib").is_file()) {
+        let response = native_plugins::dispatch(b"deep_links", b"scheme", b"{}", Some(dir));
+        if let Some(scheme) = response["value"].as_str() {
+            nsh_backend::install_link_handler(scheme.to_owned(), |url| {
+                if let Ok(payload) = serde_json::to_vec(&serde_json::json!({"url":url})) {
+                    native_plugins::dispatch(b"deep_links", b"receive", &payload, native_plugins::configure());
+                }
+            });
+        }
+    }
     let (initial, dispatcher, worker) = start_runtime(path)?;
     let window = WindowConfig::deserialize(&initial["window"]).map_err(|e| e.to_string())?;
     let root = nsh_backend::root_with_runtime(
@@ -370,9 +381,34 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
 fn run_app(path: &Path) -> Result<ExitCode, String> {
     unsafe extern "C" {
         fn surface_apple_plugins_start();
+        fn surface_link_scheme() -> *const c_char;
+        fn surface_link_open(url: *const c_char);
+        fn surface_remote_event(kind: c_int, data: *const std::ffi::c_void, length: usize);
     }
     // Register selected background handlers on the main thread before launch.
     unsafe { surface_apple_plugins_start() };
+    let scheme = unsafe { surface_link_scheme() };
+    if !scheme.is_null() {
+        let scheme = unsafe { CStr::from_ptr(scheme) }.to_string_lossy().into_owned();
+        nsh_backend::install_link_handler(scheme, |url| {
+            if let Ok(url) = CString::new(url) {
+                unsafe { surface_link_open(url.as_ptr()) };
+            }
+        });
+    }
+    use nsh_platform_ios::ApplicationEvent;
+    nsh_platform_ios::on_application_event(|event| match event {
+        ApplicationEvent::RegisteredForRemoteNotifications { device_token, .. } => unsafe {
+            surface_remote_event(1, device_token.as_ptr().cast(), device_token.len());
+        },
+        ApplicationEvent::FailedToRegisterForRemoteNotifications { .. } => unsafe {
+            surface_remote_event(2, ptr::null(), 0);
+        },
+        ApplicationEvent::RemoteNotification { user_info, .. } => unsafe {
+            surface_remote_event(3, user_info.as_ptr().as_ptr(), 0);
+        },
+        _ => {}
+    });
     nsh_backend::install_native_modules();
     #[cfg(any(feature = "photos", feature = "full"))]
     nsh_platform_ios::set_components(nsh_backend::register_ios_components);
@@ -544,6 +580,16 @@ fn command() -> Result<ExitCode, String> {
         std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;
         std::env::set_var("SURFACE_DATA_DIR", data);
         return run_app(&bundle.join("surface-app/app/main.php"));
+    }
+    #[cfg(target_os = "linux")]
+    if (4..=11).contains(&args.len()) && args[2] == "--surface-share" {
+        return run_app(Path::new(&args[1]));
+    }
+    #[cfg(target_os = "linux")]
+    if args.len() == 3 && std::env::var("SURFACE_APP_ID").is_ok_and(|id| {
+        !id.is_empty() && args[2].to_str().is_some_and(|url| url.starts_with(&format!("{id}://open")))
+    }) {
+        return run_app(Path::new(&args[1]));
     }
     if args.len() == 2 {
         return run_app(Path::new(&args[1]));
