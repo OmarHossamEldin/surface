@@ -95,8 +95,7 @@ skip prereleases by default.
 Studio ships inside each desktop SDK ZIP. Clone the separate `SurfacePHP/studio`
 repository at the commit in `scripts/studio-revision` into `apps/studio`.
 Run `composer install --no-dev`, `bun install --frozen-lockfile` and
-`bun run verify` there (Bun 1.5+). Keep these builds private while Studio
-is private. Public CI uses anonymous downloads only. `--sdk-only` is for
+`bun run verify` there (Bun 1.5+). Public CI uses anonymous downloads only. `--sdk-only` is for
 smoke tests; release assembly rejects ZIPs missing Studio.
 Run `surface studio` offline and close it before `surface upgrade` or rollback.
 
