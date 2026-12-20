@@ -74,6 +74,15 @@ if (getenv('SURFACE_ANDROID_UNSIGNED') === '1') {
 }
 $application = $manifest->getElementsByTagName('application')->item(0);
 $application->setAttributeNS(ANDROID_NS, 'android:label', $label);
+if ($devClient && ($branding = devClientBranding($project)) !== null) {
+    stageDevIcons("$branding/android", "$stage/dev-res", [
+        'drawable/surface_dev_mark.xml',
+        'mipmap-anydpi-v33/surface_dev.xml',
+        'values/surface_dev.xml',
+    ]);
+    $application->setAttributeNS(ANDROID_NS, 'android:icon', '@mipmap/surface_dev');
+    $application->setAttributeNS(ANDROID_NS, 'android:roundIcon', '@mipmap/surface_dev');
+}
 if (($version = getenv('SURFACE_ANDROID_VERSION_NAME')) !== false) {
     $manifest->setAttributeNS(ANDROID_NS, 'android:versionName', $version);
 }

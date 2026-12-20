@@ -69,6 +69,7 @@ if [[ -d "$stage/libraries" ]]; then
 else
 res_args=()
 if [[ -d "$template/res" ]]; then res_args=(-S "$template/res"); fi
+if [[ -d "$stage/dev-res" ]]; then res_args+=(-S "$stage/dev-res"); fi
 "$tools/aapt" package -f -I "$jar" "${res_args[@]+"${res_args[@]}"}" -M "$stage/AndroidManifest.xml" \
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 fi

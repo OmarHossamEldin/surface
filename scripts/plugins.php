@@ -237,6 +237,35 @@ function discover(string $project): array
     return $plugins;
 }
 
+/** v0.1.0 and the bundled launcher have no icon assets. */
+function devClientBranding(string $project): ?string
+{
+    foreach (installedPackages($project) as $package) {
+        if (($package->name ?? null) !== 'surfacephp/dev-client') {
+            continue;
+        }
+        $vendor = realpath("$project/vendor");
+        $dir = realpath("$project/vendor/surfacephp/dev-client/branding");
+        if (!$dir) {
+            return null;
+        }
+        ensure($vendor && str_starts_with($dir, $vendor . DIRECTORY_SEPARATOR), 'Invalid Dev Client branding directory');
+        return $dir;
+    }
+    return null;
+}
+
+function stageDevIcons(string $branding, string $destination, array $files): void
+{
+    foreach ($files as $file) {
+        $source = realpath("$branding/$file");
+        ensure($source && str_starts_with($source, $branding . DIRECTORY_SEPARATOR) && is_file($source),
+            "Missing or invalid Dev Client icon: $file");
+        directory(dirname("$destination/$file"));
+        ensure(copy($source, "$destination/$file"), "Cannot stage Dev Client icon: $file");
+    }
+}
+
 /** Stage only the pairing launcher. The developer's PHP project runs on the host. */
 function stageDevClient(string $project, string $app, string $label): void
 {

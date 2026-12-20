@@ -18,6 +18,7 @@ else
     jar cf host-api.jar -C host-api .
 fi
 if [[ -d "$base/res" ]]; then cp -R "$base/res" res; fi
+if [[ -d dev-res ]]; then mkdir -p res; cp -R dev-res/. res/; fi
 if [[ ! -f maven.json ]]; then
     helper="$dir/surface-android-libraries"
     if [[ -n "${4:-}" ]]; then

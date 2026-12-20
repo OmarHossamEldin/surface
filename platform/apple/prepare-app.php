@@ -63,6 +63,15 @@ $info = [
     'UILaunchScreen' => new stdClass(),
 ];
 if (str_starts_with($platform, 'iPhone')) {
+    if ($devClient && ($branding = devClientBranding($project)) !== null) {
+        stageDevIcons("$branding/ios", $bundle, [
+            'SurfaceDev60@2x.png', 'SurfaceDev60@3x.png', 'SurfaceDev76@2x.png', 'SurfaceDev83.5@2x.png',
+        ]);
+        $info['CFBundleIcons'] = ['CFBundlePrimaryIcon' => ['CFBundleIconFiles' => ['SurfaceDev60']]];
+        $info['CFBundleIcons~ipad'] = ['CFBundlePrimaryIcon' => [
+            'CFBundleIconFiles' => ['SurfaceDev76', 'SurfaceDev83.5'],
+        ]];
+    }
     $enabled = array_fill_keys(
         !$project || getenv('SURFACE_FULL_RUNTIME') === '1' ? FEATURES : nativeFeatures($project),
         true,
