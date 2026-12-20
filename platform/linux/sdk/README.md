@@ -1,6 +1,6 @@
 # Linux SDK packages
 
-These x86-64 packages ship the SDK, Studio and the offline catalog. For
+These x86-64 packages ship the SDK and Studio. Install plugins separately with Composer. For
 distributing your own app, use `surface build . --format deb` (or `rpm`,
 `pacman`, `flatpak`, `appimage`) instead.
 
@@ -34,7 +34,7 @@ GTK 4 and WebKitGTK 6. Without FUSE, set `APPIMAGE_EXTRACT_AND_RUN=1`.
 
 ```sh
 flatpak install --user ./surfacephp-*.flatpak
-flatpak run dev.surfacephp.Studio//beta studio
+flatpak run dev.surfacephp.Studio//stable studio
 ```
 
 Requires GNOME Platform 51. The sandbox can access `~/SurfaceProjects` and

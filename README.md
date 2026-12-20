@@ -46,8 +46,8 @@ installation. See the [installation guide](https://surfacephp.com/wiki/Getting-S
 
 ## Surface Studio
 
-Studio is available in the [0.6.0 beta](https://github.com/SurfacePHP/surface/releases/tag/v0.6.0-beta.2).
-The standard installer still installs 0.5.0. See the [Studio repository](https://github.com/SurfacePHP/studio)
+The [desktop SDK](https://github.com/SurfacePHP/surface/releases/latest) includes Studio.
+Install optional plugins with Composer in your project. See the [Studio repository](https://github.com/SurfacePHP/studio)
 for source code and [Linux packages](platform/linux/sdk/README.md) for installation options.
 
 Run `surface studio` to open the local dashboard at `http://127.0.0.1:8731/`.
@@ -58,7 +58,7 @@ both together. `surface upgrade --rollback` restores the previous SDK and Studio
 Create or import a project, run it locally, and download a desktop ZIP.
 For a different operating system, select **Builds → GitHub Actions**.
 The [Studio guide](docs/wiki/Surface-Studio.md) covers the workflow, signing
-requirements, agent access and beta limitations.
+requirements, agent access and platform limitations.
 
 ## Mobile plugins
 

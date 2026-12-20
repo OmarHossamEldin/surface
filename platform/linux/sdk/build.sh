@@ -94,6 +94,8 @@ cp -a AppDir/usr/. build/files/
 sed -i '2i if [[ $# == 0 ]]; then set -- studio; fi' build/files/bin/surface
 flatpak build-finish --command=surface --share=ipc --share=network --socket=wayland \
     --socket=fallback-x11 --device=dri --filesystem='~/SurfaceProjects:create' build
-flatpak build-export repo build beta
-flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo repo "$out/$base.flatpak" "$id" beta
+branch=stable
+if [[ "$version" == *-beta.* ]]; then branch=beta; fi
+flatpak build-export repo build "$branch"
+flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo repo "$out/$base.flatpak" "$id" "$branch"
 (cd "$out" && sha256sum ./*.deb ./*.rpm ./*.pkg.tar.zst ./*.AppImage ./*.flatpak > SHA256SUMS)
