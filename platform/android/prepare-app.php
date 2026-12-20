@@ -74,6 +74,10 @@ if (getenv('SURFACE_ANDROID_UNSIGNED') === '1') {
 }
 $application = $manifest->getElementsByTagName('application')->item(0);
 $application->setAttributeNS(ANDROID_NS, 'android:label', $label);
+if (getenv('SURFACE_ANDROID_GO') === '1') {
+    $application->setAttributeNS(ANDROID_NS, 'android:icon', '@mipmap/surface_go');
+    $application->setAttributeNS(ANDROID_NS, 'android:roundIcon', '@mipmap/surface_go');
+}
 if (($version = getenv('SURFACE_ANDROID_VERSION_NAME')) !== false) {
     $manifest->setAttributeNS(ANDROID_NS, 'android:versionName', $version);
 }

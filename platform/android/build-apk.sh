@@ -167,7 +167,11 @@ javac --release 11 -classpath "$classpath" -d "$stage/classes" \
     "$root/platform/android/SurfaceBridge.java" "${plugin_sources[@]}"
 mapfile -d '' classes < <(find "$stage/classes" -type f -name '*.class' -print0)
 "$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "${classes[@]}" "${extra_jars[@]}"
-"$tools/aapt" package -f -I "$jar" -M "$manifest" -S "$root/platform/android/res" \
+resources=(-S "$root/platform/android/res")
+if [[ "${SURFACE_ANDROID_GO:-0}" == 1 ]]; then
+    resources+=(-S "$project/branding/android")
+fi
+"$tools/aapt" package -f -I "$jar" -M "$manifest" "${resources[@]}" \
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 fi
 php "$root/platform/android/apk-payload.php" append "$stage" "$stage/dex"
