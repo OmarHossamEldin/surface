@@ -86,6 +86,7 @@ final class PreviewConnectionTest extends TestCase
         $handler = HandlerStack::create(new MockHandler([
             new Response(200, [], '{"ok":true,"snapshot":{"version":1,"root":{"id":"before"}}}'),
             new Response(503),
+            new Response(503),
             new Response(200, [], '{"ok":true,"snapshot":{"version":1,"root":{"id":"after"}}}'),
         ]));
         $handler->push(Middleware::history($history));
@@ -93,6 +94,8 @@ final class PreviewConnectionTest extends TestCase
             'handler' => $handler,
         ]));
         self::assertStringContainsString('before', $session->snapshot());
+        self::assertNull($session->tick());
+        usleep(1_050_000);
         $offline = json_decode($session->tick())->root->children[1]->children[0];
         self::assertStringContainsString('Reconnecting', $offline->props->text);
         self::assertSame([], $offline->children);
@@ -100,6 +103,7 @@ final class PreviewConnectionTest extends TestCase
         usleep(1_050_000);
         self::assertStringContainsString('after', $session->tick());
         self::assertSame('snapshot', json_decode((string) $history[2]['request']->getBody())->action);
+        self::assertSame('snapshot', json_decode((string) $history[3]['request']->getBody())->action);
     }
 
     #[RunInSeparateProcess]
