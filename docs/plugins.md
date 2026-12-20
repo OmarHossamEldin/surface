@@ -1,34 +1,29 @@
 # SurfacePHP plugins
 
-Official plugins are optional, MIT-licensed Composer packages. The 24 native
-plugins ship their own platform implementations. Another 10 packages expose
-typed PHP APIs and select native NSH features at build time: `push`, `speech`,
-`photos`, `editor`, `rich-editor`, `terminal`, `charts`, `emoji-picker`,
-`math` and `syntax-highlight`. Each has a separate repository.
+SurfacePHP and its SDK install without plugin packages or plugin binaries.
+Surface Go is a separate preview app with 33 built-in packages.
 
-Surface Go includes 33 of the 34 plugins. [AdMob](https://github.com/SurfacePHP/admob)
-requires an Android or iOS app build with the Google Mobile Ads SDK.
-Install it with `composer require surfacephp/admob` and follow the linked setup guide.
-
-## Install a plugin offline
-
-If your SurfacePHP installation includes the offline catalog,
-`surface new` copies it into the ignored `.surface/packages/`
-directory. Composer mirrors only the packages you select into `vendor/`.
-Composer 2 and PHP 8.4.1+ are development dependencies.
+## Install a plugin
 
 ```sh
 surface new hello
 cd hello
-COMPOSER_DISABLE_NETWORK=1 composer require surfacephp/device
+composer require surfacephp/device
 surface check .
 ```
 
-The runtime supplies `surfacephp/surface`. Package versions follow
-Surface Go's exact constraints; each package also records its pinned Git
-revision. Developers do not need credentials for the individual repositories.
-On a fresh clone, copy `packages/` from the matching SurfacePHP installation into `.surface/`
-before `composer install`. The lock file contains project-relative paths.
+Composer installs the selected PHP package and its dependencies. The runtime
+provides `surfacephp/surface`. Commit `composer.lock` and run `composer install`
+after cloning. No local package repository is required.
+
+When a selected plugin needs a prebuilt native library, the first check, run
+or build downloads just that platform's library. Surface verifies its SHA-256
+against the installed release and caches it for reuse. `SURFACE_PLUGIN_CACHE`
+can point to a manually populated cache for offline builds.
+
+For an older project, remove the `.surface/packages/*` path repository from
+`composer.json` and update the selected packages through Composer before
+removing the old offline copies.
 
 ## Declaring native dependencies
 
@@ -85,7 +80,6 @@ embedded runtime, then run:
 export CARGO_BUILD_JOBS=1
 bash scripts/build-plugins.sh linux
 bash scripts/build-linux-sdk.sh
-php scripts/stage-official-plugins.php dist/surface-sdk-release linux-x64
 php scripts/package-sdk-release.php dist/surface-sdk-release linux-x64 dist/private
 php tests/sdk-release.php dist/surface-sdk-release dist/private
 SURFACE_ANDROID_OUTPUT="$PWD/dist/surface-go.apk" bash apps/surface-go/build-android.sh x86_64 arm64-v8a

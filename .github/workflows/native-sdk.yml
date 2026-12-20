@@ -9,7 +9,7 @@ on:
         options: [both, linux, windows, web-probes, backend]
         default: both
       private_plugins:
-        description: Build SDKs with the pinned offline plugin catalog
+        description: Build separate native plugin downloads and the Android template
         type: boolean
         default: false
   pull_request:
@@ -157,17 +157,17 @@ jobs:
       - name: Include and exercise the Android builder
         if: inputs.private_plugins
         run: |
-          tar -C dist/surface-sdk-release -xf dist/android-template.tar
+          tar -C dist/surface-sdk-release -xf dist/android-template.tar android
+          tar -C .surface -xf dist/android-template.tar plugins/android
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           bash tests/android-libraries.sh dist/surface-sdk-release/android
           bash tests/android-release.sh dist/surface-sdk-release/surface
-      - name: Verify Surface Go bindings and stage offline packages
+      - name: Verify Surface Go bindings
         if: inputs.private_plugins
         run: |
           composer install --no-interaction --prefer-dist
           composer install --working-dir=apps/surface-go --no-interaction
           php tests/plugin-packages.php dist/surface-sdk-release/surface
-          php scripts/stage-official-plugins.php dist/surface-sdk-release linux-x64
       - name: Test CLI and updater
         run: |
           SURFACE_TEST_CORE=1 bash tests/cli.sh dist/surface-sdk-release/surface
@@ -272,9 +272,6 @@ jobs:
           retention-days: 3
           compression-level: 1
           if-no-files-found: error
-      - name: Stage offline packages
-        if: inputs.private_plugins
-        run: php scripts/stage-official-plugins.php dist/surface-sdk-windows-x64-release windows-x64
       - name: Test embedded PHP CLI
         run: |
           $sdk = "$PWD/dist/surface-sdk-windows-x64-release"

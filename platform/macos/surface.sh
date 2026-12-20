@@ -93,10 +93,6 @@ case "${1:-help}" in
         [[ $# == 2 && ! -e "$2" ]] || { echo "Usage: surface new <new-directory>" >&2; exit 2; }
         mkdir -p "$2"
         cp "$root/templates/app.php" "$root/templates/composer.json" "$2/"
-        if [[ -d "$root/packages" ]]; then
-            mkdir "$2/.surface"
-            cp -R "$root/packages" "$2/.surface/"
-        fi
         printf '/vendor/\n/dist/\n/.surface/\n' > "$2/.gitignore"
         ;;
     studio)

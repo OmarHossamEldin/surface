@@ -8,7 +8,6 @@ $targets = ['linux-sdk' => 'linux-x64', 'windows-sdk' => 'windows-x64', 'macos-n
 $installer = "$artifacts/linux-sdk/release/install.sh";
 $installerText = static fn(string $path): string => str_replace("\r\n", "\n", file_get_contents($path));
 $files = [$installer];
-$catalog = null;
 $revision = trim(file_get_contents(ROOT . '/scripts/studio-revision'));
 ensure((bool) preg_match('/^[0-9a-f]{40}$/D', $revision), 'Invalid Studio pin');
 ensure(!file_exists($out), 'Use a fresh release output directory');
@@ -33,7 +32,6 @@ foreach ($targets as $job => $target) {
         $zip->open("$dir/$name", ZipArchive::CHECKCONS) === true && trim($zip->getFromName('sdk-version')) === $version,
         "Invalid $name",
     );
-    $packages = [];
     for ($i = 0; $i < $zip->numFiles; ++$i) {
         $item = $zip->statIndex($i);
         $stream = $zip->getStreamIndex($i);
@@ -41,9 +39,10 @@ foreach ($targets as $job => $target) {
         hash_update_stream($hash, $stream);
         ensure(hash_final($hash) === sprintf('%08x', $item['crc']), "Corrupt $name: " . $item['name']);
         fclose($stream);
-        if (preg_match('~^packages/.+/composer\.json$~', $item['name'])) {
-            $packages[$item['name']] = json_decode($zip->getFromIndex($i), flags: JSON_THROW_ON_ERROR);
-        }
+        ensure(
+            !preg_match('~^(packages|plugins)/|(?:^|/)(?:lib)?surface_plugin_\w+\.(so|dll|dylib)$~', $item['name']),
+            "$target: plugin bundled in SDK",
+        );
     }
     ensure(
         trim((string) $zip->getFromName('studio/studio-version')) === $version,
@@ -61,7 +60,26 @@ foreach ($targets as $job => $target) {
     ] as $required) {
         ensure($zip->locateName("studio/$required") !== false, "$target: missing Studio file $required");
     }
-    ensure(count($packages) === 33 && isset($packages['packages/device/composer.json']), "$target: incomplete catalog");
+    $template = json_decode($zip->getFromName('templates/composer.json'), flags: JSON_THROW_ON_ERROR);
+    ensure(
+        !isset($template->repositories) && $template->provide->{'surfacephp/surface'} === $version,
+        "$target: invalid Composer template",
+    );
+    $assets = json_decode($zip->getFromName('plugin-assets.json'), true, flags: JSON_THROW_ON_ERROR);
+    $device = match ($target) {
+        'linux-x64' => 'linux/libsurface_plugin_device.so',
+        'macos-arm64' => 'macos/arm64/libsurface_plugin_device.dylib',
+        'windows-x64' => 'windows/x64/surface_plugin_device.dll',
+    };
+    ensure(isset($assets[$device]), "$target: missing Device download");
+    foreach ($assets as $key => $hash) {
+        $asset = str_replace('/', '-', $key);
+        ensure(
+            preg_match('/^[\w.-]+$/D', $asset) && hash_file('sha256', "$dir/$asset") === $hash,
+            "Invalid asset: $asset",
+        );
+        $files[] = "$dir/$asset";
+    }
     $executables = match ($target) {
         'linux-x64' => ['surface', 'php.bin', 'surface.bin', 'android/build-apk.sh'],
         'macos-arm64' => ['surface', 'Surface.app/Contents/MacOS/php', 'Surface.app/Contents/MacOS/surface.bin'],
@@ -77,15 +95,14 @@ foreach ($targets as $job => $target) {
         foreach ([
             'android/build-apk.sh',
             'android/res/xml/surface_network_security.xml',
-            'plugins/android/arm64-v8a/libsurface_plugin_device.so',
-            'plugins/android/x86_64/libsurface_plugin_device.so',
         ] as $path) {
             ensure($zip->locateName($path) !== false, "Missing $path");
         }
+        foreach (['arm64-v8a', 'x86_64'] as $abi) {
+            ensure(isset($assets["android/$abi/libsurface_plugin_device.so"]), "Missing Android Device for $abi");
+        }
     }
     $zip->close();
-    ensure($catalog === null || $packages == $catalog, "$target: inconsistent offline plugin catalog");
-    $catalog = $packages;
     array_push($files, "$dir/$name", $manifest);
 }
 mkdir($out, 0755, true);
