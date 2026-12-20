@@ -73,7 +73,11 @@ final class PreviewSession
         if ($this->homeId !== null && $error !== null && $error !== $this->shownFailure) {
             $this->shownFailure = $error;
             $nodes = [];
-            $message = new Text($this->homeId . '-error', 'Reconnecting... ' . $error, class: 'p-4 text-muted-foreground');
+            $message = new Text(
+                $this->homeId . '-error',
+                'Reconnecting... ' . $error,
+                class: 'p-4 text-muted-foreground',
+            );
             return $this->wrap(json_encode([
                 'version' => Protocol::SNAPSHOT,
                 'window' => ['title' => $this->clientName, 'width' => 420, 'height' => 800],
