@@ -103,6 +103,10 @@ function testPairing(string $bundle, string $device, string $model): void
         use Surface\{App, Nsh, Signal, Text};
         $count = new Signal(0, key: 'generation');
         $count->value++;
+        // Exercise a worker restart longer than the input-event timeout.
+        if ($count->value === 2) {
+            usleep(2_100_000);
+        }
         $os = new Signal('waiting', key: false);
         Nsh::call('Platform.info', [], static function ($info, $error) use ($os): void {
             $os->set($error ?? $info['os']);

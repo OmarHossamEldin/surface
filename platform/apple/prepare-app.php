@@ -102,6 +102,11 @@ if (str_starts_with($platform, 'iPhone')) {
         $info['NSAppTransportSecurity'] = ['NSAllowsLocalNetworking' => true];
     }
     if (getenv('SURFACE_APPLE_GO') === '1') {
+        foreach (['Go60@2x', 'Go60@3x', 'Go76@2x', 'Go83.5@2x'] as $icon) {
+            ensure(copy("$project/branding/ios/$icon.png", "$bundle/$icon.png"), "Cannot package $icon");
+        }
+        $info['CFBundleIcons'] = ['CFBundlePrimaryIcon' => ['CFBundleIconFiles' => ['Go60']]];
+        $info['CFBundleIcons~ipad'] = ['CFBundlePrimaryIcon' => ['CFBundleIconFiles' => ['Go76', 'Go83.5']]];
         $info['CFBundleShortVersionString'] = getenv('SURFACE_GO_VERSION');
         $info['CFBundleVersion'] = getenv('SURFACE_GO_BUILD');
         ensure($info['CFBundleShortVersionString'] && $info['CFBundleVersion'], 'Missing Go version or build');

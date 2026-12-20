@@ -1,0 +1,39 @@
+name: Surface Go native packages
+description: Restore a matching mobile build before compiling Rust or embedded PHP
+inputs:
+  platform:
+    description: android or ios
+    required: true
+outputs:
+  hit:
+    description: Exact match for native inputs and build environment
+    value: ${{ steps.packages.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: fingerprint
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        set -euo pipefail
+        {
+          echo "$PLATFORM $ImageOS $RUNNER_ARCH ${APPLE_TARGET:-}"
+          rustc -Vv
+          case "$PLATFORM" in
+            ios) xcodebuild -version; xcrun --sdk iphonesimulator --show-sdk-version ;;
+            android) java -version 2>&1; cat "$ANDROID_NDK_HOME/source.properties" ;;
+            *) exit 1 ;;
+          esac
+          # Include gitlinks for every plugin. Only launcher PHP can change
+          # without invalidating the cached app and its Composer dependencies.
+          git ls-files --stage -z -- . ':!apps/surface-go'
+          test "$(git rev-parse HEAD:apps/surface-go)" = "$(git -C apps/surface-go rev-parse HEAD)"
+          git -C apps/surface-go ls-files --stage -z -- . ':!*.php'
+        } > "$RUNNER_TEMP/go-inputs"
+        php -r 'echo "key=go-v1-", hash_file("sha256", $argv[1]), PHP_EOL;' "$RUNNER_TEMP/go-inputs" >> "$GITHUB_OUTPUT"
+    - id: packages
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        key: ${{ steps.fingerprint.outputs.key }}
+        path: .surface/go-cache
