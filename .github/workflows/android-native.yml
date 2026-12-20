@@ -19,8 +19,10 @@ on:
       - 'scripts/**'
       - 'templates/**'
       - 'tests/*android*'
+      - 'tests/repack-go.php'
       - '.github/workflows/android-native.yml'
       - '.github/actions/native-cache/**'
+      - '.github/actions/go-cache/**'
   workflow_dispatch:
     inputs:
       surface_go:
@@ -41,7 +43,7 @@ permissions:
   actions: read
 
 env:
-  CARGO_BUILD_JOBS: 1
+  CARGO_BUILD_JOBS: ${{ inputs.surface_go && '3' || '1' }}
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   JOBS: 4
@@ -75,7 +77,14 @@ jobs:
           sudo apt-get install -y clang libclang-dev autoconf bison re2c libxml2-dev
           sdkmanager 'ndk;25.2.9519653' 'platforms;android-36' 'build-tools;36.0.0'
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
+      - run: php tests/repack-go.php
+      - uses: ./.github/actions/go-cache
+        id: go
+        if: inputs.surface_go
+        with:
+          platform: android
       - uses: ./.github/actions/native-cache
+        if: steps.go.outputs.hit != 'true'
         with:
           platform: android
           php-hash: ${{ hashFiles('platform/android/build-php.sh', 'platform/android/verify-php-symbols.php') }}
@@ -83,8 +92,9 @@ jobs:
             .surface/android/php-8.5.12/*/install
             .surface/android/php-8.5.12/*/source.*/LICENSE
       - name: Build counter APK
+        if: steps.go.outputs.hit != 'true'
         env:
-          SURFACE_FULL_RUNTIME: ${{ inputs.template && '1' || '0' }}
+          SURFACE_FULL_RUNTIME: ${{ (inputs.template || inputs.surface_go) && '1' || '0' }}
         run: bash platform/android/build-apk.sh
       - name: Export dual-ABI Android SDK
         if: inputs.template
@@ -98,10 +108,15 @@ jobs:
           path: dist/android-template.tar
           if-no-files-found: error
       - name: Build Surface Go
-        if: inputs.surface_go
+        if: inputs.surface_go && steps.go.outputs.hit != 'true'
         run: |
           bash scripts/build-plugins.sh arm64-v8a x86_64
           bash apps/surface-go/build-android.sh
+          mkdir -p .surface/go-cache
+          cp dist/surface-{android,go}.apk .surface/go-cache/
+      - name: Refresh Surface Go PHP and sign the APK
+        if: inputs.surface_go && steps.go.outputs.hit == 'true'
+        run: bash scripts/repack-go.sh android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-apks
