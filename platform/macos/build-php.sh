@@ -22,6 +22,8 @@ tar -xf "$archive" -C "$source" --strip-components=1
     cd "$source"
     export MACOSX_DEPLOYMENT_TARGET=14.0
     export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+    export LIBXML_CFLAGS="-I$SDKROOT/usr/include/libxml2" LIBXML_LIBS="-lxml2"
+    export SQLITE_CFLAGS="-I$SDKROOT/usr/include" SQLITE_LIBS="-lsqlite3"
     export CC="$(xcrun --find clang)" CXX="$(xcrun --find clang++)"
     # Make the Darwin host explicit: PHP's Embed configure checks host_alias.
     triplet="$(build/config.guess)"
@@ -30,7 +32,7 @@ tar -xf "$archive" -C "$source" --strip-components=1
         --disable-phpdbg --without-pear --without-pcre-jit \
         --disable-opcache-jit --enable-ctype --enable-filter \
         --enable-tokenizer --enable-session --enable-fileinfo --enable-pcntl --enable-posix --enable-phar --with-zlib \
-        --enable-pdo --with-pdo-sqlite --with-iconv --with-libxml --enable-xml --enable-dom \
+        --enable-pdo --with-pdo-sqlite --with-iconv="$SDKROOT/usr" --with-libxml --enable-xml --enable-dom \
         --enable-mbstring --disable-mbregex
     make -j"${JOBS:-$(sysctl -n hw.ncpu)}"
     make install
