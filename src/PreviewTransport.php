@@ -19,6 +19,7 @@ final readonly class PreviewTransport
 
     private string $endpoint;
     private ClientInterface $http;
+    private ClientInterface $poll;
     private ClientInterface $bootstrap;
 
     public function __construct(
@@ -29,8 +30,9 @@ final readonly class PreviewTransport
     ) {
         $this->endpoint = PreviewAddress::endpoint($url, $token);
         $this->http = $http ?? self::client(2);
-        // The first snapshot starts PHP and loads the project on the host.
-        // Input events and polling retain the short network timeout.
+        // A tick can restart PHP after an edit. Timing out loses the new
+        // worker's one-shot startup calls, even if the next snapshot succeeds.
+        $this->poll = $http ?? self::client(6);
         $this->bootstrap = $http ?? self::client(12);
     }
 
@@ -50,7 +52,11 @@ final readonly class PreviewTransport
     public function request(array $payload): ?\stdClass
     {
         try {
-            $client = ($payload['action'] ?? null) === 'snapshot' ? $this->bootstrap : $this->http;
+            $client = match ($payload['action'] ?? null) {
+                'snapshot' => $this->bootstrap,
+                'tick' => $this->poll,
+                default => $this->http,
+            };
             $response = $client->sendRequest(
                 new Request(
                     'POST',
