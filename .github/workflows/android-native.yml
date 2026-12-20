@@ -47,7 +47,7 @@ permissions:
   actions: read
 
 env:
-  CARGO_BUILD_JOBS: ${{ inputs.surface_go && '3' || '1' }}
+  CARGO_BUILD_JOBS: ${{ (inputs.surface_go || inputs.template) && '3' || '1' }}
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   JOBS: 4

@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CARGO_BUILD_JOBS: 1
+  CARGO_BUILD_JOBS: 3
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_PROFILE_TEST_DEBUG: 0
@@ -108,9 +108,8 @@ jobs:
     with:
       template: true
 
-  linux:
-    needs: android-template
-    if: ${{ !cancelled() && inputs.platform != 'windows' && inputs.platform != 'web-probes' && inputs.platform != 'backend' && (!inputs.private_plugins || needs.android-template.result == 'success') }}
+  linux-build:
+    if: inputs.platform != 'windows' && inputs.platform != 'web-probes' && inputs.platform != 'backend'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -149,6 +148,42 @@ jobs:
           bash scripts/build-plugins.sh linux
       - name: Build embedded SDK
         run: bash scripts/build-linux-sdk.sh
+      - name: Preserve Linux executables and separate plugin assets
+        run: |
+          mkdir -p .surface/plugins/linux
+          tar -cf linux-build.tar dist/surface-sdk-release .surface/plugins/linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-build
+          path: linux-build.tar
+          retention-days: 1
+          compression-level: 1
+
+  linux:
+    needs: [linux-build, android-template]
+    if: ${{ !cancelled() && needs.linux-build.result == 'success' && (!inputs.private_plugins || needs.android-template.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: ${{ inputs.private_plugins && 'recursive' || 'false' }}
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: linux-build
+      - name: Restore SDK and install runtime dependencies
+        run: |
+          tar -xf linux-build.tar
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-0 libgtk-4-1 libwebkitgtk-6.0-4 libasound2t64 \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good xvfb xauth at-spi2-core mesa-vulkan-drivers \
+            libzip4t64 libonig5 libsodium23 libcurl4t64 libicu74
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.private_plugins
         with:

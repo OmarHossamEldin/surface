@@ -34,7 +34,9 @@ if ($mac) {
 } elseif ($linux && !isset($args['without-webview'])) {
     array_push($command, '--features', 'linux-webview');
 }
-putenv('CARGO_BUILD_JOBS=1');
+if (!getenv('CARGO_BUILD_JOBS')) {
+    putenv('CARGO_BUILD_JOBS=1');
+}
 run($command, ROOT);
 $folder = $profile === 'dev' ? 'debug' : $profile;
 $source = "$target/$folder/$binary" . ($windows ? '.exe' : '');

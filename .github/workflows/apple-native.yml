@@ -43,7 +43,7 @@ permissions:
   contents: read
 
 env:
-  CARGO_BUILD_JOBS: 1
+  CARGO_BUILD_JOBS: 3
   JOBS: 3
 
 jobs:
