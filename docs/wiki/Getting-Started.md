@@ -33,6 +33,9 @@ Run `surface --version` after either method. On first use the command downloads
 SurfacePHP for your platform, verifies the checksum and saves it locally.
 PHP and the native engine are included.
 
+To work in the local dashboard, run `surface studio`. See
+[Surface Studio](Surface-Studio.md) for project import and remote builds.
+
 ## Create your first app
 
 ```sh

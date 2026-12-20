@@ -9,6 +9,9 @@ $installer = "$artifacts/linux-sdk/release/install.sh";
 $installerText = static fn(string $path): string => str_replace("\r\n", "\n", file_get_contents($path));
 $files = [$installer];
 $catalog = null;
+$revision = trim(file_get_contents(ROOT . '/scripts/studio-revision'));
+ensure((bool) preg_match('/^[0-9a-f]{40}$/D', $revision), 'Invalid Studio pin');
+ensure(!file_exists($out), 'Use a fresh release output directory');
 foreach ($targets as $job => $target) {
     $dir = "$artifacts/$job/release";
     $name = "surface-sdk-$target.zip";
@@ -42,9 +45,43 @@ foreach ($targets as $job => $target) {
             $packages[$item['name']] = json_decode($zip->getFromIndex($i), flags: JSON_THROW_ON_ERROR);
         }
     }
-    ensure(trim((string) $zip->getFromName('studio/studio-version')) === $version, "$target: Studio missing or incompatible");
-    foreach (['start.php', 'mcp.php', 'public/build/app.js', 'public/build/app.css', 'vendor/autoload.php'] as $required) {
+    ensure(
+        trim((string) $zip->getFromName('studio/studio-version')) === $version,
+        "$target: Studio missing or incompatible",
+    );
+    ensure(trim((string) $zip->getFromName('studio/studio-revision')) === $revision, "$target: wrong Studio revision");
+    foreach ([
+        'start.php',
+        'mcp.php',
+        'public/index.php',
+        'public/build/app.js',
+        'public/build/app.css',
+        'vendor/autoload.php',
+        'templates/surface-build.yml',
+    ] as $required) {
         ensure($zip->locateName("studio/$required") !== false, "$target: missing Studio file $required");
+    }
+    ensure(count($packages) === 33 && isset($packages['packages/device/composer.json']), "$target: incomplete catalog");
+    $executables = match ($target) {
+        'linux-x64' => ['surface', 'php.bin', 'surface.bin', 'android/build-apk.sh'],
+        'macos-arm64' => ['surface', 'Surface.app/Contents/MacOS/php', 'Surface.app/Contents/MacOS/surface.bin'],
+        default => [],
+    };
+    foreach ($executables as $file) {
+        ensure(
+            $zip->getExternalAttributesName($file, $os, $attributes) && (($attributes >> 16) & 0100) !== 0,
+            "$target: missing or non-executable $file",
+        );
+    }
+    if ($target === 'linux-x64') {
+        foreach ([
+            'android/build-apk.sh',
+            'android/res/xml/surface_network_security.xml',
+            'plugins/android/arm64-v8a/libsurface_plugin_device.so',
+            'plugins/android/x86_64/libsurface_plugin_device.so',
+        ] as $path) {
+            ensure($zip->locateName($path) !== false, "Missing $path");
+        }
     }
     $zip->close();
     ensure($catalog === null || $packages == $catalog, "$target: inconsistent offline plugin catalog");

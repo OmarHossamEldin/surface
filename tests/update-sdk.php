@@ -12,7 +12,7 @@ $layout = static function (string $path, string $version): void {
     }
 };
 $layout($sdk, '0.8.1');
-foreach (['0.9.9', '1.0.0'] as $version) {
+foreach (['0.9.9', '1.0.0', '1.1.0-beta.1', '1.1.0-beta.2'] as $version) {
     $layout("$dir/$version", $version);
     $archive = new PharData("$dir/$version.tar");
     foreach (filesIn("$dir/$version") as $name => $path) {
@@ -32,10 +32,13 @@ putenv("SURFACE_RELEASE_INDEX=$index");
 writeJson($index, ['schema' => 1, 'releases' => $releases]);
 $command = [PHP_BINARY, ROOT . '/scripts/update-sdk.php', '--sdk', $sdk];
 foreach ([
-    ['--check',    '0.8.1'],
-    ['0.9.9',      '0.9.9'],
-    [null,         '1.0.0'],
-    ['--rollback', '0.9.9'],
+    ['--check',      '0.8.1'],
+    ['0.9.9',        '0.9.9'],
+    [null,           '1.0.0'],
+    ['--rollback',   '0.9.9'],
+    ['1.1.0-beta.1', '1.1.0-beta.1'],
+    [null,           '1.1.0-beta.2'],
+    ['0.9.9',        '0.9.9'],
 ] as [$action, $expected]) {
     run($action ? [...$command, $action] : $command);
     ensure(trim(file_get_contents("$sdk/sdk-version")) === $expected, 'Unexpected installed version');

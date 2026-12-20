@@ -71,6 +71,9 @@ tested. Include a screenshot for visible UI changes.
 Run the desktop and Apple workflows with the offline plugin catalog enabled.
 Download `linux-sdk`, `windows-sdk` and `macos-native-smoke` into separate
 directories under `artifacts/`, preserving each `release/` subdirectory.
+Use a new output directory and enable `private_plugins` on both desktop
+workflows. Assembly requires all 33 offline packages, the Android template,
+executable launchers and the same Studio revision on all three platforms.
 
 ```sh
 php scripts/assemble-sdk-release.php "$(php scripts/build.php)" artifacts dist/release
@@ -81,6 +84,13 @@ ZIPs, `install-<target>.txt` manifests and `release-index.json`. Each manifest
 contains the version and SHA-256 checksum. The updater reads the index from
 GitHub's latest release. Use `SURFACE_RELEASE_INDEX` to test a local index
 before publishing.
+
+GitHub excludes prereleases from `latest`. For a beta, set `SURFACE_RELEASE_BASE`
+to the tagged release download directory when installing, or set
+`SURFACE_RELEASE_INDEX` to its `release-index.json` and pass the exact beta
+version to `surface upgrade`. An index pinned to one tag only lists that tag.
+Use a maintained index for subsequent beta updates. Stable installations
+skip prereleases by default.
 
 Studio ships inside each desktop SDK ZIP. Clone the separate `SurfacePHP/studio`
 repository at the commit in `scripts/studio-revision` into `apps/studio`.

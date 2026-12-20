@@ -8,7 +8,10 @@ ensure((bool) preg_match('/^(linux|macos|windows)-(x64|arm64)$/D', $target), 'In
 $version = trim(file_get_contents("$sdk/sdk-version"));
 if (is_file("$sdk/android/build-apk.sh") && is_dir("$sdk/packages/device")) {
     foreach (['arm64-v8a', 'x86_64'] as $abi) {
-        ensure(is_file("$sdk/plugins/android/$abi/libsurface_plugin_device.so"), "Missing Android Device library for $abi");
+        ensure(
+            is_file("$sdk/plugins/android/$abi/libsurface_plugin_device.so"),
+            "Missing Android Device library for $abi",
+        );
     }
 }
 directory($out);
@@ -18,7 +21,21 @@ $withStudio = $mode !== '--sdk-only';
 ensure(!glob("$out/surface-studio-*.zip"), 'Use a clean release directory without old companion ZIPs');
 if ($withStudio) {
     $studio = ROOT . '/apps/studio';
-    foreach (['vendor/autoload.php', 'public/build/app.js', 'public/build/app.css', 'start.php', 'mcp.php'] as $required) {
+    $revision = trim(file_get_contents(ROOT . '/scripts/studio-revision'));
+    ensure((bool) preg_match('/^[0-9a-f]{40}$/D', $revision), 'Invalid Studio pin');
+    $source = is_dir("$studio/.git") || is_file("$studio/.git")
+        ? trim(output(['git', 'rev-parse', 'HEAD'], $studio))
+        : getenv('SURFACE_STUDIO_REVISION');
+    ensure($source === $revision, 'Studio checkout does not match scripts/studio-revision');
+    foreach ([
+        'vendor/autoload.php',
+        'public/build/app.js',
+        'public/build/app.css',
+        'public/index.php',
+        'start.php',
+        'mcp.php',
+        'templates/surface-build.yml',
+    ] as $required) {
         ensure(is_file("$studio/$required"), 'Build apps/studio first. --sdk-only is for SDK smoke tests only.');
     }
 }
@@ -37,6 +54,7 @@ if ($withStudio) {
         ensure($zip->addFile("$studio/$entry", "studio/$entry"), "Cannot add $entry");
     }
     $zip->addFromString('studio/studio-version', $version);
+    $zip->addFromString('studio/studio-revision', $revision);
 }
 ksort($files);
 foreach ($files as $entry => $path) {

@@ -116,9 +116,6 @@ esac
 if [ "$private" = true ]; then
     fetch "$base/release-index.json" "$temporary/release-index.json"
     cache="$(mktemp -d "$parent/preview-$version.XXXXXX")"
-    if [ -f "$sdk/studio.sha256" ]; then
-        fetch "$base/surface-studio-$target.zip" "$cache/surface-studio-$target.zip"
-    fi
     mv "$temporary/sdk.zip" "$cache/surface-sdk-$target.zip"
     mv "$temporary/release-index.json" "$cache/"
     printf '%s\n' "$cache/release-index.json" > "$sdk/release-index-url"

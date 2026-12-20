@@ -103,7 +103,7 @@ function channel(string $root): string
     return $base;
 }
 
-function release(string $root, ?string $requested): array
+function release(string $root, ?string $requested, bool $preview): array
 {
     $base = channel($root);
     $input = tmpfile();
@@ -120,7 +120,8 @@ function release(string $root, ?string $requested): array
         ensure(!isset($seen[$name]), "Duplicate release version: $name");
         $seen[$name] = true;
         if (
-            isset($item->artifacts->$target) && ($requested !== null ? $requested === $name : !str_contains($name, '-'))
+            isset($item->artifacts->$target)
+            && ($requested !== null ? $requested === $name : $preview || !str_contains($name, '-'))
         ) {
             $choices[$name] = $item->artifacts->$target;
         }
@@ -257,50 +258,19 @@ function replaceSdk(string $root, string $replacement, string $backup, string $w
     }
 }
 
-function installStudio(string $sdk, string $base, string $work, string $version): void
-{
-    ensure(is_file("$sdk/studio.sha256"), 'This release does not support Studio. Upgrade the SDK first.');
-    $digest = trim(file_get_contents("$sdk/studio.sha256"));
-    ensure((bool) preg_match('/^[a-f0-9]{64}$/D', $digest), 'Invalid Studio checksum');
-    $archive = "$work/studio.zip";
-    echo "Installing Surface Studio $version...\n";
-    $output = fopen($archive, 'xb');
-    try {
-        download(artifactUrl($base, 'surface-studio-' . target() . '.zip'), $output, MAX_ARCHIVE);
-    } finally {
-        fclose($output);
-    }
-    ensure(hash_file('sha256', $archive) === $digest, 'Studio SHA-256 mismatch. Check the release or run surface upgrade.');
-    $dir = extractSdk($archive, "$work/studio");
-    ensure(trim(file_get_contents("$dir/studio-version")) === $version, 'Studio version mismatch');
-    foreach (['start.php', 'public/index.php', 'vendor/autoload.php', 'public/build/app.js', 'public/build/app.css'] as $file) {
-        ensure(is_file("$dir/$file"), "Incomplete Studio archive: missing $file");
-    }
-    rename($dir, "$sdk/studio");
-}
-
-$args = options(['sdk'], ['check', 'rollback', 'install-studio']);
+$args = options(['sdk'], ['check', 'rollback']);
 $root = realpath($args['sdk']);
 ensure($root !== false && !isset($args['check'], $args['rollback']), 'Invalid SDK or conflicting update options');
 $installed = validateSdk($root);
-$studio = isset($args['install-studio']);
-if ($studio) {
-    ensure(count($args) === 2, 'Studio installation cannot be combined with update options');
-    if (is_file("$root/studio/studio-version")) {
-        ensure(trim(file_get_contents("$root/studio/studio-version")) === $installed, 'Studio version mismatch');
-        exit;
-    }
-    $base = channel($root);
-}
 $rollback = isset($args['rollback']);
-if (!$rollback && !$studio) {
-    [$base, $name, $url, $digest] = release($root, isset($args[0]) ? version($args[0]) : null);
+if (!$rollback) {
+    [$base, $name, $url, $digest] = release(
+        $root,
+        isset($args[0]) ? version($args[0]) : null,
+        str_contains($installed, '-'),
+    );
     echo "Installed: $installed; available: $name\n";
-    if (
-        isset($args['check'])
-        || $installed === $name
-        || !isset($args[0]) && !str_contains($installed, '-') && version_compare($name, $installed, '<')
-    ) {
+    if (isset($args['check']) || $installed === $name || !isset($args[0]) && version_compare($name, $installed, '<')) {
         exit();
     }
 } else {
@@ -318,9 +288,7 @@ try {
     ensure(validateSdk($root) === $installed, 'SDK changed during update. Retry.');
     ensure(!is_link($backup), 'Previous SDK path is a symbolic link');
     $work = temporary($parent, '.surface-update-');
-    if ($studio) {
-        installStudio($root, $base, $work, $installed);
-    } elseif ($rollback) {
+    if ($rollback) {
         ensure(is_dir($backup), 'No previous SDK version is available');
         $restored = validateSdk($backup);
         rename($backup, "$work/restore");
@@ -345,11 +313,21 @@ try {
         validateSdk($replacement, $name);
         if (is_dir("$replacement/studio")) {
             ensure(trim(file_get_contents("$replacement/studio/studio-version")) === $name, 'Studio version mismatch');
-            foreach (['start.php', 'mcp.php', 'public/index.php', 'vendor/autoload.php', 'public/build/app.js', 'public/build/app.css'] as $file) {
+            foreach ([
+                'start.php',
+                'mcp.php',
+                'public/index.php',
+                'vendor/autoload.php',
+                'public/build/app.js',
+                'public/build/app.css',
+                'templates/surface-build.yml',
+            ] as $file) {
                 ensure(is_file("$replacement/studio/$file"), "Incomplete Studio: missing $file");
             }
         } elseif (is_dir("$root/studio")) {
-            installStudio($replacement, $url, $work, $name);
+            throw new RuntimeException(
+                'Replacement SDK is missing Studio. Use --rollback to restore the previous SDK.',
+            );
         }
         file_put_contents("$replacement/release-index-url", "$base\n");
         replaceSdk($root, $replacement, $backup, $work);

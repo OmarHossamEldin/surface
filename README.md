@@ -18,6 +18,7 @@
 <p align="center">
   <a href="#installation">Installation</a> ·
   <a href="https://surfacephp.com/wiki/Getting-Started">Quick start</a> ·
+  <a href="#surface-studio">Studio</a> ·
   <a href="#surface-go">Surface Go</a> ·
   <a href="#sponsors">Sponsors</a> ·
   <a href="https://surfacephp.com/wiki/Home">Documentation</a> ·
@@ -49,6 +50,11 @@ Run `surface studio` to open the local dashboard at `http://127.0.0.1:8731/`.
 Studio comes with the desktop SDK and works offline. Use `--no-open` to
 skip browser launch. Stop Studio before running `surface upgrade` to update
 both together. `surface upgrade --rollback` restores the previous SDK and Studio.
+
+Create or import a project, run it locally, and download a desktop ZIP.
+For a different operating system, select **Builds → GitHub Actions**.
+The [Studio guide](docs/wiki/Surface-Studio.md) covers the workflow, signing
+requirements, agent access and beta limitations.
 
 ## Mobile plugins
 

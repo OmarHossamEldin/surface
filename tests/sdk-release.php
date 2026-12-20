@@ -143,7 +143,8 @@ if ($withStudio) {
 putenv("SURFACE_RELEASE_INDEX=$index");
 $cli = realpath("$sdk/surface" . ($system === 'windows' ? '.cmd' : ''));
 foreach (['--check' => '0.0.0', $version => $version] as $action => $expected) {
-    run([$cli, 'upgrade', $action]);
+    $args = $action === '--check' && str_contains($version, '-') ? ['--check', $version] : [$action];
+    run([$cli, 'upgrade', ...$args]);
     clearstatcache();
     ensure(
         is_file($marker) === ($expected === '0.0.0') && trim(file_get_contents("$sdk/sdk-version")) === $expected,
