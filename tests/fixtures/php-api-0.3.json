@@ -97,6 +97,13 @@
         "string"
     ],
     "Column::type()": "public(): string",
+    "DevHttpClient": [
+        "final",
+        "readonly",
+        ""
+    ],
+    "DevHttpClient::__construct()": "public(Psr\\Http\\Client\\ClientInterface $client): ",
+    "DevHttpClient::sendRequest()": "public(Psr\\Http\\Message\\RequestInterface $request): Psr\\Http\\Message\\ResponseInterface",
     "FoldingFeature": [
         "final",
         "readonly",

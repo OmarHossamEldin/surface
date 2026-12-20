@@ -239,8 +239,9 @@ usage() {
   surface studio [--no-open]               Open the local dashboard
   surface upgrade [version] [--check|--rollback]
                                            Update SDK and installed Studio (alias: update)
-  surface dev [project] [--host IP] [--port PORT]
+  surface dev [project] [--host IP] [--port PORT] [--inspect]
                                            Start the Dev Client / Surface Go server (alias: go)
+    --inspect                              Show UI tree, signal changes and timings in the terminal
 EOF
 }
 
