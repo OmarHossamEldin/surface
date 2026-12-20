@@ -26,6 +26,21 @@ client build. Local project assets are not yet transported to the client.
 Connections are token-authenticated but unencrypted; use USB or a trusted
 local network.
 
+### Faster CI builds
+
+Use **Android native verification** with `surface_go` or **Apple native SDK smoke**
+with `ios_only`. Run again on the same branch after updating the Go submodule.
+The first build compiles the runtime and plugins. Later builds reuse the packages
+when only tracked PHP files inside `apps/surface-go` change. The workflows
+replace the launcher, sign again with a temporary development identity and run
+the emulator or simulator checks. Production signing stays separate.
+
+Changes to the SDK, plugin revisions, Go dependencies, assets, build scripts or
+toolchain invalidate the cache. To force a full build, remove the matching
+`go-v1-` entry under **Actions → Caches**. Cache availability depends on branch
+scope and GitHub eviction. The APK retry and simulator pairing inputs reuse a
+specific previous artifact unchanged; leave them blank to build a new launcher.
+
 ### Compatibility in development builds
 
 The preview server chooses a shared protocol from `Surface-Preview-Protocol`

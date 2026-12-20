@@ -33,6 +33,7 @@ on:
       - 'tests/apple-release.sh'
       - '.github/workflows/apple-native.yml'
       - '.github/actions/native-cache/**'
+      - '.github/actions/go-cache/**'
 
 concurrency:
   group: ${{ inputs.simulator_run && 'ios-preview' || inputs.ios_only && 'ios-build' || 'apple-native' }}-${{ github.event.pull_request.number || github.ref }}
@@ -125,7 +126,7 @@ jobs:
     if: ${{ !inputs.simulator_run }}
     runs-on: macos-15
     env:
-      CARGO_BUILD_JOBS: 1
+      CARGO_BUILD_JOBS: ${{ inputs.ios_only && '3' || '1' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,8 +151,13 @@ jobs:
           echo "APPLE_TARGET=$target" >> "$GITHUB_ENV"
           xcodebuild -version
           xcrun simctl list devices available
-      - name: Validate all iOS plugin sources before building the runtime
+      - uses: ./.github/actions/go-cache
+        id: go
         if: inputs.ios_only
+        with:
+          platform: ios
+      - name: Validate all iOS plugin sources before building the runtime
+        if: inputs.ios_only && steps.go.outputs.hit != 'true'
         run: |
           composer --working-dir=apps/surface-go install --no-interaction --no-progress
           php platform/apple/plugins/select.php apps/surface-go > "$RUNNER_TEMP/plugins.txt"
@@ -164,6 +170,7 @@ jobs:
           done < "$RUNNER_TEMP/plugins.txt"
           exit "${failed:-0}"
       - uses: ./.github/actions/native-cache
+        if: steps.go.outputs.hit != 'true'
         with:
           platform: ios
           php-hash: ${{ hashFiles('platform/apple/build-php.sh', 'platform/apple/target.sh', 'platform/apple/link-options.php', 'platform/apple/smoke.c') }}
@@ -171,6 +178,7 @@ jobs:
             .surface/apple/php-8.5.12/*/*/install.*
             .surface/apple/php-8.5.12/*/*/install-path
       - name: Build iOS application
+        if: steps.go.outputs.hit != 'true'
         run: |
           mkdir -p artifacts
           sdk="$RUNNER_TEMP/ios-cli"
@@ -184,6 +192,12 @@ jobs:
           export SURFACE_APPLE_APP_ID=dev.surfacephp.smoke SURFACE_IOS_TARGET="$APPLE_TARGET"
           export CARGO_TARGET_DIR="$PWD/target/apple"
           bash "$sdk/surface" build tests/runtime/apple --platform ios
+      - name: Restore simulator smoke app and refresh Surface Go PHP
+        if: steps.go.outputs.hit == 'true'
+        run: |
+          mkdir -p artifacts "dist/apple/$APPLE_TARGET"
+          ditto -x -k .surface/go-cache/smoke.zip "dist/apple/$APPLE_TARGET"
+          bash scripts/repack-go.sh ios
       - name: Verify iOS archive layout and reject simulator signatures for distribution
         run: |
           bundle="$(find "dist/apple/$APPLE_TARGET" -name SurfacePHP.app -type d -print -quit)"
@@ -199,7 +213,9 @@ jobs:
           xcrun simctl list devices available -j > artifacts/simulators.json
           device="$(php tests/simulator.php artifacts/simulators.json)"
           xcrun simctl bootstatus "$device" -b
-          trap 'xcrun simctl shutdown "$device" || true' EXIT
+          if [[ "${{ steps.go.outputs.hit }}" != true ]]; then
+            trap 'xcrun simctl shutdown "$device" || true' EXIT
+          fi
           bundle="$(find "dist/apple/$APPLE_TARGET" -name SurfacePHP.app -type d -print -quit)"
           xcrun simctl install "$device" "$bundle"
           xcrun simctl launch "$device" dev.surfacephp.smoke
@@ -229,7 +245,9 @@ jobs:
         if: inputs.ios_only
         run: |
           set -euo pipefail
-          bash apps/surface-go/build-ios.sh "$APPLE_TARGET"
+          if [[ "${{ steps.go.outputs.hit }}" != true ]]; then
+            bash apps/surface-go/build-ios.sh "$APPLE_TARGET"
+          fi
           bundle="$(find "dist/apple/go/$APPLE_TARGET" -name SurfacePHP.app -type d -print -quit)"
           device="$(php tests/simulator.php artifacts/simulators.json)"
           xcrun simctl bootstatus "$device" -b
@@ -240,6 +258,13 @@ jobs:
           xcrun simctl spawn "$device" launchctl list | awk '/dev.surfacephp.go/ && $1 ~ /^[0-9]+$/ { found=1 } END { exit !found }'
           xcrun simctl io "$device" screenshot artifacts/surface-go.png
           ditto -c -k --keepParent "$bundle" artifacts/SurfaceGo.app.zip
+      - name: Cache simulator packages for PHP-only changes
+        if: inputs.ios_only && steps.go.outputs.hit != 'true'
+        run: |
+          mkdir -p .surface/go-cache
+          smoke="$(find "dist/apple/$APPLE_TARGET" -name SurfacePHP.app -type d -print -quit)"
+          ditto -c -k --keepParent "$smoke" .surface/go-cache/smoke.zip
+          cp artifacts/SurfaceGo.app.zip .surface/go-cache/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
