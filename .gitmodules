@@ -103,3 +103,6 @@
 [submodule "plugins/ble"]
 	path = plugins/ble
 	url = https://github.com/SurfacePHP/ble.git
+[submodule "plugins/admob"]
+	path = plugins/admob
+	url = https://github.com/SurfacePHP/admob.git

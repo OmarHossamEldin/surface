@@ -6,6 +6,10 @@ require __DIR__ . '/../../scripts/plugins.php';
 [, $root, $bundle, $project, $platform, $minimum, $sdk] = $argv;
 $id = getenv('SURFACE_APPLE_APP_ID') ?: 'dev.surfacephp.app';
 $label = getenv('SURFACE_APPLE_LABEL') ?: 'SurfacePHP';
+$devClient = getenv('SURFACE_DEV_CLIENT') === '1';
+if ($devClient) {
+    $label .= ' (Dev)';
+}
 ensure(
     preg_match('/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/D', $id) && trim($label) !== '',
     'Invalid Apple bundle identifier or display name',
@@ -13,13 +17,17 @@ ensure(
 $app = "$bundle/surface-app";
 stagePhpSdk($root, $app, false);
 directory("$app/app");
-if ($project !== '') {
+if ($devClient) {
+    stageDevClient($project, $app, $label);
+    $entry = 'dev.php';
+} elseif ($project !== '') {
     ensure(is_file("$project/app.php"), 'Project must contain app.php');
     copyTree($project, "$app/app/project", static function (SplFileInfo $file) use ($project): bool {
         $name = $file->getFilename();
         return (
             !in_array($name, ['.git', '.env', 'target'], true)
             && !str_starts_with($name, '.env.')
+            && !preg_match('/\.(jks|keystore|p12|pfx|key|mobileprovision)$/iD', $name)
             && !($file->getPath() === $project && in_array($name, ['dist', 'build', '.surface'], true))
         );
     });
@@ -45,8 +53,8 @@ $info = [
     'CFBundleExecutable' => 'surface',
     'CFBundlePackageType' => 'APPL',
     'CFBundleInfoDictionaryVersion' => '6.0',
-    'CFBundleVersion' => '1',
-    'CFBundleShortVersionString' => '1.0',
+    'CFBundleVersion' => getenv('SURFACE_APPLE_RELEASE') === '1' ? getenv('SURFACE_APP_BUILD') : '1',
+    'CFBundleShortVersionString' => getenv('SURFACE_APPLE_RELEASE') === '1' ? getenv('SURFACE_APP_VERSION') : '1.0',
     'CFBundleSupportedPlatforms' => [$platform],
     'MinimumOSVersion' => $minimum,
     'DTPlatformVersion' => $sdk,
@@ -55,6 +63,15 @@ $info = [
     'UILaunchScreen' => new stdClass(),
 ];
 if (str_starts_with($platform, 'iPhone')) {
+    if ($devClient && ($branding = devClientBranding($project)) !== null) {
+        stageDevIcons("$branding/ios", $bundle, [
+            'SurfaceDev60@2x.png', 'SurfaceDev60@3x.png', 'SurfaceDev76@2x.png', 'SurfaceDev83.5@2x.png',
+        ]);
+        $info['CFBundleIcons'] = ['CFBundlePrimaryIcon' => ['CFBundleIconFiles' => ['SurfaceDev60']]];
+        $info['CFBundleIcons~ipad'] = ['CFBundlePrimaryIcon' => [
+            'CFBundleIconFiles' => ['SurfaceDev76', 'SurfaceDev83.5'],
+        ]];
+    }
     $enabled = array_fill_keys(
         !$project || getenv('SURFACE_FULL_RUNTIME') === '1' ? FEATURES : nativeFeatures($project),
         true,
@@ -80,9 +97,11 @@ if (str_starts_with($platform, 'iPhone')) {
             }
         }
     }
-    if (getenv('SURFACE_APPLE_GO') === '1') {
+    if ($devClient || getenv('SURFACE_APPLE_GO') === '1') {
         $info['NSLocalNetworkUsageDescription'] = 'Connect to your SurfacePHP development server over the local network.';
         $info['NSAppTransportSecurity'] = ['NSAllowsLocalNetworking' => true];
+    }
+    if (getenv('SURFACE_APPLE_GO') === '1') {
         $info['CFBundleShortVersionString'] = getenv('SURFACE_GO_VERSION');
         $info['CFBundleVersion'] = getenv('SURFACE_GO_BUILD');
         ensure($info['CFBundleShortVersionString'] && $info['CFBundleVersion'], 'Missing Go version or build');

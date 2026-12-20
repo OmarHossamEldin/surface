@@ -13,7 +13,8 @@ file_put_contents("$dir/app.php", <<<'APP'
 try {
     ensure(previewRequest($url, 'wrong', '9')[0] === 401, 'Authentication must precede negotiation');
     ensure(array_slice(previewRequest($url, $token, '9'), 0, 2) === [426, '1'], 'Missing upgrade response');
-    ensure(previewRequest($url, $token)[2]['ok'], 'Legacy client rejected');
+    // The first snapshot spawns a worker. It must not keep the HTTP response open.
+    ensure(previewRequest($url, $token, readUntilEof: true)[2]['ok'], 'Legacy client rejected');
     ensure(array_slice(previewRequest($url, $token, '2, 1'), 0, 2) === [200, '1'], 'Protocol negotiation failed');
     file_put_contents("$dir/app.php", <<<'APP'
         <?php

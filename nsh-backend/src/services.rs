@@ -23,6 +23,8 @@ pub const SERVICES: &[&str] = &[
     "Screen.brightness", "Screen.preventScreenshots", "Screen.privacyShield",
     "Screen.homeIndicatorAutoHidden", "Screen.pictureInPicture", "Screen.gestureExclusion",
     "Locale.get", "Locale.set", "Image.getSize", "WebView.isAvailable",
+    "Locale.addTranslations", "Locale.availableLocales", "Locale.t",
+    "WebView.acceptDownload", "WebView.cancelDownload", "WebView.respondResource",
     #[cfg(feature = "files")] "FileDialog.open",
     #[cfg(feature = "files")] "FileDialog.save",
     #[cfg(feature = "files")] "FileDialog.openPath",
@@ -34,12 +36,28 @@ pub const SERVICES: &[&str] = &[
     #[cfg(feature = "notifications")] "Notifications.closeAll",
     #[cfg(feature = "notifications")] "Notifications.setBadge",
     "App.info", "App.dataDirectory",
+    "App.nextSecondInstance", "App.logFile", "Linking.nextAppURLChange", "Linking.nextURLFor",
+    "Fps.enabled", "Fps.stats", "Platform.inputModality", "Platform.roundToNearestPixel",
+    "Platform.setSnapToWindowMargin", "Keyboard.keyLabel", "Accessibility.readsActiveDescendants",
+    #[cfg(feature = "files")] "FileDialog.moveToTrash",
+    "Desktop.displays", "Desktop.display", "Desktop.setMenuBar", "Desktop.performMenuRole",
+    "Desktop.launch", "Desktop.setDockMenu",
+    "Desktop.applicationMenu", "Desktop.setApplicationMenu", "Desktop.popupMenu", "Desktop.setTray",
+    "Desktop.launchAtLogin", "Desktop.setLaunchAtLogin", "Desktop.registerGlobalShortcut",
+    "Desktop.unregisterGlobalShortcut", "Desktop.unregisterAllGlobalShortcuts",
+    "Window.state", "Window.titleBar", "Window.set", "Window.show", "Window.hide", "Window.focus",
+    "Window.close", "Window.minimize", "Window.restore", "Window.setMode", "Window.setBounds",
+    "Window.setPlacement", "Window.center", "Window.requestAttention",
     "Element.focus", "Element.blur", "Element.clearSelection", "Element.selectAll",
     "Element.setSelection", "Element.insertText", "Element.setAccessibilityFocus",
     "Element.scrollTo", "Element.scrollToEnd", "Element.scrollToOffset",
-    "Element.measure", "Element.measureScrollPosition", "Element.textContent",
+    "Element.measure", "Element.measureScrollPosition", "Element.textContent", "Element.layoutRtl",
     "Element.reload", "Element.goBack", "Element.goForward", "Element.stopLoading",
     "Element.seek", "Element.transitionTime",
+    "Element.focusBack", "Element.focusPast", "Element.focusBackOrigin", "Element.cancelPress",
+    "Element.commitComposition", "Element.openEditMenu", "Element.closeEditMenu", "Element.animateLayout",
+    "Element.injectJavaScript", "Element.evaluate", "Element.postMessage", "Element.sendInput",
+    "Element.load", "Element.command", "Element.pressAt", "Element.hoverAt",
     "Component.call",
     "Class.new", "Class.call", "Class.static", "Class.get", "Class.set", "Class.dispose",
     "Canvas.render", "Canvas.hitTest", "Canvas.measureText",
@@ -153,8 +171,58 @@ fn animated(args: &[Value], index: usize) -> Result<bool, String> {
 async fn element_call(method: &str, args: &[Value]) -> Result<Value, String> {
     use nsh_core::geometry::{point, px};
     let handle = crate::refs::resolve(&string(args, 0)?)?;
+    let target = || {
+        let value = argument(args, 1)?;
+        crate::refs::resolve(value.get("$nshRef").unwrap_or(value).as_str().ok_or("Expected a reference ID")?)
+    };
     match method {
         "Element.focus" => handle.focus(),
+        "Element.layoutRtl" => return Ok(json!(handle.layout_rtl().get_untracked())),
+        "Element.focusBack" => handle.focus_back(target()?),
+        "Element.focusPast" => {
+            let from = if argument(args, 1)?.is_null() { None } else { Some(target()?) };
+            handle.focus_past(from, animated(args, 2)?);
+        }
+        "Element.focusBackOrigin" => handle.focus_back_origin(),
+        "Element.cancelPress" => handle.cancel_press(),
+        "Element.commitComposition" => handle.commit_composition(),
+        "Element.closeEditMenu" => handle.close_edit_menu(),
+        "Element.openEditMenu" => {
+            use nsh_core::EditAction;
+            let actions = argument(args, 2)?.as_array().ok_or("Expected edit actions")?.iter()
+                .map(|action| match action.as_str() {
+                    Some("cut") => Ok(EditAction::Cut),
+                    Some("copy") => Ok(EditAction::Copy),
+                    Some("paste") => Ok(EditAction::Paste),
+                    Some("selectAll") => Ok(EditAction::SelectAll),
+                    _ => Err("Invalid edit action"),
+                }).collect::<Result<Vec<_>,_>>()?;
+            handle.open_edit_menu(decoded(args, 1)?, actions);
+        }
+        "Element.animateLayout" => {
+            use e::{LayoutCurve, LayoutProperty, LayoutTransition};
+            let options = argument(args, 1)?.as_object().ok_or("Expected layout transition options")?;
+            let ms = |key: &str| match options.get(key) {
+                None => Ok(0.0),
+                Some(v) => v.as_f64().map(|n| n as f32).filter(|n| n.is_finite() && *n >= 0.)
+                    .ok_or_else(|| format!("Invalid {key}")),
+            };
+            let mut transition = match options.get("curve").and_then(Value::as_str).unwrap_or("linear") {
+                "spring" => LayoutTransition::spring(e::from_json(options.get("spring").ok_or("Expected spring settings")?)
+                    .map_err(|err| err.to_string())?),
+                curve => LayoutTransition::new(match curve {
+                    "linear" => LayoutCurve::Linear, "easeIn" => LayoutCurve::EaseIn,
+                    "easeOut" => LayoutCurve::EaseOut, "easeInEaseOut" => LayoutCurve::EaseInEaseOut,
+                    _ => return Err("Invalid layout curve".into()),
+                }, ms("duration")?),
+            };
+            transition.delay_ms = ms("delay")?;
+            transition.property = match options.get("property").and_then(Value::as_str).unwrap_or("opacity") {
+                "opacity" => LayoutProperty::Opacity, "scale" => LayoutProperty::Scale,
+                _ => return Err("Invalid layout property".into()),
+            };
+            handle.animate_layout(transition);
+        }
         "Element.blur" => handle.blur(),
         "Element.clearSelection" => handle.clear_selection(),
         "Element.selectAll" => handle.select_all(),
@@ -193,6 +261,55 @@ async fn element_call(method: &str, args: &[Value]) -> Result<Value, String> {
         "Element.goBack" => handle.go_back(),
         "Element.goForward" => handle.go_forward(),
         "Element.stopLoading" => handle.stop_loading(),
+        "Element.command" => handle.command(&string(args, 1)?, args.get(2).cloned().unwrap_or(Value::Null)),
+        "Element.injectJavaScript" => handle.inject_java_script(string(args, 1)?),
+        "Element.postMessage" => handle.post_message(string(args, 1)?),
+        "Element.evaluate" => {
+            let mut options = e::EvaluateOptions::default();
+            if let Some(value) = args.get(2) {
+                let ms = value.get("timeout").unwrap_or(value).as_u64()
+                    .filter(|ms| *ms <= u32::MAX as u64).ok_or("Invalid timeout in milliseconds")?;
+                options.timeout = std::time::Duration::from_millis(ms);
+            }
+            return handle.evaluate(string(args, 1)?, options).await.map(|r| r.value)
+                .map_err(|err| match err.code() {
+                    Some(code) => format!("{code}: {}", err.message()),
+                    None => err.message().to_owned(),
+                });
+        }
+        "Element.load" => {
+            let headers = match args.get(2) {
+                Some(v) => v.as_object().ok_or("Expected request headers")?.iter()
+                    .map(|(key,v)| Ok((key.clone(),v.as_str().ok_or("Expected a string header value")?.to_owned())))
+                    .collect::<Result<Vec<_>,&str>>()?,
+                None => vec![],
+            };
+            handle.load(nsh_core::WebLoad::new(string(args, 1)?,headers).ok_or("Invalid WebView headers")?);
+        }
+        "Element.sendInput" => {
+            use nsh_core::{WebInput,WebKey};
+            handle.send_input(match string(args, 1)?.as_str() {
+                "click" => WebInput::Click { x:px(number(args,2)? as f32),y:px(number(args,3)? as f32) },
+                "text" => WebInput::Text(string(args,2)?),
+                "key" => WebInput::Key(WebKey::from_name(&string(args,2)?).ok_or("Invalid WebView key")?),
+                _ => return Err("Expected click, text or key".into()),
+            });
+        }
+        "Element.pressAt" => {
+            let p = point(px(number(args,1)? as f32),px(number(args,2)? as f32));
+            return Ok(json!(handle.press_at(e::PressEvent {
+                position:p,page_position:p,clicks:if args.len()>3 {index(args,3)?} else {1},..Default::default()
+            }).await));
+        }
+        "Element.hoverAt" => {
+            let mouse = if args.len() == 1 { None } else {
+                let mut mouse = e::MouseEvent::default();
+                mouse.position = point(px(number(args,1)? as f32),px(number(args,2)? as f32));
+                mouse.page_position = mouse.position;
+                Some(mouse)
+            };
+            return Ok(json!(handle.hover_at(mouse).await.name()));
+        }
         "Element.seek" => handle.seek(number(args, 1)?),
         "Element.transitionTime" => return Ok(json!(handle.transition_time().await.as_secs_f64())),
         _ => return Err(format!("Unsupported NSH element method '{method}'")),
@@ -201,6 +318,12 @@ async fn element_call(method: &str, args: &[Value]) -> Result<Value, String> {
 }
 
 pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String> {
+    if matches!(method, "WebView.acceptDownload" | "WebView.cancelDownload") {
+        return crate::downloads::decide(method, &string(args,0)?, &string(args,1)?, args).await;
+    }
+    if method.starts_with("Desktop.") || method.starts_with("Window.") {
+        return crate::desktop::invoke(method,args).await;
+    }
     if method.starts_with("Module.") {
         return crate::modules::invoke(method,args).await;
     }
@@ -326,6 +449,30 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
             Value::Null
         }
         "Locale.get" => json!(e::locale().as_str()),
+        "Locale.availableLocales" => json!(nsh_core::i18n::available_locales()),
+        "Locale.addTranslations" => {
+            let map = serde_json::from_value(args.first().ok_or("Missing translations")?.clone())
+                .map_err(|error| format!("Invalid translation dictionary: {error}"))?;
+            nsh_core::i18n::add_translations(map);
+            Value::Null
+        }
+        "Locale.t" => {
+            let key = string(args, 0)?;
+            let mut locale = None;
+            let mut values = Vec::new();
+            if let Some(options) = args.get(1).filter(|v| !v.is_null()) {
+                for (name, value) in options.as_object().ok_or("Expected translation options")? {
+                    if name == "locale" {
+                        locale = Some(value.as_str().ok_or("Expected a locale string")?);
+                    } else {
+                        let text = value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string());
+                        values.push((name.as_str(), text));
+                    }
+                }
+            }
+            let params = values.iter().map(|(k, v)| (*k, v as &dyn std::fmt::Display)).collect::<Vec<_>>();
+            json!(nsh_core::i18n::translate(&key, locale, &params))
+        }
         "Locale.set" => {
             let locale = match args.first() {
                 None | Some(Value::Null) => None,
@@ -337,6 +484,7 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         }
         "Image.getSize" => return native(e::image_size(string(args, 0)?).await?),
         "WebView.isAvailable" => json!(e::web_view_available().await),
+        "WebView.respondResource" => return crate::web_resources::respond(&string(args,0)?, &string(args,1)?, argument(args,2)?),
         #[cfg(feature = "files")]
         "FileDialog.open" => {
             let mut dialog = nsh_core::file_dialog::OpenDialog::default();
@@ -400,6 +548,29 @@ pub(crate) async fn invoke(method: &str, args: &[Value]) -> Result<Value, String
         }
         "App.info" => e::app_info().map(|info| info.to_json()).unwrap_or(Value::Null),
         "App.dataDirectory" => json!(e::data_dir()),
+        "App.logFile" => json!(e::log_file()),
+        "App.nextSecondInstance" => {
+            let event = e::next_second_instance().await;
+            json!({"args":event.args, "cwd":event.cwd})
+        }
+        "Linking.nextAppURLChange" => {
+            let event = e::next_app_url_change().await;
+            json!({"url":event.url, "reason":format!("{:?}",event.reason).to_lowercase()})
+        }
+        "Linking.nextURLFor" => json!(e::next_url_scheme_open_for(string(args,0)?).await),
+        "Fps.enabled" => json!(e::fps_enabled()),
+        "Fps.stats" => json!(e::perf_stats().map(|stats| json!({"fps":stats.fps,
+            "refreshRate":stats.refresh_rate,"dropped":stats.dropped.0,"memory":stats.memory}))),
+        "Platform.inputModality" => json!(e::input_modality().map(|v|format!("{v:?}").to_lowercase())),
+        "Platform.roundToNearestPixel" => json!(e::round_to_nearest_pixel(e::px(number(args,0)? as f32)).0),
+        "Platform.setSnapToWindowMargin" => {e::set_snap_to_window_margin(e::px(number(args,0)? as f32)); Value::Null}
+        "Keyboard.keyLabel" => {
+            let key = nsh_core::keymap::Keystroke::parse_with(&string(args,0)?,e::apple_keys()).map_err(|err|err.to_string())?;
+            json!(e::keystroke_label(key))
+        }
+        "Accessibility.readsActiveDescendants" => json!(e::reads_active_descendants()),
+        #[cfg(feature = "files")]
+        "FileDialog.moveToTrash" => json!(e::move_to_trash(string(args,0)?).await?),
         "Theme.set" => {
             let theme = match args.first() {
                 None | Some(Value::Null) => nsh_base::tokens_of(None)?,

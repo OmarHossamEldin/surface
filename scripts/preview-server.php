@@ -316,6 +316,9 @@ try {
             } catch (Throwable $error) {
                 previewLog('ERROR', $error->getMessage());
             } finally {
+                // A newly launched worker can inherit the accepted socket.
+                // Signal EOF even while its copy of the descriptor is open.
+                @stream_socket_shutdown($client, STREAM_SHUT_WR);
                 fclose($client);
             }
         }

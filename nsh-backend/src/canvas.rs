@@ -1,10 +1,59 @@
 //! Declarative drawing commands backed by NSH's native Painter.
+use nsh_core::canvas::{CanvasOp, FillRule, Path};
 use nsh_core::{
     element::Painter,
     geometry::{point, px, Bounds, Percentage, Radians, Size},
     Hsla,
 };
 use serde_json::Value;
+
+fn path(value: &Value) -> Result<Path, String> {
+    if let Some(svg) = value.as_str() {
+        return Ok(nsh_core::canvas::svg_path(svg));
+    }
+    let commands = value
+        .get("$nshPath")
+        .and_then(Value::as_array)
+        .ok_or("Expected Path2D or SVG data")?;
+    let mut ops = Vec::new();
+    for command in commands {
+        match command.get(0).and_then(Value::as_str) {
+            Some("svg") => ops.extend(nsh_core::canvas::parse_svg_path(
+                command
+                    .get(1)
+                    .and_then(Value::as_str)
+                    .ok_or("Expected SVG path")?,
+            )),
+            Some(
+                "moveTo"
+                | "lineTo"
+                | "quadraticCurveTo"
+                | "bezierCurveTo"
+                | "arc"
+                | "arcCounterclockwise"
+                | "arcTo"
+                | "ellipse"
+                | "rect"
+                | "roundRect"
+                | "roundRectCorners"
+                | "closePath",
+            ) => {
+                let drawing = painter(&Value::Array(vec![command.clone()]))?.finish();
+                if !drawing.slots.is_empty() {
+                    return Err("Path2D requires constant coordinates".into());
+                }
+                for op in drawing.ops {
+                    let CanvasOp::Path(segment) = op else {
+                        return Err("Invalid path operation".into());
+                    };
+                    ops.push(segment);
+                }
+            }
+            _ => return Err("Invalid Path2D command".into()),
+        }
+    }
+    Ok(ops.into())
+}
 
 pub(crate) fn painter(commands: &Value) -> Result<Painter, String> {
     let commands = commands
@@ -45,6 +94,26 @@ pub(crate) fn painter(commands: &Value) -> Result<Painter, String> {
             ))
         };
         painter = match op {
+            "addPath" => {
+                let geometry = path(command.get(1).ok_or("Missing path")?)?;
+                for segment in geometry.iter() {
+                    painter = painter.op(CanvasOp::Path(segment.clone()));
+                }
+                painter
+            }
+            "fill" | "stroke" | "clip" if command.len() > 1 => {
+                let geometry = path(&command[1])?;
+                let rule = match command.get(2).map(Value::as_str) {
+                    None | Some(Some("nonzero" | "nonZero")) => FillRule::NonZero,
+                    Some(Some("evenodd" | "evenOdd")) => FillRule::EvenOdd,
+                    _ => return Err("Invalid fill rule".into()),
+                };
+                match op {
+                    "fill" => painter.fill_path(&geometry, rule),
+                    "clip" => painter.clip_path(&geometry, rule),
+                    _ => painter.stroke_path(&geometry),
+                }
+            }
             "save" => painter.save(),
             "restore" => painter.restore(),
             "translate" => painter.translate(animated(1)?, animated(2)?),
@@ -114,6 +183,33 @@ pub(crate) fn painter(commands: &Value) -> Result<Painter, String> {
             ),
             "rect" => painter.rect(rect()?),
             "roundRect" => painter.round_rect(rect()?, px(number(5)?)),
+            "roundRectCorners" => painter.round_rect_corners(
+                rect()?,
+                nsh_core::geometry::Corners {
+                    top_left: px(number(5)?),
+                    top_right: px(number(6)?),
+                    bottom_right: px(number(7)?),
+                    bottom_left: px(number(8)?),
+                },
+            ),
+            "fillBackgroundFromView" => painter.fill_background_from_view(rect()?),
+            "lineWidthFromView" => painter.line_width_from_view(),
+            "lineDashFromView" => painter.line_dash_from_view(),
+            "fillStyleFromView" | "strokeStyleFromView" => {
+                let paint = match string(1)? {
+                    "none" => nsh_core::SvgPaint::None,
+                    "currentColor" => nsh_core::SvgPaint::CurrentColor,
+                    _ => nsh_core::SvgPaint::Color(color(1)?.into()),
+                };
+                if op == "fillStyleFromView" {
+                    painter.fill_style_from_view(paint)
+                } else {
+                    painter.stroke_style_from_view(paint)
+                }
+            }
+            "fontVariantNumeric" => painter.font_variant_numeric(
+                nsh_core::FontVariant::parse(string(1)?).ok_or("Invalid font variant")?,
+            ),
             "fill" => painter.fill(),
             "fillWith" => painter.fill_with(
                 nsh_core::element::from_json(command.get(1).ok_or("Missing fill rule")?)
@@ -183,10 +279,41 @@ pub(crate) fn painter(commands: &Value) -> Result<Painter, String> {
                 &nsh_core::canvas::svg_path(string(1)?),
                 nsh_core::canvas::FillRule::NonZero,
             ),
-            "drawImage" => painter.draw_image(
-                string(1)?,
-                Bounds::new(point_at(2)?, Size::new(px(number(4)?), px(number(5)?))),
-            ),
+            "drawImage" | "drawImagePart" => {
+                let asset = command.get(1).ok_or("Missing image")?;
+                let uri = asset
+                    .as_str()
+                    .or_else(|| asset.get("url")?.as_str())
+                    .ok_or("Expected image URL")?;
+                let (source, dest) = match (op, command.len()) {
+                    ("drawImage", 4) => {
+                        // NSH resolves NaN dimensions when the image loads.
+                        let side =
+                            |key: &str| px(asset["size"][key].as_f64().unwrap_or(f64::NAN) as f32);
+                        (
+                            None,
+                            Bounds::new(point_at(2)?, Size::new(side("width"), side("height"))),
+                        )
+                    }
+                    ("drawImage", 6) => (
+                        None,
+                        Bounds::new(point_at(2)?, Size::new(px(number(4)?), px(number(5)?))),
+                    ),
+                    (_, 10) => {
+                        use nsh_core::geometry::ScaledPixels;
+                        let source = Bounds::new(
+                            point(ScaledPixels(number(2)?), ScaledPixels(number(3)?)),
+                            Size::new(ScaledPixels(number(4)?), ScaledPixels(number(5)?)),
+                        );
+                        (
+                            Some(source),
+                            Bounds::new(point_at(6)?, Size::new(px(number(8)?), px(number(9)?))),
+                        )
+                    }
+                    _ => return Err("Invalid drawImage argument count".into()),
+                };
+                painter.draw_image_part(uri, source, dest)
+            }
             "fillLinearGradient"
             | "strokeLinearGradient"
             | "fillRadialGradient"
@@ -270,6 +397,15 @@ pub(crate) fn hit_test(args: &[Value]) -> Result<Value, String> {
     };
     let point = point(coord(1)?, coord(2)?);
     let mode = args.get(3).and_then(Value::as_str).unwrap_or("fill");
+    if let Some(value) = args.get(4) {
+        let path = path(value)?;
+        return Ok(Value::Bool(match mode {
+            "fill" => drawing.path_contains(&path, point, nsh_core::canvas::FillRule::NonZero),
+            "evenOdd" => drawing.path_contains(&path, point, nsh_core::canvas::FillRule::EvenOdd),
+            "stroke" => drawing.stroke_contains(&path, point),
+            _ => return Err("Unknown Canvas hit-test mode".into()),
+        }));
+    }
     let hit = match mode {
         "fill" => drawing.is_point_in_path(point, nsh_core::canvas::FillRule::NonZero),
         "evenOdd" => drawing.is_point_in_path(point, nsh_core::canvas::FillRule::EvenOdd),
@@ -277,6 +413,33 @@ pub(crate) fn hit_test(args: &[Value]) -> Result<Value, String> {
         _ => return Err("Unknown Canvas hit-test mode".into()),
     };
     Ok(serde_json::json!(hit))
+}
+
+#[cfg(test)]
+#[test]
+fn reusable_paths_do_not_replace_the_current_path() {
+    use serde_json::json;
+    let shape = json!({"$nshPath":[["rect",0,0,8,8],["svg","M20 20h10v10h-10z"]]});
+    let commands = json!([
+        ["beginPath"],
+        ["addPath", shape],
+        ["stroke", shape],
+        ["fill", shape, "evenOdd"],
+        ["clip", shape]
+    ]);
+    assert_eq!(
+        hit_test(&[commands.clone(), json!(24), json!(24)]).unwrap(),
+        true
+    );
+    assert_eq!(hit_test(&[commands, json!(4), json!(4)]).unwrap(), true);
+    assert!(painter(&json!([["stroke",{"$nshPath":[["save"]]}]])).is_err());
+    let draw = painter(&json!([["drawImage", "tile.png", 1, 2]]))
+        .unwrap()
+        .finish();
+    let CanvasOp::DrawImage { dest, .. } = &draw.ops[0] else {
+        panic!("expected drawImage")
+    };
+    assert!(dest[2].get(|_| 0.).is_nan() && dest[3].get(|_| 0.).is_nan());
 }
 
 #[cfg(test)]

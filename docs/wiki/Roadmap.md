@@ -2,7 +2,7 @@
 
 ## Release scope through 1.0
 
-Freeze the official catalog at **33 packages**: 23 native plugins and 10 NSH
+Freeze the Surface Go catalog at **33 packages**: 23 native plugins and 10 NSH
 feature packages. Finish existing APIs, platform implementations, packaging,
 documentation and tests before adding more plugins. Additional packages are
 post-1.0 work. Development builds and published artifacts have different coverage.
@@ -14,15 +14,15 @@ The SDK already includes Native Mode, Web Mode, Surface Go and the official plug
 | Area | Current status |
 | --- | --- |
 | Runtime | Embedded Zend Engine, NSH native renderer, reactive PHP UI, signals and native callbacks |
-| Native API | NSH 0.9.0: 118 components, 187 native services and 50 native classes exposed; functional coverage is incomplete |
+| Native API | NSH 0.10.1: 122 components, 251 native services and 50 native classes exposed; functional coverage is incomplete |
 | CLI | Native/Web project scaffolding, build, check, live reload, state restoration and versioned update/rollback |
 | Desktop | Linux verified; Windows x64 and macOS ARM64 native smoke tests passed |
 | Mobile | Android ARM64 and x86_64 APKs built; emulator UI and lifecycle tested; iOS ARM64 simulator smoke passed |
 | Web Mode | System WebView and embedded PHP backend; initial PHP, Laravel and Symfony compatibility |
 | Surface Go | Android QR pairing, manual connection, native preview, live reload, settings and built-in plugins |
-| Plugins | [33 pinned packages](../plugins.md), with [platform-specific limitations](../plugin-platforms.md) |
-| Distribution | [Public 0.3.1 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.3.1) for Linux x64, Windows x64 and macOS ARM64 |
-| Quality | 42 PHPUnit tests; NSH headless mount checks for 118 components |
+| Plugins | [34 pinned packages](../plugins.md), 33 in Surface Go. AdMob requires a custom mobile build. See [platform support](../plugin-platforms.md). |
+| Distribution | [Public 0.5.0 SDK](https://github.com/SurfacePHP/surface/releases/tag/v0.5.0) for Linux x64, Windows x64 and macOS ARM64 |
+| Quality | PHPUnit, NSH headless mount checks and platform smoke tests |
 
 The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.com/SurfacePHP/go) and plugins are public and versioned independently.
 
@@ -99,12 +99,25 @@ The [SDK](https://github.com/SurfacePHP/surface), [Surface Go](https://github.co
 
 **Gate:** developers can use the same PHP preview workflow on supported Android and iOS devices, without rebuilding the client for ordinary PHP edits.
 
+## 0.5.0 — Published SDK
+
+- [x] Ship desktop SDKs and the Android builder, with versioned updates and rollback.
+- [x] Support Composer plugins with native dependencies and mobile preflight checks.
+
+## 0.6.0 — Native API, performance and signed builds
+
+- [x] Pin NSH 0.10.1 across runtime and backend.
+- [ ] Compare the live catalog against upstream and test dispatch, events, slots and refs.
+- [ ] Exercise signed APK and AAB builds with the new Android runtime.
+- [ ] Verify Authenticode, Developer ID and device IPA builds on their target hosts.
+- [ ] Measure startup memory, idle CPU and update latency on the same application.
+
 ## 0.8.0 — Private beta
 
-[Local acceptance record and open checks for all 33 plugins](../private-beta-audit.md)
+[Local acceptance record and open checks for the 33 Surface Go plugins](../private-beta-audit.md)
 
 - [ ] Verify offline Composer installation from the same candidate ZIP on Linux, Windows and macOS.
-- [ ] Check each of the 33 packages against its documented support matrix: real result, failure, cancellation where applicable, and absence from an unselected app.
+- [ ] Check each of the 34 packages against its documented support matrix: real result, failure, cancellation where applicable, and absence from an unselected app.
 - [ ] Invite developers to install versioned SDK, Go and plugin builds without a source checkout.
 - [ ] Verify upgrade and rollback between two hosted versions on each supported desktop.
 - [ ] Run native, Web Mode and plugin acceptance scenarios against the proposed support matrix, including physical phones.

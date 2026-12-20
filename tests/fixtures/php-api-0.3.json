@@ -415,6 +415,23 @@
     "NshRef::handle()": "public(): array",
     "NshRef::measure()": "public(Closure $then): string",
     "NshRef::scrollTo()": "public(float $x, float $y, bool $animated=true, ?Closure $then=null): string",
+    "Path2D": [
+        "final",
+        ""
+    ],
+    "Path2D::__construct()": "public(Surface\\Path2D|string $path=\"\"): ",
+    "Path2D::addPath()": "public(Surface\\Path2D $path): Surface\\Path2D",
+    "Path2D::arc()": "public(float $x, float $y, float $radius, float $start, float $end, bool $counterclockwise=false): Surface\\Path2D",
+    "Path2D::arcTo()": "public(float $x1, float $y1, float $x2, float $y2, float $radius): Surface\\Path2D",
+    "Path2D::bezierCurveTo()": "public(float $x1, float $y1, float $x2, float $y2, float $x, float $y): Surface\\Path2D",
+    "Path2D::closePath()": "public(): Surface\\Path2D",
+    "Path2D::ellipse()": "public(float $x, float $y, float $rx, float $ry, float $rotation, float $start, float $end, bool $counterclockwise=false): Surface\\Path2D",
+    "Path2D::jsonSerialize()": "public(): array",
+    "Path2D::lineTo()": "public(float $x, float $y): Surface\\Path2D",
+    "Path2D::moveTo()": "public(float $x, float $y): Surface\\Path2D",
+    "Path2D::quadraticCurveTo()": "public(float $cx, float $cy, float $x, float $y): Surface\\Path2D",
+    "Path2D::rect()": "public(float $x, float $y, float $width, float $height): Surface\\Path2D",
+    "Path2D::roundRect()": "public(float $x, float $y, float $width, float $height, array|float $radius): Surface\\Path2D",
     "Progress": [
         "final",
         "readonly",

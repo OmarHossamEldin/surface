@@ -58,6 +58,25 @@ Platform build guides: [Android](../../platform/android/README.md) ·
 [Windows](../../platform/windows/README.md). For Android template changes,
 export a source-built dual-ABI APK with `bash scripts/build-android-sdk.sh path/to/app.apk`.
 
+### Verify release signatures
+
+Run these from the checkout using a freshly staged SDK on each host:
+
+- Linux: `bash tests/linux-release.sh dist/surface-sdk-release/surface deb`
+  (or `pacman` on Arch). The test uses an isolated GnuPG keyring and checks
+  that modifying the package invalidates its signature.
+- Android: `bash tests/android-release.sh dist/surface-sdk-release/surface`
+  with the Android builder installed. This generates a temporary upload key.
+- Windows: `./tests/windows-release.ps1 dist/surface-sdk-windows-x64-release`.
+  Use a trusted test certificate locally. Disposable GitHub-hosted Windows
+  runners generate and remove a temporary certificate.
+- macOS: `bash tests/apple-release.sh "dist/surface-sdk-macos-$(uname -m)" smoke`
+  checks missing credentials and ad hoc signing. With the signing settings
+  from [Getting Started](Getting-Started.md), replace `smoke` with `macos`
+  for Developer ID or `ios` for the device IPA. Use dedicated test identities
+  and matching app identifiers. The simulator archive test only checks
+  structure and signature preservation.
+
 ## Submit a pull request
 
 Keep the diff focused. Include a regression test for a bug fix and update

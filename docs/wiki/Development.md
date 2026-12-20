@@ -67,7 +67,7 @@ from the generated ZIP, checks its native catalog and template, then rolls back.
 SDK archives include a SHA-256 installer manifest and a target-specific release
 index. They are private Actions artifacts, not published releases. To test the
 optional Surface Go job, configure `SURFACE_REPO_READ_TOKEN` with read-only
-Contents access to the SDK, Go, plugin-skeleton and all 33 plugin repositories. The standard
+Contents access to the SDK, Go, plugin-skeleton and all 34 plugin repositories. The standard
 native jobs do not require cross-repository credentials. For private desktop
 archives, manually run both desktop workflows with `private_plugins` enabled.
 This builds native libraries, stages pinned Composer packages, and tests

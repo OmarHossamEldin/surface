@@ -9,6 +9,10 @@ use std::sync::Arc;
 use nsh_core::prelude::*;
 
 mod nsh_bridge;
+mod host;
+mod desktop;
+mod downloads;
+mod web_resources;
 mod services;
 mod screen;
 mod refs;
@@ -53,11 +57,17 @@ pub struct Node {
     pub id: String,
     pub kind: String,
     pub props: serde_json::Map<String, serde_json::Value>,
-    pub children: Vec<Node>,
+    // Keyed rows own their node but share immutable descendants across signals.
+    pub children: Arc<[Node]>,
     pub text: Option<String>,
 }
 
 impl Node {
+    /// Internal poll reply. PHP node IDs cannot contain NUL.
+    pub fn idle_tick() -> Self {
+        Self { id: "\0".into(), ..Self::default() }
+    }
+
     pub fn from_snapshot(snapshot: &serde_json::Value) -> Option<Node> {
         let mut root = Self::from_json(snapshot.get("root")?)?;
         for (key, marker, default) in [
@@ -96,14 +106,19 @@ impl Node {
         if let Some(data) = obj.get("data").and_then(|v| v.as_object()) {
             props.entry("data".to_string()).or_insert_with(|| serde_json::Value::Object(data.clone()));
         }
-        let mut children = Vec::new();
-        if let Some(list) = obj.get("children").and_then(|v| v.as_array()) {
+        let list = obj.get("children").and_then(|v| v.as_array());
+        let children = if let Some(list) = list.filter(|rows| !rows.is_empty()) {
+            let mut children = Vec::with_capacity(list.len());
             for child in list {
                 if let Some(node) = Node::from_json(child) {
                     children.push(node);
                 }
             }
-        }
+            Arc::from(children)
+        } else {
+            static EMPTY: std::sync::OnceLock<Arc<[Node]>> = std::sync::OnceLock::new();
+            EMPTY.get_or_init(|| Arc::from([])).clone()
+        };
         let text = obj
             .get("text")
             .and_then(|v| v.as_str())
@@ -439,7 +454,6 @@ impl nsh_core::element::Component for SurfaceRoot {
     type Event = nsh_core::element::NoEvent;
 
     fn view(props: SurfaceRootProps, _: Scope<Self::Event>) -> impl IntoElement {
-    let snap = signal(props.initial.clone());
     let dispatcher = props.dispatcher;
     renderers::install(dispatcher.clone());
     // Dynamic color scheme (`_surfaceColorScheme` root marker).
@@ -449,12 +463,14 @@ impl nsh_core::element::Component for SurfaceRoot {
     // Commands belong to every incoming frame, not just the last rendered one.
     let initial_calls = props.initial.props.get("_surfaceCalls")
         .and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let snap = signal(props.initial);
     let pending = Arc::new(std::sync::Mutex::new(initial_calls));
     let queue = pending.clone();
     let sink: EventSink = Arc::new(move |event| {
         if let Some(dispatcher) = &dispatcher {
             let tick = event.name == "__tick";
             match (dispatcher.0)(event) {
+                Ok(node) if tick && node.id == "\0" => return,
                 Ok(node) => {
                     let scheme = scheme_of(&node);
                     let changed = snap.with_untracked(|previous| previous != &node);
@@ -464,7 +480,7 @@ impl nsh_core::element::Component for SurfaceRoot {
                         }
                     }
                     nsh_core::element::batch(|| {
-                        snap.set(node);
+                        if changed { snap.set(node); }
                         if changed || !tick {
                             renderers::refresh();
                         }
@@ -571,7 +587,7 @@ pub fn root_with_runtime(node: Node, dispatcher: Dispatcher, scheme: Option<&str
 // ---------------------------------------------------------------------------
 // Stable per-node reactive rendering.
 //
-// Upstream NSH (`nsh-core` `match_child`, pinned rev 24aaed6) reconciles
+// Upstream NSH (`nsh-core` `match_child`, pinned rev b799cb0) reconciles
 // `dynamic` regions by rebuilding them and never reuses a `Component`
 // instance across region re-runs ("a component made again is a new one, as
 // in TSX"). Re-rendering the whole SurfacePHP snapshot inside one `dynamic`
@@ -623,7 +639,7 @@ fn stable_children(sig: &nsh_core::element::ReadSignal<Node>, sink: &EventSink) 
     let sig = sig.clone();
     let sink = sink.clone();
     nsh_core::element::each(
-        move || sig.with(|n| n.children.clone()),
+        move || sig.with(|n| n.children.to_vec()),
         stable_key,
         move |item, _index| render_stable_node(item, &sink),
     )
@@ -648,25 +664,21 @@ fn stable_key(node: &Node) -> (String, String, Option<String>, bool, Option<Stri
     let layout = if list {
         let slots: Vec<_> = node.children.iter().filter_map(|child|
             child.props.get("slot").or_else(|| child.props.get("componentSlot"))).collect();
-        Some(serde_json::json!([node.props.get("attributes"), slots]).to_string())
+        Some(serde_json::json!([node.props.get("attributes"), node.props.get("events"), slots]).to_string())
     } else if generic {
-        Some(serde_json::json!([node.props.get("renderers"), node.props.get("componentRef"),
-            node.props.get("attributes").and_then(|attrs| attrs.get("animations"))]).to_string())
+        Some(nsh_bridge::mount_key(node, component.unwrap_or_default()))
     } else {
         None
     };
     (node.id.clone(), node.kind.clone(),
-        component.map(str::to_owned), generic && !list && node.children.is_empty(), layout)
+        component.map(str::to_owned), list, layout)
 }
 
 /// Render the body of one stable node row (already inside `each` keying).
 fn render_stable_node(sig: nsh_core::element::ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     let kind = sig.with_untracked(|n| n.kind.clone());
 
-    // Generic native NSH components render (and render children) themselves.
-    // They are re-created in a private region when *this* node changes, never
-    // touched by sibling updates; children use `render_with_events` inside
-    // `nsh_bridge`, as before. (Upstream never reuses components.)
+    // The bridge binds native props and keyed children to this row's signal.
     if matches!(kind.as_str(), "nsh" | "Nsh" | "NSH") {
         return nsh_bridge::render_stable_nsh(sig, sink);
     }

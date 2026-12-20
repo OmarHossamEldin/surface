@@ -4,6 +4,7 @@ param(
     [Parameter(Position=1)][string]$Project = '.',
     [Parameter(Position=2)][string]$Output,
     [switch]$NoReload,
+    [switch]$Release,
     [switch]$Check,
     [switch]$Rollback
 )
@@ -67,6 +68,14 @@ function Stage-NativePlugins($destination) {
 }
 
 if ($Command -eq 'build') {
+    if ($Release) {
+        $thumb = $env:SURFACE_WINDOWS_CERT_THUMBPRINT
+        if ($thumb -notmatch '^[0-9a-f]{40}$') { throw 'Set SURFACE_WINDOWS_CERT_THUMBPRINT to a code signing certificate thumbprint.' }
+        # -NoProfile sessions do not autoload the Cert: provider on path lookup.
+        Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1" -ErrorAction Stop
+        $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$thumb"
+        if (-not $cert.HasPrivateKey) { throw 'The signing certificate has no private key.' }
+    }
     if (-not $Output) { $Output = "$projectDir.surface" }
     $outputDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
     if ((Test-Path $outputDir) -or
@@ -99,7 +108,7 @@ if ($Command -eq 'build') {
         tar.exe -cf $archive -C $projectDir --exclude=.git --exclude=.surface `
             --exclude=target --exclude=.env --exclude='.env.*' --exclude=auth.json `
             --exclude=.npmrc --exclude='*.pem' --exclude='*.key' --exclude='*.p12' `
-            --exclude='*.pfx' --exclude=id_rsa --exclude=id_ed25519 .
+            --exclude='*.pfx' --exclude='*.jks' --exclude='*.keystore' --exclude=id_rsa --exclude=id_ed25519 .
         if ($LASTEXITCODE -ne 0) { throw 'Project archive failed.' }
         tar.exe -xf $archive -C "$staging/app"
         if ($LASTEXITCODE -ne 0) { throw 'Project extraction failed.' }
@@ -109,6 +118,15 @@ if ($Command -eq 'build') {
             '"%~dp0app.exe"',
             'exit /b %ERRORLEVEL%'
         )
+        if ($Release) {
+            $sign = @{Certificate=$cert; HashAlgorithm='SHA256'}
+            if ($env:SURFACE_WINDOWS_TIMESTAMP_URL) { $sign.TimestampServer = $env:SURFACE_WINDOWS_TIMESTAMP_URL }
+            $result = Set-AuthenticodeSignature -LiteralPath "$staging/app.exe" @sign
+            $checked = Get-AuthenticodeSignature -LiteralPath "$staging/app.exe"
+            if ($result.Status -ne 'Valid' -or $checked.Status -ne 'Valid' -or $checked.SignerCertificate.Thumbprint -ne $thumb) {
+                throw "Authenticode verification failed: $($checked.StatusMessage)"
+            }
+        }
         Move-Item -LiteralPath $staging -Destination $outputDir
         Write-Host "Native app installed at $outputDir\app.exe"
     } finally {

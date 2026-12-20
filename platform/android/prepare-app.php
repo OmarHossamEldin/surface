@@ -56,17 +56,33 @@ function stageZxing(string $stage): void
 
 $appId = getenv('SURFACE_ANDROID_APP_ID') === false ? 'dev.surfacephp.app' : getenv('SURFACE_ANDROID_APP_ID');
 $label = getenv('SURFACE_ANDROID_LABEL') === false ? 'SurfacePHP' : getenv('SURFACE_ANDROID_LABEL');
+ensure(trim($label) !== '', 'Android application label must not be empty');
+$devClient = getenv('SURFACE_DEV_CLIENT') === '1';
+if ($devClient) {
+    $label .= ' (Dev)';
+}
 ensure(
     (bool) preg_match('/^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/D', $appId),
     "Invalid Android application ID: $appId",
 );
-ensure(trim($label) !== '', 'Android application label must not be empty');
 $xml = new DOMDocument();
 $xml->load($argv[4] ?? "$root/platform/android/AndroidManifest.xml");
 $manifest = $xml->documentElement;
 $manifest->setAttribute('package', $appId);
+if (getenv('SURFACE_ANDROID_UNSIGNED') === '1') {
+    $manifest->getElementsByTagName('uses-sdk')->item(0)->setAttributeNS(ANDROID_NS, 'android:targetSdkVersion', '36');
+}
 $application = $manifest->getElementsByTagName('application')->item(0);
 $application->setAttributeNS(ANDROID_NS, 'android:label', $label);
+if ($devClient && ($branding = devClientBranding($project)) !== null) {
+    stageDevIcons("$branding/android", "$stage/dev-res", [
+        'drawable/surface_dev_mark.xml',
+        'mipmap-anydpi-v33/surface_dev.xml',
+        'values/surface_dev.xml',
+    ]);
+    $application->setAttributeNS(ANDROID_NS, 'android:icon', '@mipmap/surface_dev');
+    $application->setAttributeNS(ANDROID_NS, 'android:roundIcon', '@mipmap/surface_dev');
+}
 if (($version = getenv('SURFACE_ANDROID_VERSION_NAME')) !== false) {
     $manifest->setAttributeNS(ANDROID_NS, 'android:versionName', $version);
 }
@@ -183,13 +199,17 @@ $xml->save("$stage/AndroidManifest.xml");
 
 $app = "$stage/assets/surface-app";
 stagePhpSdk($root, $app, $prebuilt);
-if ($project !== '') {
+if ($devClient) {
+    stageDevClient($project, $app, $label);
+    $entry = 'dev.php';
+} elseif ($project !== '') {
     copyTree($project, "$app/app/project", static function (SplFileInfo $file) use ($project, $buildInputs): bool {
         $name = $file->getFilename();
         return (
             !isset($buildInputs[$file->getPathname()])
             && !in_array($name, ['.git', '.env', 'target'], true)
             && !str_starts_with($name, '.env.')
+            && !preg_match('/\.(jks|keystore|p12|pfx|key)$/iD', $name)
             && !($file->getPath() === $project && in_array($name, ['dist', 'build', '.surface'], true))
         );
     });

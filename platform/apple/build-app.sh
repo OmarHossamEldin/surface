@@ -123,4 +123,11 @@ else
         echo "Device bundle is unsigned; sign before installation." >&2
     fi
 fi
-echo "$bundle"
+if [[ "${SURFACE_APPLE_RELEASE:-0}" == 1 ]]; then
+    [[ "$target" == aarch64-apple-ios && -s "$bundle/embedded.mobileprovision" ]] || exit 1
+    bash "$root/platform/apple/verify-device.sh" "$bundle"
+    bash "$root/platform/apple/archive-ipa.sh" "$bundle" "$output/SurfacePHP.ipa"
+    echo "$output/SurfacePHP.ipa"
+else
+    echo "$bundle"
+fi

@@ -13,6 +13,11 @@ $source = <<<'APP'
     $restarted = is_file(__DIR__.'/restart.tmp');
     $count = new Surface\Signal(0);
     $version = new Surface\Signal('Checking', key: false);
+    $canvas = new Surface\Signal('Checking canvas', key: false);
+    $path = (new Surface\Path2D())->rect(0, 0, 20, 20);
+    Surface\Nsh::call('Canvas.hitTest', [[], 10, 10, 'fill', $path], static function ($hit, $error) use ($canvas): void {
+        $canvas->value = $hit === true && $error === null ? 'Canvas verified' : 'Canvas failed';
+    });
     Surface\SystemWindow::brightness(0.4);
     Surface\Native::request('force_update', 'check', ['minimum' => 1])->then(
         static function ($result) use ($version): void {
@@ -26,6 +31,7 @@ $source = <<<'APP'
         new Surface\Text('version', $version->get()),
         new Surface\Text('worker', $restarted ? 'Worker restarted' : 'Worker ready'),
         new Surface\Text('screen', Surface\App::screen()?->breakpoint() ?? 'Measuring'),
+        new Surface\Text('canvas', $canvas->get()),
     ], padding: 24, spacing: 12));
     APP;
 file_put_contents($entry, $source);
@@ -38,6 +44,8 @@ try {
     ensure($url === 'http://127.0.0.1:8765', 'Unexpected server');
     adb('reverse', 'tcp:8765', 'tcp:8765');
     deviceShell('pm', 'grant', PACKAGE, 'android.permission.CAMERA');
+    $package = deviceShell('dumpsys', 'package', PACKAGE);
+    ensure(str_contains($package, 'versionName=' . sdkVersion() . "\n"), 'Surface Go SDK version mismatch');
     launch();
     $pid = deviceShell('pidof', PACKAGE);
     waitText('Surface Go', 'pairing');
@@ -63,6 +71,7 @@ try {
     waitText('Count: 0', 'connected', ['Count:', 120]);
     waitText('Count: 1', 'incremented');
     waitText('Build verified', 'plugin');
+    waitText('Canvas verified', 'path-hit-test');
     file_put_contents($entry, str_replace('Remote counter', 'Updated counter', $source));
     waitText('Updated counter', 'reloaded');
     waitText('compact', 'reloaded-screen');
@@ -83,6 +92,7 @@ try {
     waitText('Worker restarted', 'worker-restarted');
     ensure((int) file_get_contents("$dir/worker.tmp") !== $original, 'Worker not restarted');
     waitText('Build verified', 'worker-plugin');
+    waitText('Canvas verified', 'worker-path-hit-test');
     waitText('compact', 'restarted-screen');
     waitText('Count: 1', 'worker-state', ['Count:', 120]);
     waitText('Count: 2', 'worker-interactive');

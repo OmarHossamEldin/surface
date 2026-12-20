@@ -31,11 +31,18 @@
              .get_or_init(|| {
 --- a/src/native/web.rs
 +++ b/src/native/web.rs
-@@ -459,3 +459,7 @@
-         if let Some(settings) = WebViewExt::settings(web) {
+@@ -442,3 +442,14 @@
+         if let Some(settings) = web.settings() {
 +            if crate::app::software_rendering() {
-+                settings.set_hardware_acceleration_policy(webkit6::HardwareAccelerationPolicy::Never);
-+                settings.set_enable_webgl(false);
++                use gtk4::glib::{EnumClass, prelude::ObjectExt};
++                // NSH loads WebKitGTK dynamically; use its registered GObject types.
++                if let Some(policy) = settings.find_property("hardware-acceleration-policy")
++                    .and_then(|p| EnumClass::with_type(p.value_type()))
++                    .and_then(|class| class.to_value_by_nick("never"))
++                {
++                    settings.set_property("hardware-acceleration-policy", policy);
++                }
++                settings.set_property("enable-webgl", false);
 +            }
              settings.set_user_agent(p.user_agent.as_deref());
              settings.set_enable_javascript_markup(p.javascript_enabled);

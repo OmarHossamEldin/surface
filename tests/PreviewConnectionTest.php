@@ -6,7 +6,9 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -14,6 +16,33 @@ use Surface\PreviewConnection;
 
 final class PreviewConnectionTest extends TestCase
 {
+    public function testStopsAtDeclaredLengthWithoutReadingPastTheBody(): void
+    {
+        $json = '{"ok":true,"snapshot":{"version":1,"root":{"id":"paired"}}}';
+        $stream = Utils::streamFor($json);
+        $body = FnStream::decorate($stream, [
+            'read' => static function (int $size) use ($stream): string {
+                $chunk = $stream->read(min(7, $size));
+                self::assertNotSame('', $chunk);
+                return $chunk;
+            },
+        ]);
+        $client = new Client(['handler' => new MockHandler([
+            new Response(200, ['Content-Length' => (string) strlen($json)], $body),
+        ])]);
+        $connection = new PreviewConnection('http://localhost:8765', str_repeat('a', times: 43), $client);
+        self::assertStringContainsString('paired', $connection->snapshot());
+    }
+
+    public function testRejectsTruncatedPreviewBodyEvenIfJsonIsValid(): void
+    {
+        $client = new Client(['handler' => new MockHandler([
+            new Response(200, ['Content-Length' => '100'], '{"ok":true,"snapshot":null}'),
+        ])]);
+        $this->expectExceptionMessage('Incomplete preview response.');
+        new PreviewConnection('http://localhost:8765', str_repeat('a', times: 43), $client);
+    }
+
     public function testPsrHttpClientCanBeInjected(): void
     {
         $history = [];

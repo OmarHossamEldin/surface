@@ -163,6 +163,7 @@ fn pending_service_survives_a_snapshot_update() {
                 state.store(2, Ordering::Relaxed);
                 Ok(root("Snapshot changed", json!([])))
             }
+            "__tick" => Ok(Node::idle_tick()),
             "__service_result" => {
                 let result = event.value.unwrap();
                 assert_eq!(result["id"], "dialog");
@@ -185,6 +186,7 @@ fn pending_service_survives_a_snapshot_update() {
     assert!(app.pending_dialog().is_some());
     app.wait(Duration::from_millis(250)).unwrap();
     assert_eq!(phase.load(Ordering::Relaxed), 2);
+    app.wait_for("Snapshot changed").unwrap();
     app.answer_dialog(nsh_testing::DialogAnswer::Press("OK".into())).unwrap();
     app.wait_for("Dialog answered").unwrap();
     assert_eq!(phase.load(Ordering::Relaxed), 3);

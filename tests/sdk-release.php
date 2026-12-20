@@ -6,7 +6,10 @@ require __DIR__ . '/support.php';
 
 function verifyCatalog(object $api): void
 {
-    ensure(count($api->services) === 187 && count(array_unique($api->services)) === 187, 'Service count mismatch');
+    ensure(
+        count($api->services) === 251 && count(array_unique($api->services)) === 251,
+        message: 'Service count mismatch',
+    );
     foreach ([
         'keepAwake',
         'navigationBar',
@@ -21,9 +24,9 @@ function verifyCatalog(object $api): void
         ensure(in_array("Screen.$name", $api->services, true), "Missing Screen.$name");
     }
     foreach ([
-        ['components', 'methods',   118, 120],
-        ['classes',    'members',   50,  212],
-        ['modules',    'functions', 35,  211],
+        ['components', 'methods',   122, 124],
+        ['classes',    'members',   50,  214],
+        ['modules',    'functions', 37,  232],
     ] as [$group, $field, $count, $total]) {
         $entries = $api->$group;
         ensure(count($entries) === $count && count(array_unique(array_column($entries, 'name'))) === $count, $group);
@@ -39,6 +42,46 @@ function verifyCatalog(object $api): void
         ensure($total === 0, "$group member count mismatch");
     }
     $names = array_column($api->components, 'name');
+    $components = array_combine($names, $api->components);
+    foreach ([
+        'View' => [
+            ['dragValue', 'canDrop', 'claimTouches', 'keepTouches'],
+            [
+                'auxClick',
+                'dragEnter',
+                'dragOver',
+                'dragLeave',
+                'drop',
+                'responderGrant',
+                'responderReject',
+                'responderStart',
+                'responderMove',
+                'responderEnd',
+                'responderRelease',
+                'responderTerminate',
+            ],
+            ['dragPreview'],
+        ],
+        'Input' => [
+            ['defaultValue', 'maxLength', 'selectedRange', 'inputAccessoryViewID'],
+            ['keyPress', 'selectionChange', 'caretMove', 'compositionChange', 'contentSizeChange'],
+            [],
+        ],
+        'NavPage' => [
+            ['animation',       'headerBackgroundOnScroll', 'headerTitleAlign'],
+            ['transitionStart', 'transitionEnd',            'gestureCancel'],
+            ['headerLeft',      'headerRight',              'headerTitle'],
+        ],
+        'Overlay' => [['closing'], [], []],
+        'WebView' => [['urlSchemes'], ['resourceRequest', 'downloadPending', 'download'], []],
+        'Scroll' => [['fadingEdgeLength'], [], []],
+        'List' => [['fadingEdgeLength'], [], ['header', 'footer', 'empty']],
+    ] as $name => [$attributes, $events, $slots]) {
+        $component = $components[$name] ?? throw new RuntimeException("Missing $name");
+        ensure(!array_diff($attributes, array_column($component->props, 'name')), "$name props");
+        ensure(!array_diff($events, $component->events), "$name events");
+        ensure(!array_diff($slots, $component->slots), "$name slots");
+    }
     ensure(
         !array_diff(['NavStack', 'NavPage', 'Dialog', 'List'], $names)
         && !array_intersect(['Stack', 'Screen', 'Modal', 'VirtualList'], $names),

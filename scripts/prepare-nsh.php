@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/build.php';
 
-const REVISION = '24aaed6cad66d4456cbaae5145694dd9c1aafae0';
+const REVISION = 'b799cb02bf7b01ffec81b2d2df6b42fee56f9b74';
 
 const REPOSITORY = 'https://github.com/longbridge/nsh';
 
@@ -51,7 +51,6 @@ function overlay(string $name, array $excluded = []): string
 {
     $patches = $name === 'nsh-platform-linux'
         ? [
-            ROOT . '/platform/linux/nsh-gpu-window-clock.patch',
             ROOT . '/platform/linux/nsh-initial-appearance.patch',
             ROOT . '/platform/linux/nsh-software-rendering.patch',
         ]

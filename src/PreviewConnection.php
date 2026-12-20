@@ -22,10 +22,15 @@ final class PreviewConnection
         return $this->failure;
     }
 
-    public function __construct(string $url, #[\SensitiveParameter] string $token, ?ClientInterface $http = null)
-    {
+    public function __construct(
+        string $url,
+        #[\SensitiveParameter]
+        string $token,
+        ?ClientInterface $http = null,
+        ?PreviewPlugins $plugins = null,
+    ) {
         $this->transport = new PreviewTransport($url, $token, $http);
-        $this->plugins = new PreviewPlugins();
+        $this->plugins = $plugins ?? new PreviewPlugins();
         $this->initial = $this->request(['action' => 'snapshot']) ?? throw new RuntimeException(
             'The preview server returned no application.',
         );

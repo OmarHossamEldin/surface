@@ -36,11 +36,11 @@ final class NodeSnapshot
 
     /**
      * @param array<string, Node> $nodes
-     * @return array{id: string, type: string, props: \stdClass, children: list<array<string, array|\stdClass|string|int|float|bool|null>>, data?: \stdClass}
+     * @return array{id: string, type: string, props: array|\stdClass, children: list<array<string, array|\stdClass|string|int|float|bool|null>>, data?: array}
      */
     public static function serialize(Node $node, array &$nodes, string $prefix = ''): array
     {
-        $id = $prefix . $node->id;
+        $id = $prefix === '' ? $node->id : $prefix . $node->id;
         if ($prefix === '' && str_starts_with($id, '@nsh:')) {
             throw new InvalidArgumentException('The @nsh: prefix is reserved for native render callback nodes.');
         }
@@ -55,7 +55,8 @@ final class NodeSnapshot
         if ($node instanceof Nsh) {
             foreach ($node->slots() as $name => $content) {
                 $slot = self::serialize($content, $nodes, $prefix);
-                $slot['props']->slot = $name;
+                $slot['props'] = (array) $slot['props'];
+                $slot['props']['slot'] = $name;
                 $children[] = $slot;
             }
         }
@@ -65,13 +66,16 @@ final class NodeSnapshot
             $props['class'] = $node->class;
         }
 
-        return (
-            [
-                'id' => $id,
-                'type' => $node->type(),
-                'props' => (object) $props,
-                'children' => $children,
-            ] + ($node->data === [] ? [] : ['data' => (object) $node->data])
-        );
+        $result = [
+            'id' => $id,
+            'type' => $node->type(),
+            // Associative arrays already encode as objects. Preserve {} for empty props.
+            'props' => array_is_list($props) ? (object) $props : $props,
+            'children' => $children,
+        ];
+        if ($node->data !== []) {
+            $result['data'] = $node->data;
+        }
+        return $result;
     }
 }

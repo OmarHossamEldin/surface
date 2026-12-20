@@ -41,9 +41,16 @@ if [[ -x "$(dirname "$sdk")/surface-native.bin" ]]; then
     "$sdk" build "$work/project" "$work/lean" --without-webview
     "$work/lean/surface" --check | grep -F 'Count: 2'
     [[ -f "$work/lean/without-webview" && ! -e "$work/bundle/without-webview" ]]
-    deps="$(readelf -d "$work/lean/surface.bin")"
-    [[ "$deps" != *libwebkitgtk* && "$deps" != *libjavascriptcoregtk* ]]
-    [[ "$(readelf -d "$work/bundle/surface.bin")" == *libwebkitgtk* ]]
+    # NSH 0.10 opens WebKitGTK via dlopen only when a WebView is created.
+    for runner in "$work/lean/surface.bin" "$work/bundle/surface.bin"; do
+        deps="$(readelf -d "$runner")"
+        [[ "$deps" != *libwebkitgtk* && "$deps" != *libjavascriptcoregtk* ]]
+    done
+    LC_ALL=C grep -aFq 'libwebkitgtk-6.0.so.4' "$work/bundle/surface.bin"
+    if LC_ALL=C grep -aFq 'libwebkitgtk-6.0.so.4' "$work/lean/surface.bin"; then
+        echo "WebKit loader present in --without-webview build" >&2
+        exit 1
+    fi
     "$sdk" build "$work/project" "$work/cpu" --disable-gpu
     [[ -f "$work/cpu/disable-gpu" && ! -e "$work/cpu/without-webview" ]]
     [[ ! -e "$work/bundle/disable-gpu" && ! -e "$work/lean/disable-gpu" ]]

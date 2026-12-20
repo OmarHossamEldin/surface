@@ -69,10 +69,16 @@ if [[ -d "$stage/libraries" ]]; then
 else
 res_args=()
 if [[ -d "$template/res" ]]; then res_args=(-S "$template/res"); fi
+if [[ -d "$stage/dev-res" ]]; then res_args+=(-S "$stage/dev-res"); fi
 "$tools/aapt" package -f -I "$jar" "${res_args[@]+"${res_args[@]}"}" -M "$stage/AndroidManifest.xml" \
     --ignore-assets "__surface_unused_aapt_ignore_pattern__" -A "$stage/assets" -F "$stage/unaligned.apk"
 fi
 sdk_php "$template/apk-payload.php" append "$stage" "$template"
+if [[ "${SURFACE_ANDROID_UNSIGNED:-0}" == 1 ]]; then
+    sdk_php "$template/apk-payload.php" verify "$stage" "$template" "$stage/unaligned.apk" "$tools/aapt"
+    cp "$stage/unaligned.apk" "$output"
+    exit 0
+fi
 
 # Keep the development signing key local and private.
 umask 077

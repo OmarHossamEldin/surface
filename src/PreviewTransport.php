@@ -71,10 +71,23 @@ final readonly class PreviewTransport
         $body = '';
         try {
             self::validateResponse($response);
-            while (strlen($body) <= self::MAX_MESSAGE) {
-                $chunk = $stream->read(min(65_536, self::MAX_MESSAGE + 1 - strlen($body)));
+            $length = null;
+            if ($response->hasHeader('Content-Length')) {
+                $header = trim($response->getHeaderLine('Content-Length'));
+                if (!ctype_digit($header)) {
+                    throw new RuntimeException('Invalid preview response length.');
+                }
+                $length = (int) $header;
+                if ($length > self::MAX_MESSAGE) {
+                    throw new RuntimeException('Preview response exceeds 8 MiB. Reduce the snapshot size.');
+                }
+            }
+            // The embedded HTTP stream may report a read error past the last byte.
+            $limit = $length ?? (self::MAX_MESSAGE + 1);
+            while (strlen($body) < $limit) {
+                $chunk = $stream->read(min(65_536, $limit - strlen($body)));
                 if ($chunk === '') {
-                    if (!$stream->eof()) {
+                    if ($length !== null || !$stream->eof()) {
                         throw new RuntimeException('Incomplete preview response.');
                     }
                     break;

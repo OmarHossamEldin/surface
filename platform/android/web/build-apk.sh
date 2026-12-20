@@ -39,6 +39,10 @@ mapfile -d '' classes < <(find "$stage/classes" -name '*.class' -print0)
 "$tools/d8" --lib "$jar" --min-api 33 --output "$stage/dex" "${classes[@]}"
 "$tools/aapt" package -f -I "$jar" -S "$here/res" -M "$stage/AndroidManifest.xml" -A "$stage/assets" -F "$stage/unaligned.apk"
 php "$here/../apk-payload.php" append "$stage" "$stage/dex"
+if [[ "${SURFACE_ANDROID_UNSIGNED:-0}" == 1 ]]; then
+    cp "$stage/unaligned.apk" "$output"
+    exit 0
+fi
 keystore="${SURFACE_ANDROID_KEYSTORE:-$HOME/.android/debug.keystore}"
 if [[ ! -f "$keystore" ]]; then
     mkdir -p "$(dirname "$keystore")"

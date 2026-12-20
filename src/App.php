@@ -72,8 +72,9 @@ final class App
         string $token,
         bool $showHome = false,
         ?ClientInterface $http = null,
+        ?PreviewPlugins $plugins = null,
     ): void {
-        self::$preview = new PreviewSession($url, $token, $showHome, $http);
+        self::$preview = new PreviewSession($url, $token, $showHome, $http, $plugins);
     }
 
     /**

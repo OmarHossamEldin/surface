@@ -23,6 +23,7 @@ and never simulates success.
 
 | Plugin | Android | Linux | Windows | macOS | iOS/iPadOS | tvOS |
 | --- | --- | --- | --- | --- | --- | --- |
+| [AdMob](https://github.com/SurfacePHP/admob) | Demo ads verified on emulator | Unavailable | Unavailable | Unavailable | Demo ads verified on iOS simulator | Unavailable |
 | Device | Verified | Verified | Verified | Source | Source | Source |
 | QR Scanner | QR and barcodes (ZXing) | Unavailable | Unavailable | Unavailable | AVFoundation (unverified) | Unavailable |
 | Clipboard | Implemented | Wayland/X11 | Read/write verified; RDP clipboard contention observed | NSPasteboard | UIKit | Unavailable |

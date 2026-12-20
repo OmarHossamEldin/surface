@@ -63,6 +63,9 @@ final class Json
             }
             return $value;
         }
+        if ($value instanceof Path2D) {
+            return self::value($value->jsonSerialize(), $path, $depth + 1);
+        }
         if ($value instanceof stdClass) {
             $properties = get_object_vars($value);
             foreach (array_keys($properties) as $key) {

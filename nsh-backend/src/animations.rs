@@ -130,7 +130,7 @@ fn values() -> Rc<RefCell<HashMap<String, (Owner, AnimatedValue)>>> {
     e::global::<Values>().with_untracked(|values| values.0.clone())
 }
 
-fn get(id: &str) -> Result<AnimatedValue, String> {
+pub(crate) fn get(id: &str) -> Result<AnimatedValue, String> {
     values()
         .borrow()
         .get(id)

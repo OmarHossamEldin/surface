@@ -6,7 +6,7 @@ on:
       platform:
         description: Desktop targets to verify
         type: choice
-        options: [both, linux, windows, web-probes]
+        options: [both, linux, windows, web-probes, backend]
         default: both
       private_plugins:
         description: Build SDKs with the pinned offline plugin catalog
@@ -93,17 +93,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld libclang-dev
       - name: Test backend
-        run: cargo test --locked --manifest-path nsh-backend/Cargo.toml -- --test-threads=1
+        run: cargo test --locked --no-fail-fast --manifest-path nsh-backend/Cargo.toml -- --test-threads=1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check NSH bindings against pinned sources
+        run: php tests/nsh.php
 
   android-template:
-    if: inputs.private_plugins && inputs.platform != 'windows' && inputs.platform != 'web-probes'
+    if: inputs.private_plugins && inputs.platform != 'windows' && inputs.platform != 'web-probes' && inputs.platform != 'backend'
     uses: ./.github/workflows/android-native.yml
     with:
       template: true
 
   linux:
     needs: android-template
-    if: ${{ !cancelled() && inputs.platform != 'windows' && inputs.platform != 'web-probes' && (!inputs.private_plugins || needs.android-template.result == 'success') }}
+    if: ${{ !cancelled() && inputs.platform != 'windows' && inputs.platform != 'web-probes' && inputs.platform != 'backend' && (!inputs.private_plugins || needs.android-template.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -119,7 +126,7 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libclang-dev lld build-essential pkg-config \
+          sudo apt-get install -y gnupg clang libclang-dev lld build-essential pkg-config \
             autoconf bison re2c libxml2-dev libsqlite3-dev libssl-dev libcurl4-openssl-dev \
             libsodium-dev libzip-dev libonig-dev libicu-dev zlib1g-dev libsecret-1-dev \
             libgtk-4-dev libwebkitgtk-6.0-dev libasound2-dev libgstreamer1.0-dev \
@@ -153,6 +160,7 @@ jobs:
           tar -C dist/surface-sdk-release -xf dist/android-template.tar
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           bash tests/android-libraries.sh dist/surface-sdk-release/android
+          bash tests/android-release.sh dist/surface-sdk-release/surface
       - name: Verify Surface Go bindings and stage offline packages
         if: inputs.private_plugins
         run: |
@@ -163,6 +171,7 @@ jobs:
       - name: Test CLI and updater
         run: |
           SURFACE_TEST_CORE=1 bash tests/cli.sh dist/surface-sdk-release/surface
+          bash tests/linux-release.sh dist/surface-sdk-release/surface deb
           php tests/preview-protocol.php dist/surface-sdk-release/surface
           php tests/update-sdk.php
       - name: Test native runtime in Xvfb
@@ -220,7 +229,7 @@ jobs:
           path: artifacts/
 
   windows:
-    if: inputs.platform != 'linux' && inputs.platform != 'web-probes'
+    if: inputs.platform != 'linux' && inputs.platform != 'web-probes' && inputs.platform != 'backend'
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -272,6 +281,8 @@ jobs:
           & "$sdk/surface.cmd" check templates
           if ($LASTEXITCODE -ne 0) { throw 'Native CLI check failed' }
       - uses: ./.github/actions/build-studio
+      - name: Verify Authenticode with an ephemeral certificate
+        run: ./tests/windows-release.ps1 dist/surface-sdk-windows-x64-release
       - name: Package SDK and verify ZIP update and rollback
         run: |
           php scripts/package-sdk-release.php dist/surface-sdk-windows-x64-release windows-x64 artifacts/release $env:SURFACE_PACKAGE_MODE

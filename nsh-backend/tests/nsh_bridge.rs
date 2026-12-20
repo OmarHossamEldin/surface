@@ -3,7 +3,7 @@ use surface_nsh_backend::{Node, component_names, root_from_node};
 
 #[test]
 fn catalog_components_mount_in_headless_engine() {
-    assert_eq!(component_names().len(), 118);
+    assert_eq!(component_names().len(), 122);
     for name in component_names() {
         let attributes = match name {
             "AccordionItem" => serde_json::json!({"value":"one"}),

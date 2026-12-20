@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export -n SURFACE_ANDROID_STORE_PASSWORD SURFACE_ANDROID_KEY_PASSWORD
+unset SURFACE_DEV_CLIENT
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fail() {
@@ -16,6 +18,8 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     serial=""
     format=bundle
     format_set=0
+    release=0
+    dev_client=0
     native_flags=()
     disable_gpu=0
     without_webview=0
@@ -23,6 +27,16 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     positional=()
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --dev)
+                [[ "$command_name" == build && "$dev_client" == 0 ]] || fail "--dev requires a mobile build"
+                dev_client=1
+                shift
+                ;;
+            --release)
+                [[ "$command_name" == build && "$release" == 0 ]] || fail "--release requires an Android build"
+                release=1
+                shift
+                ;;
             --disable-gpu)
                 [[ "$command_name" != check ]] || fail "--disable-gpu requires run or build"
                 disable_gpu=1
@@ -73,6 +87,12 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             *) positional+=("$1"); shift ;;
         esac
     done
+    if [[ "$dev_client" == 1 ]]; then
+        if [[ "$platform_set" == 0 ]]; then platform=android; fi
+        [[ "$platform" == android && "$release" == 0 && "${SURFACE_ANDROID_UNSIGNED:-0}" != 1 ]] ||
+            fail "--dev requires a non-release Android APK"
+        export SURFACE_DEV_CLIENT=1
+    fi
     if [[ "$command_name" == check && ( "$platform" == android || "$platform" == ios ) ]]; then
         [[ -z "$serial" && "$format_set" == 0 && ${#positional[@]} -le 1 ]] || fail "Usage: surface check [project] --platform $platform"
         export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -80,6 +100,15 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
     fi
     case "$platform" in
         linux|desktop)
+            if [[ "$release" == 1 ]]; then
+                [[ "$format" != bundle ]] || fail "Linux --release requires --format appimage, flatpak, pacman, deb or rpm"
+                command -v gpg >/dev/null || fail "Linux signing requires GnuPG"
+                key="${SURFACE_LINUX_GPG_KEY:-}"
+                [[ "$key" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]] ||
+                    fail "Set SURFACE_LINUX_GPG_KEY to a full signing key fingerprint"
+                gpg --no-options --batch --list-secret-keys "$key" >/dev/null ||
+                    fail "Signing key unavailable: $key"
+            fi
             [[ -z "$serial" ]] || fail "--device is only supported for Android run"
             if [[ "$format_set" == 1 && "$command_name" != build ]]; then
                 fail "--format is only supported for Linux build"
@@ -95,7 +124,13 @@ if [[ "${1:-}" == run || "${1:-}" == build || "${1:-}" == check ]]; then
             ;;
         android)
             [[ ${#native_flags[@]} == 0 ]] || fail "${native_flags[0]} is only supported on Linux"
-            [[ "$format_set" == 0 ]] || fail "--format is only supported for Linux build"
+            [[ "$format_set" == 0 || "$command_name" == build ]] || fail "--format requires build"
+            if [[ "$format_set" == 0 ]]; then
+                format=apk
+                if [[ "$release" == 1 && "${positional[1]:-}" != *.apk ]]; then format=aab; fi
+            fi
+            [[ "$format" == apk || "$format" == aab ]] || fail "Expected --format apk or aab"
+            [[ "$format" != aab || "$release" == 1 ]] || fail "AAB requires --release"
             case "$command_name" in
                 build)
                     [[ -z "$serial" && "${#positional[@]}" -le 2 ]] || fail "Usage: surface build [project] [output] --platform android"
@@ -190,6 +225,9 @@ usage() {
   surface build [project] [output] [--platform linux|android]
                                            Build a Linux bundle or Android APK
     Linux: --format bundle|appimage|pacman|deb|rpm|flatpak
+           --release creates a detached GPG .sig for a package (SURFACE_LINUX_GPG_KEY)
+    Android: --release [--format aab|apk]  Sign with your upload key (default: AAB)
+    Android: --dev                         Build a project-specific preview client (debug APK)
     Linux: --without-webview               Omit WebKitGTK for native-only apps
     Linux run/build: --disable-gpu         Use software rendering for Native apps
     Package metadata: SURFACE_APP_ID, SURFACE_APP_VERSION, SURFACE_APP_LABEL
@@ -201,8 +239,8 @@ usage() {
   surface studio [--no-open]               Open the local dashboard
   surface upgrade [version] [--check|--rollback]
                                            Update SDK and installed Studio (alias: update)
-  surface go [project] [--host IP] [--port PORT]
-                                           Start a Surface Go preview server
+  surface dev [project] [--host IP] [--port PORT]
+                                           Start the Dev Client / Surface Go server (alias: go)
 EOF
 }
 
@@ -223,7 +261,7 @@ case "${1:-help}" in
         shift
         exec "$root/php.bin" "$root/update-sdk.php" --sdk "$root" "$@"
         ;;
-    go)
+    go|dev)
         shift
         exec "$root/php.bin" "$root/preview-server.php" "$@"
         ;;
@@ -401,7 +439,17 @@ case "${1:-help}" in
     build-android)
         [[ $# -ge 2 && $# -le 3 ]] || fail "Usage: surface build-android <project> [output]"
         project="$(project_path "$2")"
-        output="${3:-${project}.apk}"
+        output="${3:-${project}.${format:-apk}}"
+        if [[ "${dev_client:-0}" == 1 ]]; then
+            [[ -f "$project/app.php" && ! -f "$project/surface.web.json" ]] || fail "--dev requires a native project"
+            output="${3:-$project.dev.apk}"
+            [[ "$output" == *.apk ]] || fail "--dev requires an APK output"
+        fi
+        if [[ "${release:-0}" == 1 ]]; then
+            source "$root/android-release.sh"
+            exit 0
+        fi
+        [[ "$output" != *.aab ]] || fail "AAB requires --release"
         if [[ -f "$project/surface.web.json" ]]; then
             source_root="${SURFACE_SOURCE_ROOT:-$root/../..}"
             [[ -f "$source_root/platform/android/web/build-apk.sh" ]] \
@@ -411,12 +459,18 @@ case "${1:-help}" in
             exec bash "$source_root/platform/android/web/build-apk.sh" "$source" "$output"
         fi
         if [[ -f "$root/android/build-apk.sh" && "${SURFACE_ANDROID_FORCE_SOURCE:-0}" != 1 ]]; then
+            if [[ "${dev_client:-0}" == 1 ]]; then
+                grep -q 'stageDevClient(' "$root/android/prepare-app.php" || fail "Update the Android SDK template for --dev"
+            fi
             exec env SURFACE_ANDROID_PROJECT="$project" SURFACE_ANDROID_OUTPUT="$output" \
                 bash "$root/android/build-apk.sh"
         fi
         source="${SURFACE_SOURCE_ROOT:-$root/../..}"
         [[ -f "$source/platform/android/build-apk.sh" ]] \
             || fail "Set SURFACE_SOURCE_ROOT to the SurfacePHP source checkout with the Android build toolchain"
+        if [[ "${dev_client:-0}" == 1 ]]; then
+            grep -q 'stageDevClient(' "$source/platform/android/prepare-app.php" || fail "Update SURFACE_SOURCE_ROOT for --dev"
+        fi
         if [[ -z "${SURFACE_PLUGIN_CACHE:-}" && -d "$root/plugins/android" ]]; then
             export SURFACE_PLUGIN_SDK_CACHE="$root/plugins"
         fi
@@ -444,11 +498,28 @@ case "${1:-help}" in
         [[ -f "$package_root/$packager/package.sh" ]] || fail "Packager unavailable for $format"
         staging="$(mktemp -d)"
         trap 'rm -rf -- "$staging"' EXIT
+        if [[ "${release:-0}" == 1 ]]; then
+            destination="$output"
+            [[ ! -e "$destination.sig" && ! -L "$destination.sig" ]] || fail "Signature already exists: $destination.sig"
+            output="$staging/release.$suffix"
+        fi
         "$root/surface" build "$project" "$staging/bundle" "${native_flags[@]}"
         if [[ "$format" == pacman ]]; then
             bash "$package_root/$packager/package.sh" "$staging/bundle" "$output" "$app_id" "$version" "$label"
         else
             bash "$package_root/$packager/package.sh" "$format" "$staging/bundle" "$output" "$app_id" "$version" "$label"
+        fi
+        if [[ "${release:-0}" == 1 ]]; then
+            gpg --no-options --local-user "$key" --detach-sign --output "$output.sig" -- "$output"
+            gpg --no-options --batch --verify "$output.sig" "$output"
+            mkdir -p -- "$(dirname -- "$destination")"
+            mv -nT -- "$output.sig" "$destination.sig"
+            [[ ! -e "$output.sig" ]] || fail "Signature already exists: $destination.sig"
+            if ! mv -nT -- "$output" "$destination" || [[ -e "$output" ]]; then
+                rm -f -- "$destination.sig"
+                fail "Cannot publish package: $destination"
+            fi
+            echo "Signed package: $destination ($destination.sig)"
         fi
         ;;
     run-android)

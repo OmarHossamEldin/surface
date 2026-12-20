@@ -1,7 +1,7 @@
 # nsh-backend
 
-SurfacePHP → native [NSH 0.9.0](https://github.com/longbridge/nsh) rendering, pinned
-to upstream commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0` (`rev`; no JS).
+SurfacePHP → native [NSH 0.10.1](https://github.com/longbridge/nsh) rendering, pinned
+to upstream commit `b799cb02bf7b01ffec81b2d2df6b42fee56f9b74` (`rev`; no JS).
 
 ## Public interface (unchanged)
 
@@ -51,13 +51,37 @@ control behavior and tests preserved.
 
 ## Coverage
 
+From the repository root, with Composer dependencies installed:
+
+```sh
+php tests/nsh.php
+php tests/nsh.php /path/to/surface
+```
+
+The first command reads the linked NSH registries, host properties and
+events, and the public operations in `ElementRef`. It checks registration,
+PHP request serialization, renderer types and headless mounting. It also
+exercises input limits, long presses and representative service calls.
+The second command additionally compares a full SDK's `--nsh-api` with
+the source inventory. A missing entry or failed test exits nonzero.
+The JSON inventory is written to `nsh-backend/target/nsh-api.json` (or
+Cargo's configured target directory).
+
+Counts describe exported bindings for the selected build. Host properties
+and events are counted per element. `ElementRef::node` is the engine's
+internal node ID lookup; PHP uses `Nsh::ref($id)->handle()` for references.
+The check does not execute every method, test every argument combination,
+or attest to OS support, hardware access or permissions. Rust internals
+and JS-only helpers outside the registries are outside this inventory.
+
 - **All `nsh/base` `Component`s** by exact export name + **all `nsh/base/plot`
   components** (`Plot`,`Line`,`Area`,`Bar`,`Rule`,`Dot`,`Cell`,`Grid`,`Pie`,
   `Arc`,`RadialLine`,`RadialGrid`,`PlotAxis`,`PlotLabel`,`Sankey`,`Treemap`,
   `PlotAppearScope`) + `EmojiPicker` (`emoji-picker` feature).
 - **nsh-core host primitives**: `View`, `Text`, `Input`, `Scroll`, `Svg`,
-  `WebView`, `Video`, `Image`, `Screen`/`NavPage`, `Stack`/`NavStack`,
-  `Modal`/`Dialog`, `Overlay`, `Window`, `GpuView`, `ShaderView`,
+  `WebView`, `Video`, `Image`, `NavPage`, `NavStack`,
+  `Dialog`, `Overlay`, `Window`, `GpuView`, `ShaderView`, `Canvas`,
+  `ShaderEffect`, `ShaderTransition`, `ScreenEffect`, `ScreenTransition`,
   `Native`, `InputAccessoryView`, `List`. `List` uses NSH's virtualized
   Rust cells with keyed PHP child nodes and optional header/footer/empty slots.
 - Native `TabBar` and `nsh-extra` `PhotosPicker` are registered as well.
@@ -65,6 +89,41 @@ control behavior and tests preserved.
   service calls, subject to their platform availability.
 - `component_names()`; **`component_catalog()`** JSON `{name,kind,props,slots,
   events}` (no TS text). `component_names()` includes primitives + plot.
+
+### Host bindings
+
+Use NSH property names in `attributes`, including platform-specific options
+at the top level. Pass `class` and `children` as constructor arguments.
+Subscribe explicitly in `handlers` using `longPress`, `keyDown`, `layout`,
+`selectionChange`, etc. `NavPage` takes `header`, `headerLeft`, `headerRight`
+and `headerTitle` slots. `View` supports `keyBindings` and `hostEvents` lists
+with `key` and `host` handlers. A `backPress` handler consumes the back action.
+
+```php
+use Surface\Nsh;
+
+$field = new Nsh('search', 'Input', [
+    'defaultValue' => 'Find',
+    'maxLength' => 64,
+    'caretColor' => '#1769ff',
+], handlers: ['keyPress' => static function ($key) { var_dump($key); }]);
+
+// After mounting:
+Nsh::ref('search')->call('commitComposition');
+Nsh::call('Window.state', ['main'], static function ($state, $error) {
+    var_dump($state, $error);
+});
+```
+
+`Element.evaluate` takes a WebView ID, JavaScript and optional timeout
+in milliseconds. `Element.load` accepts a URL and optional header map after
+the ID. `Element.sendInput` accepts `['click', x, y]`, `['text', text]` or
+`['key', key]` after the ID. `Window.*` takes `main` or a mounted window's
+ID first. `Desktop.setApplicationMenu` takes a list of items with `label`,
+`items` (submenus), `role`, `shortcut` or `onSelect` (`Nsh::callback`).
+`Desktop.setTray` takes `icon`, `tooltip`, `title`, `menu` and `onClick`
+in an options object. Pass `[null]` to remove a menu or tray; release
+callback handles once no longer used.
 
 ## SurfacePHP kinds added
 
@@ -107,10 +166,8 @@ See `examples/nsh-native.php` for an executable example.
 
 On Linux, `bash tests/run-gpu.sh` runs the Rust renderer probe with the
 real SurfacePHP PHP application and checks rendered pixels, JSON and
-animated renderer props, events and animated shader uniforms. The SDK build
-applies `platform/linux/nsh-gpu-window-clock.patch` to the pinned NSH
-source: the original GPU scheduler used the hidden window-model-v2 host
-clock instead of the visible application window.
+animated renderer props, events and animated shader uniforms. NSH 0.10.1
+uses the visible application window's frame clock directly.
 
 `platform/linux/nsh-initial-appearance.patch` seeds the initial color scheme
 from a running desktop portal (20 ms request timeout). GTK remains the fallback,
@@ -129,13 +186,17 @@ override this choice.
   `ComponentRef` APIs opt in with `componentRef: true` and use
   `Nsh::componentRef()`. `Nsh::call()` provides asynchronous native
   services, including theme changes.
-- Native `data-*` not emitted; `testID` only (`data.testid`).
+- Common host attributes accept boolean `data-*` flags for Tailwind state
+  variants. PHP node metadata remains separate (`data.testid` sets `testID`).
 - Canvas exposes declarative drawing commands. `ShaderView` accepts shader
-  source and uniforms; `GpuView` requires a registered renderer. NSH 0.9.0
+  source and uniforms; `GpuView` requires a registered renderer. NSH 0.10.1
   currently ignores `MountItem::GpuView` on Android and Windows.
-- Generic leaf components retain their mounted owner across prop updates.
-  Generic components with children or slots and core primitives still use
-  dynamic reconstruction.
+- Components keep keyed children and named slots across content updates.
+  Changing the slot set, component type, construction-only host attributes
+  or reference mode can remount a subtree. Window content uses keyed rows;
+  title and open state are reactive.
+  See [examples](../docs/wiki/Native-API.md#touch-responder) for the gesture,
+  WebView and Canvas bindings.
 
 ## Attribution
 

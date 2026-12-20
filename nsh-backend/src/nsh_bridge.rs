@@ -14,7 +14,7 @@
 //! The [`JsonHost`] JSON adapter here is adapted from upstream NSH
 //! `nsh-core/src/element/json_host.rs` (Apache-2.0, Copyright the NSH
 //! authors / Longbridge). Full upstream license text: `NSH-LICENSE`
-//! (repository root). Pinned NSH commit `24aaed6cad66d4456cbaae5145694dd9c1aafae0`.
+//! (repository root). Pinned NSH commit `b799cb02bf7b01ffec81b2d2df6b42fee56f9b74`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -60,6 +60,10 @@ enum JsonVal {
 struct NativeCallSystem(nsh_core::element::System);
 
 impl JsonHost {
+    pub(crate) fn patch(value: &serde_json::Value) -> Result<nsh_core::StylePatch,String> {
+        let host = Self::default();
+        host.style(host.value(value.clone())).map_err(|e| e.to_string())
+    }
     fn with_arguments(args: &[serde_json::Value]) -> Self {
         let host = Self::default();
         let args = args.iter().map(|value| host.value(value.clone())).collect();
@@ -141,12 +145,7 @@ impl JsHost for JsonHost {
     }
 
     fn bytes(&self, v: JsRaw) -> Option<Vec<u8>> {
-        use base64::{Engine, engine::general_purpose::STANDARD};
-        let value = self.json_of(v)?;
-        if let Some(bytes) = value.get("base64").and_then(|v|v.as_str()) {
-            return STANDARD.decode(bytes).ok();
-        }
-        value.as_array()?.iter().map(|n| n.as_u64().and_then(|n| u8::try_from(n).ok())).collect()
+        decode_bytes(&self.json_of(v)?)
     }
 
     fn len(&self, v: JsRaw) -> Result<Option<usize>, PropError> {
@@ -362,6 +361,7 @@ impl JsHost for JsonHost {
 // ---------------------------------------------------------------------------
 
 struct BuildCtx {
+    live: Option<nsh_core::element::ReadSignal<Node>>,
     accessibility: AccessibilityProps,
     attributes: serde_json::Map<String, serde_json::Value>,
     children: Vec<AnyElement>,
@@ -378,6 +378,7 @@ struct BuildCtx {
 }
 
 struct Factory {
+    methods: &'static [nsh_core::element::Method],
     build: fn(BuildCtx) -> AnyElement,
     stable: fn(nsh_core::element::ReadSignal<Node>, EventSink) -> AnyElement,
     #[cfg(test)]
@@ -386,6 +387,7 @@ struct Factory {
 
 fn register<C: Component>(name: &'static str) -> (&'static str, Factory) {
     (name, Factory {
+        methods: &[],
         build: |ctx| build_component::<C>(ctx, attach_element::<C>),
         stable: |sig, sink| build_stable_component::<C>(sig, sink, attach_element::<C>),
         #[cfg(test)]
@@ -395,6 +397,7 @@ fn register<C: Component>(name: &'static str) -> (&'static str, Factory) {
 
 fn register_api<C: Component, A: nsh_core::element::Api>(name: &'static str) -> (&'static str, Factory) {
     (name, Factory {
+        methods: A::METHODS,
         build: |ctx| build_component::<C>(ctx, crate::refs::attach_component::<C, A>),
         stable: |sig, sink| build_stable_component::<C>(sig, sink, crate::refs::attach_component::<C, A>),
         #[cfg(test)]
@@ -615,6 +618,11 @@ fn build_stable_component<C: Component>(
         Ok(element) => element,
         Err(error) => return error_element(error),
     };
+    let (children, slots) = live_children(sig, &sink);
+    let mut element = element.children(children);
+    for (name, content) in slots {
+        element = element.fill(name, content);
+    }
     element
         .key(id.clone())
         .test_id(test_id.as_str())
@@ -636,6 +644,61 @@ fn build_stable_component<C: Component>(
         .into_element()
 }
 
+fn slot_of(node: &Node, slots: &[&'static str]) -> Option<&'static str> {
+    let key = node.props.get("slot").or_else(|| node.props.get("componentSlot"))?.as_str()?;
+    slots.iter().copied().find(|name| *name == key)
+}
+
+// Only construction-time bindings enter the key. Child content and reactive
+// attributes can change while the same native owner remains mounted.
+pub(crate) fn mount_key(node: &Node, component: &str) -> String {
+    let names = slot_names(component);
+    let slots: std::collections::BTreeSet<_> = node.children.iter().filter(|_| component != "Window")
+        .map(|child| slot_of(child, &names)).collect();
+    let attrs = node.props.get("attributes");
+    let mut key = serde_json::json!([slots, node.props.get("renderers"), node.props.get("componentRef"),
+        attrs.and_then(|a| a.get("animations")), attrs.and_then(|a| a.get("testID").or_else(|| a.get("testId"))),
+        node.props.get("testID"), node.props.get("data")]);
+    if CORE_PRIMITIVES.contains(&component) {
+        let mut fixed = attrs.and_then(|v| v.as_object()).cloned().unwrap_or_default();
+        fixed.remove("style");
+        if component == "Window" {
+            fixed.remove("open");
+            if fixed.contains_key("title") {
+                fixed.insert("title".into(), true.into());
+            }
+        }
+        if component == "Input" && fixed.contains_key("value") {
+            fixed.insert("value".into(), true.into());
+        }
+        key = serde_json::json!([key, fixed, node.props.get("events")]);
+    }
+    key.to_string()
+}
+
+fn live_children(sig: nsh_core::element::ReadSignal<Node>, sink: &EventSink)
+    -> (Vec<AnyElement>, Vec<(&'static str, AnyElement)>)
+{
+    let initial = sig.get_untracked();
+    let names = slot_names(initial.props["component"].as_str().unwrap_or_default());
+    let group = |wanted: Option<&'static str>| {
+        let (names, sink) = (names.clone(), sink.clone());
+        nsh_core::element::each(
+            move || sig.with(|n| n.children.iter().filter(|c| slot_of(c, &names) == wanted)
+                .cloned().collect::<Vec<_>>()),
+            crate::stable_key,
+            move |child, _| crate::render_stable_node(child, &sink),
+        )
+    };
+    let slots = names.iter().copied().filter(|name| initial.children.iter()
+        .any(|c| slot_of(c, &names) == Some(*name)))
+        .map(|name| (name, group(Some(name)))).collect();
+    let children = if initial.children.iter().any(|c| slot_of(c, &names).is_none()) {
+        vec![group(None)]
+    } else { vec![] };
+    (children, slots)
+}
+
 pub(crate) fn render_stable_nsh(sig: nsh_core::element::ReadSignal<Node>, sink: &EventSink) -> AnyElement {
     let node = sig.get_untracked();
     if node.props.get("component").and_then(|v| v.as_str()) == Some("List") {
@@ -644,8 +707,11 @@ pub(crate) fn render_stable_nsh(sig: nsh_core::element::ReadSignal<Node>, sink: 
         }
         return crate::lists::render(sig, sink);
     }
-    if node.children.is_empty() {
-        if let Some(factory) = node.props.get("component").and_then(|v| v.as_str()).and_then(|name| registry().get(name)) {
+    if let Some(name) = node.props.get("component").and_then(|v| v.as_str()) {
+        if CORE_PRIMITIVES.contains(&name) {
+            return render_bound(&node, sink, Some(sig));
+        }
+        if let Some(factory) = registry().get(name) {
             return (factory.stable)(sig, sink.clone());
         }
     }
@@ -694,7 +760,7 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("ColorPicker", nsh_base::ColorPicker);
         reg!("ColorSlider", nsh_base::ColorSlider);
         reg!("ColorSwatch", nsh_base::ColorSwatch);
-        reg!("Combobox", nsh_base::Combobox);
+        reg_api!("Combobox", nsh_base::Combobox, nsh_base::ComboboxApi);
         reg_api!("Command", nsh_base::Command, nsh_base::CommandApi);
         reg!("ContextMenu", nsh_base::ContextMenu);
         reg_api!("DataTable", nsh_base::DataTable, nsh_base::DataTableApi);
@@ -725,7 +791,7 @@ fn registry() -> &'static HashMap<&'static str, Factory> {
         reg!("Scrollbar", nsh_base::Scrollbar);
         reg!("Select", nsh_base::Select);
         reg!("Sheet", nsh_base::Sheet);
-        reg!("Slider", nsh_base::Slider);
+        reg_api!("Slider", nsh_base::Slider, nsh_base::SliderApi);
         reg!("SplitView", nsh_base::SplitView);
         reg!("Submenu", nsh_base::Submenu);
         reg!("Switch", nsh_base::Switch);
@@ -796,12 +862,22 @@ pub fn component_catalog() -> serde_json::Value {
     let mut out = Vec::new();
     for name in component_names() {
         if CORE_PRIMITIVES.contains(&name) {
+            let mut props = primitive_props(name).to_vec();
+            props.extend_from_slice(if name == "List" { &["testID"] } else if name == "Window" { &["testID","style"] } else { COMMON_PRIMITIVE_PROPS });
+            props.extend(crate::host::props(name));
+            props.sort_unstable();
+            props.dedup();
+            let mut events = primitive_events(name);
+            if name != "Window" { events.extend_from_slice(crate::host::RESPONDER_EVENTS); }
+            events.extend(crate::host::events(name).map(|(_,key)| key));
+            events.sort_unstable();
+            events.dedup();
             out.push(serde_json::json!({
                 "name": name,
                 "kind": "core-primitive",
-                "props": primitive_props(name).iter().chain(if name == "List" { &["testID"][..] } else { COMMON_PRIMITIVE_PROPS }).map(|name| serde_json::json!({"name": name, "kind": "value", "optional": true})).collect::<Vec<_>>(),
-                "slots": if name == "List" { vec!["header", "footer", "empty"] } else { vec![] },
-                "events": primitive_events(name),
+                "props": props.iter().map(|name| serde_json::json!({"name": name, "kind": "value", "optional": true})).collect::<Vec<_>>(),
+                "slots": slot_names(name),
+                "events": events,
                 "methods": [],
             }));
             continue;
@@ -817,7 +893,9 @@ pub fn component_catalog() -> serde_json::Value {
                 })).collect();
                 let slots: Vec<_> = spec.slots().collect();
                 let events: Vec<_> = spec.events.iter().map(|e| e.name).collect();
-                let methods: Vec<_> = spec.methods.iter().map(|method| serde_json::json!({
+                let methods: Vec<_> = spec.methods.iter()
+                    .filter(|method| registry()[name].methods.iter().any(|entry| entry.name == method.name))
+                    .map(|method| serde_json::json!({
                     "name": method.name, "returns": method.returns,
                     "parameters": method.params.iter().map(|(name, kind, optional)| serde_json::json!({
                         "name": name, "type": kind, "optional": optional
@@ -885,6 +963,14 @@ pub fn json_style(json: serde_json::Value) -> Option<nsh_core::element::Style> {
     JsonHost::default().native_style(&json)
 }
 
+pub(crate) fn decode_bytes(value: &serde_json::Value) -> Option<Vec<u8>> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    if let Some(bytes) = value.get("base64").and_then(|v| v.as_str()) {
+        return STANDARD.decode(bytes).ok();
+    }
+    value.as_array()?.iter().map(|n| n.as_u64().and_then(|n| u8::try_from(n).ok())).collect()
+}
+
 pub(crate) fn native_json<T: nsh_core::element::JsValue>(value: &T) -> Result<serde_json::Value, String> {
     let host = JsonHost::default();
     let encoded = value.to_js(&host).map_err(|error| error.to_string())?;
@@ -893,6 +979,12 @@ pub(crate) fn native_json<T: nsh_core::element::JsValue>(value: &T) -> Result<se
 
 /// Slot names for a registered component.
 fn slot_names(component: &str) -> Vec<&'static str> {
+    match component {
+        "NavPage" => return vec!["header", "headerLeft", "headerRight", "headerTitle"],
+        "View" => return vec!["dragPreview"],
+        "List" => return vec!["header", "footer", "empty"],
+        _ => {}
+    }
     // Cache slot names once; don't construct the whole registry per render.
     static SLOTS: OnceLock<HashMap<String, Vec<&'static str>>> = OnceLock::new();
     let cache = SLOTS.get_or_init(|| {
@@ -939,6 +1031,7 @@ pub const CORE_PRIMITIVES: &[&str] = &[
     "View", "Text", "Input", "Scroll", "Svg", "WebView", "Video", "Image",
     "Dialog", "Overlay", "Window", "NavStack",
     "NavPage", "GpuView", "ShaderView", "Native", "InputAccessoryView", "List", "Canvas",
+    "ShaderEffect", "ShaderTransition", "ScreenEffect", "ScreenTransition",
 ];
 
 fn primitive_events(component: &str) -> Vec<&'static str> {
@@ -946,24 +1039,27 @@ fn primitive_events(component: &str) -> Vec<&'static str> {
         return vec!["scroll", "loadMore", "loadMoreAtStart", "viewableItemsChange"];
     }
     let mut events = match component {
-        "View" => vec!["backProgress"],
-        "Input" => vec!["change", "submit"],
+        "View" => vec!["backProgress","backPress","key","host","quitRequest","reopen","lastWindowClosed"],
+        "Input" => vec!["change", "submit", "keyPress", "selectionChange", "caretMove",
+            "compositionChange", "contentSizeChange"],
         "Scroll" => vec!["scroll"],
-        "WebView" => vec!["load", "error", "message"],
+        "WebView" => vec!["load", "error", "message", "processTerminated", "unavailable", "download", "downloadPending", "resourceRequest"],
         "Video" => vec!["loadStart", "load", "progress", "end", "buffer", "error"],
         "Image" => vec!["loadStart", "load", "loadEnd", "error", "progress"],
         "Native" | "GpuView" => vec!["native"],
-        "Dialog" => vec!["cancel"],
-        "NavPage" => vec!["backPress", "dismiss"],
-        "Window" => return vec![],
+        "Dialog" => vec!["cancel", "open", "close"],
+        "Overlay" => vec!["hintShow", "hintHide"],
+        "NavPage" => vec!["backPress", "dismiss", "transitionStart", "transitionEnd", "gestureCancel"],
+        "Window" => return vec!["openChange", "closePress"],
         _ => vec![],
     };
-    events.extend(["press", "pressDown", "pressUp", "focus", "blur"]);
+    events.extend(["press", "pressDown", "pressUp", "focus", "blur", "auxClick",
+        "dragEnter", "dragOver", "dragLeave", "drop"]);
     events
 }
 
 const COMMON_PRIMITIVE_PROPS: &[&str] = &["style", "testID", "disabled", "focusable", "animations",
-    "accessible", "accessibilityLabel", "accessibilityHint", "accessibilityElementsHidden",
+    "dragValue", "canDrop", "accessible", "accessibilityLabel", "accessibilityHint", "accessibilityElementsHidden",
     "accessibilityRole", "accessibilityState", "accessibilityLiveRegion", "accessibilityDescription"];
 
 #[derive(Default)]
@@ -1021,23 +1117,29 @@ fn accessibility_props(attrs: &serde_json::Map<String, serde_json::Value>) -> Re
 
 fn primitive_props(component: &str) -> &'static [&'static str] {
     match component {
-        "View" => &["sharedElement", "sharedBounds"],
+        "View" => &["sharedElement", "sharedBounds","keyBindings","hostEvents"],
         "Text" => &["text", "value"],
-        "Input" => &["value", "placeholder", "masked", "multiline", "readonly", "autoFocus", "selectTextOnFocus", "caret", "autoCapitalize", "autoCorrect", "autoFill", "keyboardType", "returnKeyType", "submitBehavior"],
-        "Scroll" => &["horizontal", "scrollbar", "zoom", "zoomable", "centerContent", "bouncesZoom"],
+        "Input" => &["value", "defaultValue", "maxLength", "selectedRange", "inputAccessoryViewID",
+            "placeholder", "masked", "multiline", "readonly", "autoFocus", "selectTextOnFocus", "caret", "autoCapitalize", "autoCorrect", "autoFill", "keyboardType", "returnKeyType", "submitBehavior","caretColor","selectionColor","placeholderColor"],
+        "Scroll" => &["horizontal", "scrollbar", "zoom", "zoomable", "centerContent", "bouncesZoom", "fadingEdgeLength"],
         "Svg" | "Image" => &["src", "path"],
-        "WebView" => &["url", "src", "html", "baseUrl", "javaScriptEnabled", "scrollable", "userAgent", "allowOrigin", "allowNavigation", "injectedJavaScript", "injectedJavaScriptBeforeContent", "incognito", "zoomable"],
+        "WebView" => &["url", "src", "html", "baseUrl", "javaScriptEnabled", "scrollable", "userAgent", "allowOrigin", "allowNavigation", "injectedJavaScript", "injectedJavaScriptBeforeContent", "incognito", "zoomable", "urlSchemes"],
         "Video" => &["url", "src", "poster", "paused", "muted", "volume", "rate", "repeat", "controls", "progressInterval", "audioSession"],
-        "NavPage" => &["title", "headerVisible", "headerLargeTitle", "headerTransparent", "supportedOrientations", "statusBar", "popOnBack", "popOnSwipe"],
+        "NavPage" => &["title", "animation", "headerVisible", "headerLargeTitle", "headerTransparent",
+            "headerBackgroundOnScroll", "headerShadowVisible", "headerTitleAlign", "headerBackVisible",
+            "headerBackTitle", "headerLeftSymbol", "headerRightSymbol", "headerStyle",
+            "supportedOrientations", "statusBar", "popOnBack", "popOnSwipe"],
         "Dialog" => &["open", "animation", "presentation", "closeOnEscape", "closeOnBackdropPress", "autoFocus", "supportedOrientations", "statusBar"],
-        "Window" => &["title", "id", "open", "width", "height"],
+        "Window" => &["title", "id", "open", "width", "height", "kind", "parent", "modal",
+            "defaultPosition", "defaultMode", "display", "restoreBounds", "attributes"],
+        "Overlay" => &["hint", "hintOpen", "closing", "escapeOnly", "passSecondaryPress"],
         "GpuView" => &["renderer", "name", "rendererName", "props"],
-        "ShaderView" => &["source", "shader", "uniforms", "paused"],
+        "ShaderView" | "ShaderEffect" | "ShaderTransition" | "ScreenEffect" | "ScreenTransition" => &["source", "shader", "uniforms", "paused"],
         "Canvas" => &["commands"],
         "Native" => &["name", "component"],
         "InputAccessoryView" => &["nativeId", "native_id"],
         "List" => &["estimatedItemSize", "columns", "horizontal", "inverted", "rowGap",
-            "columnGap", "contentPadding", "scrollbar", "followEnd"],
+            "columnGap", "contentPadding", "scrollbar", "followEnd", "fadingEdgeLength"],
         _ => &[],
     }
 }
@@ -1060,8 +1162,14 @@ fn apply_primitive_common<E: Element + Interactive + nsh_core::element::Accessib
         .expect("validated animation bindings");
     el = el.surface_ref(&ctx.id);
     el = el.key(ctx.id.clone());
-    if let Some(c) = &ctx.class { el = el.app_class(Some(c.clone())); }
-    if let Some(st) = &ctx.style { el = el.inline_style(st.clone()); }
+    if let Some(sig) = ctx.live {
+        el = el.app_class(move || sig.with(crate::classes))
+            .inline_style(move || sig.with(|node| node.props.get("attributes").and_then(|a| a.get("style"))
+                .or_else(|| node.props.get("style")).cloned().and_then(json_style).unwrap_or_default()));
+    } else {
+        if let Some(c) = &ctx.class { el = el.app_class(Some(c.clone())); }
+        if let Some(st) = &ctx.style { el = el.inline_style(st.clone()); }
+    }
     el = el.test_id(ctx.test_id.as_deref().unwrap_or(&ctx.id));
     if let Some(disabled) = ctx.attributes.get("disabled").and_then(|v| v.as_bool()) { el = el.disabled(disabled); }
     if let Some(focusable) = ctx.attributes.get("focusable").and_then(|v| v.as_bool()) { el = el.focusable(focusable); }
@@ -1076,6 +1184,38 @@ fn apply_primitive_common<E: Element + Interactive + nsh_core::element::Accessib
     if subscribed(ctx, "press") { el = el.on_press(event("press")); }
     if subscribed(ctx, "pressDown") { el = el.on_press_down(event("pressDown")); }
     if subscribed(ctx, "pressUp") { el = el.on_press_up(event("pressUp")); }
+    if ctx.subscribed.is_some() && subscribed(ctx, "auxClick") {
+        let (sink, id) = (ctx.sink.clone(), ctx.id.clone());
+        el = el.on_aux_click(move |ev: &nsh_core::AuxClickEvent| {
+            let mut data = serde_json::json!({
+                "button": ev.button.name(), "x":ev.position.x.0, "y":ev.position.y.0,
+                "pageX":ev.page_position.x.0, "pageY":ev.page_position.y.0,
+                "ctrlKey":ev.modifiers.ctrl, "shiftKey":ev.modifiers.shift,
+                "altKey":ev.modifiers.alt, "metaKey":ev.modifiers.cmd
+            });
+            if let Some(n) = ev.button.native_button() { data["nativeButton"] = n.into(); }
+            sink(SurfaceEvent { id:id.clone(), name:"auxClick", value:Some(data) });
+        });
+    }
+    if let Some(value) = ctx.attributes.get("dragValue") {
+        let value = nsh_core::DragValue::new(value.clone());
+        el = el.drag_value(move || value.clone());
+    }
+    if let Some(allowed) = ctx.attributes.get("canDrop").and_then(|v| v.as_bool()) {
+        el = el.can_drop(nsh_core::CanDrop::new(move |_| allowed));
+    }
+    if ctx.subscribed.is_some() {
+        let drag = |name| {
+            let (sink, id) = (ctx.sink.clone(), ctx.id.clone());
+            move |ev: &nsh_core::DragEvent| sink(SurfaceEvent { id:id.clone(), name,
+                value:Some(serde_json::json!({"value":ev.value.json(), "x":ev.position.x.0,
+                    "y":ev.position.y.0, "width":ev.size.width.0, "height":ev.size.height.0})) })
+        };
+        if subscribed(ctx, "dragEnter") { el = el.on_drag_enter(drag("dragEnter")); }
+        if subscribed(ctx, "dragOver") { el = el.on_drag_over(drag("dragOver")); }
+        if subscribed(ctx, "dragLeave") { el = el.on_drag_leave(drag("dragLeave")); }
+        if subscribed(ctx, "drop") { el = el.on_drop(drag("drop")); }
+    }
     let event = |name| {
         let sink = ctx.sink.clone();
         let id = ctx.id.clone();
@@ -1089,19 +1229,40 @@ fn apply_primitive_common<E: Element + Interactive + nsh_core::element::Accessib
 /// Reject unsupported attributes visibly for a core primitive.
 fn check_primitive_attrs(component: &str, attributes: &serde_json::Map<String, serde_json::Value>, known: &[&str]) -> Result<(), AnyElement> {
     for key in attributes.keys() {
+        if key.starts_with("data-") && component != "Window" { continue; }
         if key == "class" || key == "className" || key == "style" || key == "testID" || key == "testId" || key == "children" || key == "data" { continue; }
         if key.starts_with("on") && key.len() > 2 { continue; }
-        if !known.contains(&key.as_str()) && !COMMON_PRIMITIVE_PROPS.contains(&key.as_str()) {
+        if !known.contains(&key.as_str()) && !COMMON_PRIMITIVE_PROPS.contains(&key.as_str()) && !crate::host::props(component).any(|p| p == key) {
             return Err(error_element(format!("nsh: `{component}` has no attribute `{key}` (unsupported)")));
         }
     }
     Ok(())
 }
 
+pub(crate) fn fading_edge(value: &serde_json::Value) -> Result<nsh_core::FadingEdge, &'static str> {
+    let length = |v: &serde_json::Value| v.as_f64().map(|n| n as f32)
+        .filter(|n| n.is_finite() && *n >= 0.0).map(nsh_core::geometry::px)
+        .ok_or("nsh: fadingEdgeLength expects non-negative lengths");
+    if let Some(edges) = value.as_object() {
+        if edges.keys().any(|k| k != "start" && k != "end") {
+            return Err("nsh: fadingEdgeLength accepts start and end");
+        }
+        Ok(nsh_core::FadingEdge {
+            start: edges.get("start").map(length).transpose()?.unwrap_or_default(),
+            end: edges.get("end").map(length).transpose()?.unwrap_or_default(),
+        })
+    } else {
+        Ok(nsh_core::FadingEdge::both(length(value)?))
+    }
+}
+
 fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Option<AnyElement> {
     use nsh_core::element as e;
     use nsh_core::element::Scrollable;
     let attrs = ctx.attributes.clone();
+    if attrs.get("canDrop").is_some_and(|v| !v.is_boolean()) {
+        return Some(error_element("nsh: canDrop expects a boolean"));
+    }
     if let Err(error) = crate::animations::bind(e::view(), attrs.get("animations")) {
         return Some(error_element(error));
     }
@@ -1157,10 +1318,57 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
     };
 
     let kids = std::mem::take(&mut ctx.children);
+    macro_rules! common {
+        ($el:expr) => {{
+            let el = apply_primitive_common($el, &ctx);
+            let mut known = primitive_props(component).to_vec();
+            known.extend_from_slice(COMMON_PRIMITIVE_PROPS);
+            match crate::host::extend(el, component, &attrs, &known,
+                ctx.subscribed.as_deref().unwrap_or_default(), &primitive_events(component), &id, &sink) {
+                Ok(el) => el,
+                Err(message) => return Some(error_element(message)),
+            }
+        }};
+    }
 
     match component {
         "View" => {
             let mut el = e::view();
+            if let Some((_, preview)) = ctx.slots.pop() { el = el.drag_preview(preview); }
+            if ctx.subscribed.is_some() {
+                let notify = |name| {
+                    let (sink,id) = (sink.clone(),id.clone());
+                    move || sink(SurfaceEvent {id:id.clone(),name,value:None})
+                };
+                if event_allowed("backPress") {
+                    let send=notify("backPress");
+                    e::on_back_press(move || {send(); true});
+                }
+                if event_allowed("quitRequest") {e::desktop::on_quit_request(notify("quitRequest"));}
+                if event_allowed("reopen") {e::desktop::on_reopen(notify("reopen"));}
+                if event_allowed("lastWindowClosed") {e::desktop::on_last_window_closed(notify("lastWindowClosed"));}
+                if event_allowed("key") {
+                    for value in attrs.get("keyBindings").and_then(|v|v.as_array()).into_iter().flatten() {
+                        let Some(key)=value.as_str() else {return Some(error_element("nsh: expected keystroke"))};
+                        let Ok(parsed)=nsh_core::keymap::Keystroke::parse_with(key,e::apple_keys()) else {
+                            return Some(error_element(format!("nsh: invalid key binding {key}")));
+                        };
+                        if let Some(reason)=parsed.reserved(e::os()) {
+                            return Some(error_element(format!("nsh: reserved key {key}: {reason}")));
+                        }
+                        let (sink,id)=(sink.clone(),id.clone());
+                        e::on_key(key,move |key|sink(SurfaceEvent{id:id.clone(),name:"key",value:Some(key.into())}));
+                    }
+                }
+                if event_allowed("host") {
+                    for value in attrs.get("hostEvents").and_then(|v|v.as_array()).into_iter().flatten() {
+                        let Some(name)=value.as_str().map(str::to_owned) else {return Some(error_element("nsh: expected host event name"))};
+                        let (sink,id)=(sink.clone(),id.clone());
+                        e::on_host_event(name.clone(),move |data| sink(SurfaceEvent{id:id.clone(),name:"host",
+                            value:Some(serde_json::json!({"name":name,"data":data}))}));
+                    }
+                }
+            }
             // Register only on explicit subscription: the listener takes over
             // the system's predictive pop preview while its owner exists.
             if ctx.subscribed.is_some() && event_allowed("backProgress") {
@@ -1179,18 +1387,24 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             if let Some(key) = attrs.get("sharedBounds").and_then(|value| value.as_str()) {
                 el = el.shared_bounds(Some(std::sync::Arc::<str>::from(key)));
             }
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
             Some(el.children(kids).into_element())
         }
         "Text" => {
             let text = attrs.get("text").or_else(|| attrs.get("value")).and_then(|v| v.as_str()).unwrap_or("").to_owned();
             let mut el = e::text(text);
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
             Some(el.children(kids).into_element())
         }
         "Scroll" => {
             let mut el = e::scroll();
-            el = apply_primitive_common(el, &ctx);
+            if let Some(value) = attrs.get("fadingEdgeLength") {
+                match fading_edge(value) {
+                    Ok(edge) => el = el.fading_edge_length(move || edge),
+                    Err(error) => return Some(error_element(error)),
+                }
+            }
+            el = common!(el);
             if get_bool("horizontal", false) { el = el.horizontal(); }
             if let Some(shown) = attrs.get("scrollbar").and_then(|v| v.as_bool()) {
                 el = el.scrollbar(nsh_core::ScrollbarSetting::from(shown));
@@ -1205,7 +1419,41 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
         }
         "Input" => {
             let mut el = e::input();
-            el = el.value(get_str("value")).placeholder(get_str("placeholder")).disabled(get_bool("disabled", false)).masked(get_bool("masked", false)).multiline(get_bool("multiline", false));
+            for key in ["caretColor","selectionColor","placeholderColor"] {
+                if let Some(value)=attrs.get(key) {
+                    let Some(color)=value.as_str().and_then(|s|s.parse::<e::Hsla>().ok()) else {
+                        return Some(error_element(format!("nsh: invalid Input {key}")));
+                    };
+                    el=match key {
+                        "caretColor"=>el.caret_color(color),
+                        "selectionColor"=>el.selection_color(color),
+                        _=>el.placeholder_color(color),
+                    };
+                }
+            }
+            if attrs.contains_key("defaultValue") && !attrs.contains_key("value") {
+                el = el.default_value(get_str("defaultValue"));
+            } else if let Some(sig) = ctx.live {
+                el = el.value(move || sig.with(|n| n.props.get("attributes").and_then(|a| a.get("value"))
+                    .and_then(|v| v.as_str()).unwrap_or_default().to_owned()));
+            } else {
+                el = el.value(get_str("value"));
+            }
+            el = el.placeholder(get_str("placeholder")).disabled(get_bool("disabled", false)).masked(get_bool("masked", false)).multiline(get_bool("multiline", false));
+            let index = |v: &serde_json::Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
+            if let Some(v) = attrs.get("maxLength") {
+                let Some(n) = index(v) else { return Some(error_element("Invalid Input maxLength")); };
+                el = el.max_length(n);
+            }
+            if let Some(v) = attrs.get("selectedRange") {
+                let (Some(start), Some(end)) = (index(&v["start"]), index(v.get("end").unwrap_or(&v["start"]))) else {
+                    return Some(error_element("Input selectedRange requires a start and optional end"));
+                };
+                el = el.selected_range(move || (start, end));
+            }
+            if let Some(v) = attrs.get("inputAccessoryViewID").and_then(|v| v.as_str()) {
+                el = el.input_accessory(v.to_owned());
+            }
             el = el.readonly(get_bool("readonly", false)).auto_focus(get_bool("autoFocus", false))
                 .select_text_on_focus(get_bool("selectTextOnFocus", false)).caret(get_bool("caret", true))
                 .auto_correct(get_bool("autoCorrect", true));
@@ -1219,14 +1467,38 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             enum_prop!(el, "keyboardType", keyboard_type, nsh_core::KeyboardType);
             enum_prop!(el, "returnKeyType", return_key_type, nsh_core::ReturnKeyType);
             enum_prop!(el, "submitBehavior", submit_behavior, nsh_core::SubmitBehavior);
-            el = apply_primitive_common(el, &ctx);
+            macro_rules! input_event {
+                ($name:literal, $method:ident, $v:ident: $ty:ty, $value:expr) => {
+                    if event_allowed($name) {
+                        let (sink, id) = (sink.clone(), id.clone());
+                        el = el.$method(move |$v: &$ty| sink(SurfaceEvent {
+                            id: id.clone(), name: $name, value: Some($value),
+                        }));
+                    }
+                }
+            }
+            use serde_json::json;
+            input_event!("keyPress", on_key_press, v: str, json!(v));
+            input_event!("selectionChange", on_selection_change, v: e::Selection,
+                json!({"start":v.start, "end":v.end}));
+            input_event!("compositionChange", on_composition_change, v: e::Composition,
+                json!({"composing":v.composing, "text":v.text}));
+            input_event!("contentSizeChange", on_content_size_change, v: nsh_core::geometry::Size<nsh_core::geometry::Points>,
+                json!({"width":v.width.0, "height":v.height.0}));
+            input_event!("caretMove", on_caret_move, v: e::CaretEvent, {
+                let rect = |b: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| json!({
+                    "x":b.origin.x.0, "y":b.origin.y.0, "width":b.size.width.0, "height":b.size.height.0
+                });
+                json!({"bounds":rect(&v.bounds), "pageBounds":rect(&v.page_bounds)})
+            });
+            el = common!(el);
             if event_allowed("change") { let sink = sink.clone(); let id = id.clone(); el = el.on_change(move |v: &str| sink(SurfaceEvent { id: id.clone(), name: "change", value: Some(serde_json::Value::String(v.to_owned())) })); }
             if event_allowed("submit") { let sink = sink.clone(); let id = id.clone(); el = el.on_submit(move |v: &str| sink(SurfaceEvent { id: id.clone(), name: "submit", value: Some(serde_json::Value::String(v.to_owned())) })); }
             Some(el.into_element())
         }
         "Image" => {
             let src = attrs.get("src").or_else(|| attrs.get("path")).and_then(|v| v.as_str()).unwrap_or_default();
-            let mut el = apply_primitive_common(e::image(src.to_owned()), &ctx);
+            let mut el = common!(e::image(src.to_owned()));
             if event_allowed("loadStart") { let sink = sink.clone(); let id = id.clone(); el = el.on_load_start(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "loadStart", value: None })); }
             if event_allowed("load") { let sink = sink.clone(); let id = id.clone(); el = el.on_load(move |size: &nsh_core::geometry::Size<nsh_core::geometry::DevicePixels>| sink(SurfaceEvent { id: id.clone(), name: "load", value: Some(serde_json::json!({"width": size.width.0, "height": size.height.0})) })); }
             if event_allowed("loadEnd") { let sink = sink.clone(); let id = id.clone(); el = el.on_load_end(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "loadEnd", value: None })); }
@@ -1238,7 +1510,7 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             let src = attrs.get("src").or_else(|| attrs.get("path")).and_then(|v| v.as_str()).unwrap_or("").to_owned();
             let svgsrc = if src.trim_start().starts_with('<') { e::ImageSrc::svg_markup(&src) } else { e::ImageSrc::from(src) };
             let mut el = e::svg(svgsrc);
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
             Some(el.into_element())
         }
         "WebView" => {
@@ -1258,7 +1530,21 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
                 };
                 el = el.allow_navigation(hosts);
             }
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
+            if event_allowed("unavailable") { let (sink,id) = (sink.clone(),id.clone()); el = el.on_unavailable(move |m: &str| sink(SurfaceEvent {id:id.clone(),name:"unavailable",value:Some(m.into())})); }
+            if event_allowed("processTerminated") { let (sink,id) = (sink.clone(),id.clone()); el = el.on_process_terminated(move |m: &str| sink(SurfaceEvent {id:id.clone(),name:"processTerminated",value:Some(m.into())})); }
+            if let Some(schemes) = attrs.get("urlSchemes") {
+                if !event_allowed("resourceRequest") {
+                    return Some(error_element("nsh: urlSchemes requires a resourceRequest handler"));
+                }
+                el = match crate::web_resources::bind(el, &id, schemes, &sink) {
+                    Ok(view) => view,
+                    Err(error) => return Some(error_element(format!("nsh: {error}"))),
+                };
+            }
+            if ctx.subscribed.is_some() && (event_allowed("download") || event_allowed("downloadPending")) {
+                el = crate::downloads::bind(el, &id, &sink, event_allowed("downloadPending"), event_allowed("download"));
+            }
             if event_allowed("load") { let sink = sink.clone(); let id = id.clone(); el = el.on_load(move |n: &e::WebNavigation| sink(SurfaceEvent { id: id.clone(), name: "load", value: Some(webnav_json(n)) })); }
             if event_allowed("error") { let sink = sink.clone(); let id = id.clone(); el = el.on_error(move |m: &str| sink(SurfaceEvent { id: id.clone(), name: "error", value: Some(serde_json::Value::String(m.to_owned())) })); }
             if event_allowed("message") { let sink = sink.clone(); let id = id.clone(); el = el.on_message(move |m: &str| sink(SurfaceEvent { id: id.clone(), name: "message", value: Some(serde_json::Value::String(m.to_owned())) })); }
@@ -1278,7 +1564,7 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
                     Err(error) => return Some(error_element(format!("nsh: Video audioSession: {error}"))),
                 }
             }
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
             if event_allowed("loadStart") { let sink = sink.clone(); let id = id.clone(); el = el.on_load_start(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "loadStart", value: None })); }
             if event_allowed("load") { let sink = sink.clone(); let id = id.clone(); el = el.on_load(move |info: &e::VideoInfo| sink(SurfaceEvent { id: id.clone(), name: "load", value: Some(serde_json::json!({"duration":info.duration,"width":info.size.width.0,"height":info.size.height.0})) })); }
             if event_allowed("progress") { let sink = sink.clone(); let id = id.clone(); el = el.on_progress(move |p: &e::VideoProgress| sink(SurfaceEvent { id: id.clone(), name: "progress", value: Some(serde_json::json!({"currentTime":p.current_time,"duration":p.duration})) })); }
@@ -1289,7 +1575,35 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
         }
         "NavPage" => {
             let mut el = nsh_base::nav_page();
+            for (name,child) in std::mem::take(&mut ctx.slots) {
+                el = match name {
+                    "header" => el.header(child),
+                    "headerLeft" => el.header_left(child),
+                    "headerRight" => el.header_right(child),
+                    "headerTitle" => el.header_title(child),
+                    _ => return Some(error_element(format!("nsh: invalid NavPage slot {name}"))),
+                };
+            }
             screen_props!(el);
+            enum_prop!(el, "animation", animation, nsh_core::ScreenAnimation);
+            enum_prop!(el, "headerTitleAlign", header_title_align, nsh_core::HeaderTitleAlign);
+            if let Some(v) = attrs.get("headerBackgroundOnScroll").and_then(|v| v.as_bool()) { el = el.header_background_on_scroll(v); }
+            if let Some(v) = attrs.get("headerShadowVisible").and_then(|v| v.as_bool()) { el = el.header_shadow_visible(v); }
+            if let Some(v) = attrs.get("headerBackVisible").and_then(|v| v.as_bool()) { el = el.header_back_visible(v); }
+            if let Some(v) = attrs.get("headerBackTitle").and_then(|v| v.as_str()) { el = el.header_back_title(SharedString::from(v.to_owned())); }
+            if let Some(v) = attrs.get("headerLeftSymbol").and_then(|v| v.as_str()) { el = el.header_left_symbol(SharedString::from(v.to_owned())); }
+            if let Some(v) = attrs.get("headerRightSymbol").and_then(|v| v.as_str()) { el = el.header_right_symbol(SharedString::from(v.to_owned())); }
+            if let Some(v) = attrs.get("headerStyle") {
+                let Some(style) = JsonHost::default().native_style(v) else { return Some(error_element("nsh: invalid headerStyle")); };
+                el = el.header_style(style);
+            }
+            let transition = |name| {
+                let (sink, id) = (sink.clone(), id.clone());
+                move |closing: &bool| sink(SurfaceEvent { id:id.clone(), name, value:Some((*closing).into()) })
+            };
+            if event_allowed("transitionStart") { el = el.on_transition_start(transition("transitionStart")); }
+            if event_allowed("transitionEnd") { el = el.on_transition_end(transition("transitionEnd")); }
+            if event_allowed("gestureCancel") { el = el.on_gesture_cancel(transition("gestureCancel")); }
             el = el.pop_on_back(get_bool("popOnBack", true)).pop_on_swipe(get_bool("popOnSwipe", true));
             if event_allowed("backPress") {
                 let (sink, id) = (sink.clone(), id.clone());
@@ -1301,9 +1615,9 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             }
             if let Some(title) = attrs.get("title").and_then(|v| v.as_str()) { el = el.title(SharedString::from(title.to_owned())); }
             el = el.header_visible(get_bool("headerVisible", true)).header_large_title(get_bool("headerLargeTitle", false)).header_transparent(get_bool("headerTransparent", false));
-            Some(apply_primitive_common(el, &ctx).children(kids).into_element())
+            Some(common!(el).children(kids).into_element())
         }
-        "NavStack" => { let mut el = nsh_base::nav_stack(); el = apply_primitive_common(el, &ctx); Some(el.children(kids).into_element()) }
+        "NavStack" => Some(common!(nsh_base::nav_stack()).children(kids).into_element()),
         "Dialog" => {
             if !get_bool("open", true) { return Some(e::view().into_element()); }
             let mut el = nsh_base::dialog().close_on_escape(get_bool("closeOnEscape", true))
@@ -1313,26 +1627,88 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
             enum_prop!(el, "presentation", presentation, nsh_core::ModalPresentation);
             screen_props!(el);
             if event_allowed("cancel") { let sink = sink.clone(); let id = id.clone(); el = el.on_cancel(move |_: &()| sink(SurfaceEvent { id: id.clone(), name: "cancel", value: None })); }
-            Some(apply_primitive_common(el, &ctx).children(kids).into_element())
+            if event_allowed("open") { let (sink,id) = (sink.clone(),id.clone()); el = el.on_open(move || sink(SurfaceEvent {id:id.clone(),name:"open",value:None})); }
+            if event_allowed("close") { let (sink,id) = (sink.clone(),id.clone()); el = el.on_close(move || sink(SurfaceEvent {id:id.clone(),name:"close",value:None})); }
+            Some(common!(el).children(kids).into_element())
         }
-        "Overlay" => { let mut el = e::overlay(); el = apply_primitive_common(el, &ctx); Some(el.children(kids).into_element()) }
+        "Overlay" => {
+            let mut el = common!(e::overlay());
+            if let Some(ms) = attrs.get("hint").and_then(|v| v.as_u64()) {
+                el = el.hint(std::time::Duration::from_millis(ms));
+            }
+            if let Some(open) = attrs.get("hintOpen").and_then(|v| v.as_bool()) {
+                el = el.hint_open(move || Some(open));
+            }
+            el = el.closing(get_bool("closing",false)).escape_only(get_bool("escapeOnly",false))
+                .pass_secondary_press(get_bool("passSecondaryPress",false));
+            let hint = |name| {
+                let (sink,id) = (sink.clone(),id.clone());
+                move |reason: &e::HintReason| sink(SurfaceEvent {id:id.clone(), name,
+                    value:Some(format!("{reason:?}").to_lowercase().into())})
+            };
+            if event_allowed("hintShow") { el = el.on_hint_show(hint("hintShow")); }
+            if event_allowed("hintHide") { el = el.on_hint_hide(hint("hintHide")); }
+            Some(el.children(kids).into_element())
+        }
         "Window" => {
             let mut w = e::desktop::window();
-            if let Some(t) = attrs.get("title").and_then(|v| v.as_str()) { w = w.title(t.to_owned()); }
+            use nsh_core::desktop::{WindowAttributes, WindowPosition, WindowMode, WindowKind, DisplayId};
+            enum_prop!(w, "kind", kind, WindowKind);
+            enum_prop!(w, "defaultPosition", default_position, WindowPosition);
+            enum_prop!(w, "defaultMode", default_mode, WindowMode);
+            enum_prop!(w, "display", display, DisplayId);
+            if let Some(value) = attrs.get("attributes") {
+                let settings = match e::from_json::<WindowAttributes>(value) {
+                    Ok(settings) => settings,
+                    Err(error) => return Some(error_element(format!("nsh: Window attributes: {error}"))),
+                };
+                w = w.attributes(move || settings.clone());
+            }
+            if let Some(parent) = attrs.get("parent").and_then(|v|v.as_str()) { w = w.parent(parent); }
+            if let Some(modal) = attrs.get("modal").and_then(|v|v.as_bool()) { w = w.modal(modal); }
+            if let Some(restore) = attrs.get("restoreBounds").and_then(|v|v.as_bool()) { w = w.restore_bounds(restore); }
+            if ctx.subscribed.is_some() && event_allowed("openChange") {
+                let (sink,id) = (sink.clone(),id.clone());
+                w = w.on_open_change(move |event| sink(SurfaceEvent { id:id.clone(), name:"openChange",
+                    value:Some(serde_json::json!({"open":event.open,"reason":native_json(&event.reason).ok()})) }));
+            }
+            if ctx.subscribed.is_some() && event_allowed("closePress") {
+                let (sink,id) = (sink.clone(),id.clone());
+                w = w.on_close_press(move |reason| sink(SurfaceEvent {id:id.clone(), name:"closePress",value:native_json(&reason).ok()}));
+            }
             let wid = attrs.get("id").and_then(|v| v.as_str()).unwrap_or(&ctx.id).to_owned();
-            w = w.id(wid).open(get_bool("open", true));
+            w = w.id(wid.clone());
+            let live = ctx.live;
+            if let Some(sig) = live {
+                w = w.open(move || sig.with(|n| n.props.get("attributes").and_then(|a| a.get("open"))
+                    .and_then(|v| v.as_bool()).unwrap_or(true)));
+                if attrs.contains_key("title") {
+                    w = w.title(move || sig.with(|n| n.props.get("attributes").and_then(|a| a.get("title"))
+                        .and_then(|v| v.as_str()).unwrap_or_default().to_owned()));
+                }
+            } else {
+                w = w.open(get_bool("open", true));
+                if let Some(t) = attrs.get("title").and_then(|v| v.as_str()) { w = w.title(t.to_owned()); }
+            }
             if let (Some(width), Some(height)) = (attrs.get("width").and_then(|v| v.as_f64()), attrs.get("height").and_then(|v| v.as_f64())) {
                 w = w.default_size(nsh_core::geometry::Size::new(nsh_core::geometry::px(width as f32), nsh_core::geometry::px(height as f32)));
             }
-            // Real window content: re-render cloned Node children with sink.
-            let node_children: Vec<Node> = node.children.clone();
+            // Construct rows inside the window's own reactive owner.
+            let node_children = live.is_none().then(|| node.children.clone());
             let sink2 = ctx.sink.clone();
             let class = ctx.class.clone(); let style = ctx.style.clone(); let test_id = ctx.test_id.clone(); let cid = ctx.id.clone();
             w = w.content(move || {
+                crate::desktop::mount(&wid);
                 let mut v = e::view().key(cid.clone()).test_id(test_id.as_deref().unwrap_or(&cid));
+                if let Some(sig) = live {
+                    return v.app_class(move || sig.with(crate::classes))
+                        .inline_style(move || sig.with(|node| node.props.get("attributes").and_then(|a| a.get("style"))
+                            .or_else(|| node.props.get("style")).cloned().and_then(json_style).unwrap_or_default()))
+                        .child(crate::stable_children(&sig, &sink2));
+                }
                 if let Some(c) = &class { v = v.app_class(Some(c.clone())); }
                 if let Some(st) = &style { v = v.inline_style(st.clone()); }
-                v.children(node_children.iter().map(|c| crate::render_with_events(c, &sink2)).collect::<Vec<_>>())
+                v.children(node_children.as_deref().unwrap_or_default().iter().map(|c| crate::render_with_events(c, &sink2)).collect::<Vec<_>>())
             });
             Some(w.into_element())
         }
@@ -1364,18 +1740,23 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
                     value: Some(serde_json::json!({"name": ev.name.as_ref(), "data": ev.data})),
                 }));
             }
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
             Some(el.children(kids).into_element())
         }
         "Canvas" => {
             match crate::canvas::painter(attrs.get("commands").unwrap_or(&serde_json::json!([]))) {
-                Ok(painter) => Some(apply_primitive_common(e::canvas(painter), &ctx).into_element()),
+                Ok(painter) => Some(common!(e::canvas(painter)).into_element()),
                 Err(error) => Some(error_element(error)),
             }
         }
-        "ShaderView" => {
-            let mut el = e::shader();
-            el = apply_primitive_common(el, &ctx);
+        "ShaderView" | "ShaderEffect" | "ShaderTransition" | "ScreenEffect" | "ScreenTransition" => {
+            let mut el = common!(match component {
+                "ShaderEffect" => e::shader_effect(),
+                "ShaderTransition" => e::shader_transition(),
+                "ScreenEffect" => e::screen_effect(),
+                "ScreenTransition" => e::screen_transition(),
+                _ => e::shader(),
+            });
             el = el.paused(get_bool("paused", false));
             let source = attrs.get("source").or_else(|| attrs.get("shader")).and_then(|v| v.as_str()).unwrap_or("").to_owned();
             if !source.is_empty() {
@@ -1422,14 +1803,14 @@ fn render_core_primitive(component: &str, mut ctx: BuildCtx, node: &Node) -> Opt
                     el = el.prop(k, v.clone());
                 }
             }
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
             if event_allowed("native") { let sink = sink.clone(); let id = id.clone(); el = el.on_native_event(move |ev: &e::NativeEvent| sink(SurfaceEvent { id: id.clone(), name: "native", value: Some(serde_json::json!({"name": ev.name.as_ref(), "data": ev.data})) })); }
             Some(el.into_element())
         }
         "InputAccessoryView" => {
             let native_id = attrs.get("nativeId").or_else(|| attrs.get("native_id")).and_then(|v| v.as_str()).unwrap_or(&ctx.id).to_owned();
             let mut el = e::input_accessory_view(&native_id);
-            el = apply_primitive_common(el, &ctx);
+            el = common!(el);
             Some(el.children(kids).into_element())
         }
         _ => None,
@@ -1451,6 +1832,10 @@ fn webnav_json(n: &nsh_core::element::WebNavigation) -> serde_json::Value {
 
 /// Render a `type: "nsh"` node as the real upstream NSH component.
 pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
+    render_bound(node, sink, None)
+}
+
+fn render_bound(node: &Node, sink: &EventSink, live: Option<nsh_core::element::ReadSignal<Node>>) -> AnyElement {
     let component = match node.props.get("component").and_then(|v| v.as_str()) {
         Some(c) if !c.is_empty() => c,
         _ => return error_element("nsh: missing required `props.component` (exact NSH export name)".to_string()),
@@ -1493,9 +1878,9 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
 
     let slots_list = slot_names(component);
 
-    let mut children = Vec::new();
-    let mut slots = Vec::new();
-    for child in &node.children {
+    let (mut children, mut slots) = live.filter(|_| component != "Window")
+        .map(|sig| live_children(sig, sink)).unwrap_or_default();
+    for child in node.children.iter().filter(|_| live.is_none() && component != "Window") {
         let slot_marker = child
             .props
             .get("slot")
@@ -1511,8 +1896,7 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
     }
 
     // Slot props given directly in `attributes` cannot carry node content
-    // from JSON; only child slot markers fill slots. `data` native
-    // attributes are captured but NSH has no `data-*` output (see docs).
+    // from JSON; only child slot markers fill slots.
 
     // Core host primitives (not `nsh/base` `Component`s).
     if CORE_PRIMITIVES.contains(&component) {
@@ -1523,13 +1907,14 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
             return error_element(format!("NSH core primitive '{component}' does not accept render callbacks"));
         }
         let ctx = BuildCtx {
+            live,
             accessibility: match accessibility_props(&attributes) {
                 Ok(props) => props,
                 Err(error) => return error_element(error),
             },
             attributes: attributes.clone(),
             children: std::mem::take(&mut children),
-            slots: Vec::new(),
+            slots,
             class: class.clone(),
             style: style.clone(),
             test_id: test_id.clone(),
@@ -1554,6 +1939,7 @@ pub fn render_nsh(node: &Node, sink: &EventSink) -> AnyElement {
     };
 
     (factory.build)(BuildCtx {
+        live,
         accessibility: AccessibilityProps::default(),
         attributes,
         children,

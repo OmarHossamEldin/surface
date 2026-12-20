@@ -61,6 +61,7 @@ function previewRequest(
     string $protocol = '',
     string $features = '',
     string $action = 'snapshot',
+    bool $readUntilEof = false,
 ): array {
     $headers = ["Authorization: Bearer $token", 'Content-Type: application/json'];
     if ($protocol !== '') {
@@ -72,6 +73,7 @@ function previewRequest(
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HEADER => true,
         CURLOPT_TIMEOUT => 5,
+        CURLOPT_IGNORE_CONTENT_LENGTH => $readUntilEof,
         CURLOPT_HTTPHEADER => $headers,
         CURLOPT_POSTFIELDS => json_encode(compact('action')),
     ]);
