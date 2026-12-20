@@ -16,10 +16,13 @@ final class PreviewConnection
     private float $nextTick = 0;
     private ?string $pluginSnapshot = null;
     private ?string $failure = null;
+    private int $failedPolls = 0;
 
     public function failure(): ?string
     {
-        return $this->failure;
+        // A suspended mobile client may lose a single poll. Keep its mounted UI
+        // until a fresh snapshot request also fails.
+        return $this->failedPolls >= 2 ? $this->failure : null;
     }
 
     public function __construct(
@@ -75,9 +78,10 @@ final class PreviewConnection
             // A response lost during reload may have contained the only fresh tree.
             $snapshot = $this->failure === null ? $this->request(['action' => 'tick']) : $this->snapshot();
             $this->failure = null;
+            $this->failedPolls = 0;
             return $snapshot;
         } catch (RuntimeException|\JsonException $error) {
-            if ($this->failure === null) {
+            if (++$this->failedPolls === 2) {
                 App::logger()->warning('Surface Go preview connection interrupted.');
             }
             $this->failure = $error->getMessage();
