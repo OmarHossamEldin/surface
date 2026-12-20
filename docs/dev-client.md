@@ -4,6 +4,18 @@ Build a preview client with your project's native Composer plugins and mobile
 configuration. The launcher uses Surface Go's pairing protocol and reload
 server. Keep the standard Surface Go app for projects that fit its catalog.
 
+The SDK includes a default launcher. To use the separately maintained
+[Surface Dev Client](https://github.com/SurfacePHP/dev-client), install it in
+the app's Composer project before building:
+
+```sh
+composer config repositories.dev-client vcs https://github.com/SurfacePHP/dev-client.git
+composer require --dev surfacephp/dev-client:dev-main
+```
+
+The development builder copies the installed launcher from `vendor` into the
+staged SDK. Commit the app's Composer lockfile to pin the launcher version.
+
 ## Android on Linux
 
 Install the [Android build tools](../platform/android/README.md). From a native
@@ -24,8 +36,10 @@ adb reverse tcp:8765 tcp:8765
 surface dev .
 ```
 
-Open **My App (Dev)**, enter the pairing token or scan the QR code, confirm
-the server address and tap **Connect**. The default address is
+Open **My App (Dev)** and choose **Scan QR code** or **Enter server manually**.
+Scanning requires the `qr_scanner` plugin. Confirm the server address and tap
+**Connect**. **Native plugins** lists the plugins in this build, and **Wi-Fi and
+USB setup** shows commands for connecting to a local server. The default address is
 `http://127.0.0.1:8765`. Install `qrencode` on the host for terminal QR output.
 Use **Home** to disconnect. Restarting the server creates a new token.
 

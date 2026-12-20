@@ -247,6 +247,14 @@ function stageDevClient(string $project, string $app, string $label): void
     ensure(is_file("$app/src/DevClient.php"), 'Update the SDK to build a Dev Client');
     $plugins = [];
     foreach (installedPackages($project) as $package) {
+        if (($package->name ?? null) === 'surfacephp/dev-client') {
+            $vendor = realpath("$project/vendor");
+            $source = realpath("$project/vendor/surfacephp/dev-client/src/DevClient.php");
+            ensure($vendor && $source && is_file($source) && str_starts_with($source, $vendor . DIRECTORY_SEPARATOR),
+                'Install surfacephp/dev-client inside vendor to use the custom launcher');
+            ensure(copy($source, "$app/src/DevClient.php"), 'Could not stage the Dev Client launcher');
+            continue;
+        }
         $id = $package->extra->surfacephp->plugin ?? null;
         if ($id === null) {
             continue;

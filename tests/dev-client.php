@@ -53,9 +53,32 @@ writeJson("$project/vendor/composer/installed.json", [
 directory("$dir/client/src");
 copy(ROOT . '/src/DevClient.php', "$dir/client/src/DevClient.php");
 stageDevClient($project, "$dir/client", 'Example (Dev)');
+ensure(
+    file_get_contents("$dir/client/src/DevClient.php") === file_get_contents(ROOT . '/src/DevClient.php'),
+    'Unexpected bundled launcher',
+);
+$launcherDir = "$project/vendor/surfacephp/dev-client/src";
+directory($launcherDir);
+$customLauncher = "<?php\n// project launcher\n";
+file_put_contents("$launcherDir/DevClient.php", $customLauncher);
+$metadata = readJson("$project/vendor/composer/installed.json");
+$metadata->packages[] = (object) ['name' => 'surfacephp/dev-client'];
+writeJson("$project/vendor/composer/installed.json", (array) $metadata);
+directory("$dir/custom/src");
+copy(ROOT . '/src/DevClient.php', "$dir/custom/src/DevClient.php");
+stageDevClient($project, "$dir/custom", 'Custom (Dev)');
+ensure(file_get_contents("$dir/custom/src/DevClient.php") === $customLauncher, 'Custom launcher not staged');
+ensure(
+    !str_contains(file_get_contents("$dir/custom/app/dev.php"), 'surfacephp/dev-client'),
+    'Launcher registered as plugin',
+);
 putenv('SURFACE_AUTOLOAD=' . ROOT . '/autoload.php');
 require "$dir/client/app/dev.php";
 ensure(!str_contains(App::snapshot(), 'dev-scan'), 'QR control shown without a scanner');
+ensure(str_contains(App::dispatch('dev-manual', 'click'), 'dev-connect'), 'Manual pairing unavailable');
+App::dispatch('dev-back', 'click');
+ensure(str_contains(App::dispatch('dev-setup', 'click'), 'adb reverse'), 'USB help missing');
+ensure(str_contains(App::dispatch('dev-local', 'click'), '127.0.0.1:8765'), 'Missing USB address');
 foreach ([new PreviewPlugins(), new PreviewPlugins([]), new PreviewPlugins(['fixture' => []])] as $stock) {
     $snapshot = (object) ['calls' => [(object) [
         'id' => 'test',
@@ -86,7 +109,10 @@ try {
     DevClientProbe::$code = $code;
     DevClient::run('QR test', ['qr_scanner' => null, 'fixture' => ['read']]);
     ensure(str_contains(App::snapshot(), 'dev-scan'), 'Missing QR control');
-    App::dispatch('dev-scan', 'click');
+    ensure(str_contains(App::snapshot(), 'dev-qr-icon'), 'Missing QR icon');
+    ensure(str_contains(App::dispatch('dev-plugins', 'click'), 'fixture'), 'Missing native plugin list');
+    App::dispatch('dev-back', 'click');
+    App::dispatch('dev-scan', 'press');
     ensure(str_contains(App::tick() ?? '', 'dev-connect'), 'Scan must wait for user confirmation');
     $snapshot = App::dispatch('dev-connect', 'click');
     ensure(str_contains($snapshot, 'Dev Client') && !str_contains($snapshot, $token), 'Failed to pair');
@@ -96,7 +122,8 @@ try {
     until(fn() => str_contains(App::tick() ?? '', 'Reloaded: device-result'), 'hot reload', 8);
     $home = json_decode($snapshot)->root->children[0]->children[1]->id;
     $launcher = App::dispatch($home, 'click');
-    ensure(str_contains($launcher, 'dev-connect') && !str_contains($launcher, $token), 'Pairing token persisted');
+    ensure(str_contains($launcher, 'dev-scan') && !str_contains($launcher, $token), 'Home not restored');
+    ensure(!str_contains(App::dispatch('dev-manual', 'click'), $token), 'Pairing token persisted');
 } finally {
     stopTest($process);
 }
