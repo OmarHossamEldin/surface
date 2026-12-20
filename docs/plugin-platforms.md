@@ -21,10 +21,10 @@ Optional Composer packages share the PHP request API. Implementation
 availability differs by OS; an unavailable capability fails explicitly
 and never simulates success.
 
-### Desktop development branches
+### Desktop support in source builds
 
-The following overrides the release table below only when using this SDK
-branch with the matching `feat/desktop-support` plugin branches. Build the
+The following overrides the release table below when building from `main`
+with the plugin revisions pinned by the SDK submodules. Build the
 plugin for the target architecture and stage it in the application cache.
 These are source capabilities; Windows cross-builds and macOS Rust checks
 do not verify native UI, permissions or hardware.
