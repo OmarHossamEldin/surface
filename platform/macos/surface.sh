@@ -53,7 +53,10 @@ case "${1:-help}" in
             "$root/Surface.app/Contents/MacOS/surface" --check "$project"
         elif [[ "$reload" == 1 ]]; then
             "$php" "$root/watch-project.php" "$project" -- \
-                "$root/Surface.app/Contents/MacOS/surface" "$project"
+                "$root/Surface.app/Contents/MacOS/surface" "$project" <&0 &
+            watcher=$!
+            trap 'kill -TERM "$watcher" 2>/dev/null || true; wait "$watcher" || true; exit 143' TERM INT HUP
+            wait "$watcher"
         else
             "$root/Surface.app/Contents/MacOS/surface" "$project"
         fi
