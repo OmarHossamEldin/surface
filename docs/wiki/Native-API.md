@@ -86,7 +86,7 @@ Pass `then: fn($value, ?string $error) => ...` to handle unsupported platforms.
 Window commands run on the platform UI thread. A successful request does
 not guarantee the OS will keep a bar hidden.
 
-### Main window options (unreleased)
+### Main window options (0.6.1)
 
 A `window.json` beside `app.php` sets the desktop main window's options. It
 takes the same object as the `attributes` of the `Window` component:

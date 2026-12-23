@@ -47,6 +47,19 @@ ensure(!file_exists("$sdk/studio") && !isset($files['studio.sha256']), 'Package 
 if ($withStudio) {
     foreach (['config', 'public', 'src', 'templates', 'vendor'] as $folder) {
         foreach (filesIn("$studio/$folder") as $entry => $path) {
+            if ($folder === 'templates' && $entry === 'surface-build.yml') {
+                // Studio and the SDK have separate revisions. Generated builds need this SDK.
+                $base = 'https://github.com/SurfacePHP/surface/releases/download/v';
+                $workflow = preg_replace(
+                    '~' . preg_quote($base, '~') . '[0-9][0-9A-Za-z.-]*~',
+                    $base . $version,
+                    file_get_contents($path),
+                    count: $count,
+                );
+                ensure($count === 1, 'Expected one pinned SDK URL in the Studio workflow');
+                ensure($zip->addFromString("studio/$folder/$entry", $workflow), "Cannot add $entry");
+                continue;
+            }
             ensure($zip->addFile($path, "studio/$folder/$entry"), "Cannot add $entry");
         }
     }

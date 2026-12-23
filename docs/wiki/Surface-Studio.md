@@ -45,7 +45,8 @@ local environment files and local signing keys stay on your computer.
    job on GitHub to stop runner usage. GitHub billing and retention limits apply.
 
 The bundled workflow targets a native app at repository root and pins the
-published 0.6.0 SDK. Adjust the workflow for other layouts or dependencies.
+SDK version it ships with. Update the download URL in an existing workflow
+to use a newer SDK. Adjust the workflow for other layouts or dependencies.
 The simulator ZIP runs on an Apple silicon iOS simulator. Installing on a
 physical iPhone requires a signed IPA. Configure signing in GitHub secrets on
 trusted branches only. See [signing and workflow configuration](https://github.com/SurfacePHP/studio#cross-platform-builds).
