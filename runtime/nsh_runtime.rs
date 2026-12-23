@@ -333,10 +333,30 @@ use nsh_platform_macos as platform;
 #[cfg(target_os = "windows")]
 use nsh_platform_windows as platform;
 
+// Read the file before starting PHP, including in non-graphical CLI modes.
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+fn load_window_options(entry: &Path) -> Result<nsh_backend::MainWindowOptions, String> {
+    let mut options = nsh_backend::MainWindowOptions::default();
+    match std::fs::read_to_string(entry.with_file_name("window.json")) {
+        Ok(contents) => {
+            let json = contents.strip_prefix('\u{feff}').unwrap_or(&contents);
+            options.attributes = nsh_backend::window_attributes(json)
+                .map_err(|error| format!("window.json: {error}"))?;
+            std::env::set_var("SURFACE_WINDOW_ATTRIBUTES", json);
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            std::env::remove_var("SURFACE_WINDOW_ATTRIBUTES");
+        }
+        Err(error) => return Err(format!("window.json: {error}")),
+    }
+    Ok(options)
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn run_app(path: &Path) -> Result<ExitCode, String> {
-    nsh_backend::install_native_modules();
     let path = path.canonicalize().map_err(|e| e.to_string())?;
+    let mut options = load_window_options(&path)?;
+    nsh_backend::install_native_modules();
     let assets = path
         .parent()
         .ok_or("Application directory unavailable")?
@@ -352,26 +372,21 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
             });
         }
     }
-    if let Ok(json) = std::fs::read_to_string(assets.join("window.json")) {
-        let json = json.trim_start_matches('\u{feff}');
-        nsh_backend::set_window_attributes(
-            nsh_backend::window_attributes(json).map_err(|error| format!("window.json: {error}"))?,
-        );
-        // Lets PHP see which options its window has.
-        std::env::set_var("SURFACE_WINDOW_ATTRIBUTES", json);
-    }
     let (initial, dispatcher, worker) = start_runtime(path)?;
     let window = WindowConfig::deserialize(&initial["window"]).map_err(|e| e.to_string())?;
+    // NSH opens the app's first window separately from the platform host.
+    let title = options.attributes.title.get_or_insert(window.title).clone();
     let root = nsh_backend::root_with_runtime(
         node(&initial)?,
         dispatcher,
         initial["colorScheme"].as_str(),
-    );
+    )
+    .main_window(options);
     drop(initial);
     let code = platform::run_app(
         platform::AppSource::Rust(root),
         platform::AppOptions {
-            title: window.title,
+            title,
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             app_id: std::env::var("SURFACE_APP_ID").unwrap_or_else(|_| "dev.surfacephp.app".into()),
             size: (window.width, window.height),
@@ -530,6 +545,12 @@ fn first_button(node: &Value) -> Option<&str> {
     node["children"].as_array()?.iter().find_map(first_button)
 }
 
+fn start_cli_php(entry: &Path) -> Result<Php, String> {
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    load_window_options(&entry.canonicalize().map_err(|e| e.to_string())?)?;
+    Php::start(entry)
+}
+
 fn command() -> Result<ExitCode, String> {
     let args: Vec<_> = std::env::args_os().collect();
     if args.len() == 2 && args[1] == "--nsh-api" {
@@ -547,7 +568,7 @@ fn command() -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     if args.len() == 3 && args[1] == "--check" {
-        let php = Php::start(Path::new(&args[2]))?;
+        let php = start_cli_php(Path::new(&args[2]))?;
         let mut snapshot = php.render(None)?;
         if print_snapshot(&snapshot)? {
             for _ in 0..2 {
@@ -563,7 +584,7 @@ fn command() -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     if (args.len() == 5 || args.len() == 6) && args[1] == "--event" {
-        let php = Php::start(Path::new(&args[2]))?;
+        let php = start_cli_php(Path::new(&args[2]))?;
         let id = args[3].to_str().ok_or("Invalid UTF-8 node id")?;
         let event = args[4].to_str().ok_or("Invalid UTF-8 event")?;
         let value = args

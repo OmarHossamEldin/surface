@@ -40,6 +40,7 @@ pub use classes::catalog as class_catalog;
 use refs::SurfaceRef;
 pub use nsh_bridge::{component_catalog, component_names, error_element};
 pub use services::SERVICES as SERVICE_NAMES;
+pub use nsh_core::desktop::MainWindowOptions;
 
 #[cfg(all(feature="push",any(target_os="linux",target_os="windows",target_os="macos")))]
 mod desktop_push;
@@ -554,11 +555,8 @@ impl nsh_core::element::Component for SurfaceRoot {
             sink(SurfaceEvent { id: String::new(), name: "__tick", value: None });
         });
     }
-    let mut window = nsh_core::element::desktop::window().id("main");
-    if let Some(attributes) = WINDOW_ATTRIBUTES.get() {
-        window = window.attributes(move || attributes.clone());
-    }
-    window
+    nsh_core::element::desktop::window()
+        .id("main")
         .content(move || {
             let sink = sink.clone();
             let frame = view().flex_1().bg(move || nsh_base::theme().background);
@@ -575,17 +573,38 @@ impl nsh_core::element::Component for SurfaceRoot {
     }
 }
 
-static WINDOW_ATTRIBUTES: std::sync::OnceLock<nsh_core::desktop::WindowAttributes> = std::sync::OnceLock::new();
-
-/// Parses the main window's options: a JSON object as `<Window attributes>` takes it.
+/// Parse the same attributes as `<Window>`, rejecting settings NSH would silently drop.
 pub fn window_attributes(json: &str) -> Result<nsh_core::desktop::WindowAttributes, String> {
-    let value = serde_json::from_str::<serde_json::Value>(json).map_err(|error| error.to_string())?;
-    nsh_core::element::from_json(&value).map_err(|error| error.to_string())
-}
+    use nsh_core::desktop::WindowAttributes;
 
-/// Sets the main window's options. Call it before building the root; the first call wins.
-pub fn set_window_attributes(attributes: nsh_core::desktop::WindowAttributes) {
-    let _ = WINDOW_ATTRIBUTES.set(attributes);
+    let value = serde_json::from_str::<serde_json::Value>(json).map_err(|error| error.to_string())?;
+    let object = value
+        .as_object()
+        .ok_or("expected an object of window attributes")?;
+    for key in object.keys() {
+        if !WindowAttributes::NAMES.contains(&key.as_str()) {
+            return Err(format!("unknown window attribute `{key}`"));
+        }
+    }
+    let mut attributes = nsh_core::element::from_json::<WindowAttributes>(&value)
+        .map_err(|error| error.to_string())?;
+    if attributes.title.as_ref().is_some_and(|s| s.trim().is_empty() || s.contains('\0')) {
+        return Err("`title` must be nonempty and contain no NUL bytes".into());
+    }
+    if !attributes.sanitize() {
+        // NSH drops invalid sizes and aspect ratios, but only clears the value of progress.
+        let kept = attributes.names();
+        if let Some(key) = object.keys().find(|key| !kept.contains(&key.as_str())) {
+            return Err(format!("invalid value for `{key}`"));
+        }
+        return Err("invalid value for `progress`".into());
+    }
+    if let (Some(Some(min)), Some(Some(max))) = (&attributes.min_size, &attributes.max_size) {
+        if min.width.0 > max.width.0 || min.height.0 > max.height.0 {
+            return Err("`minSize` cannot exceed `maxSize`".into());
+        }
+    }
+    Ok(attributes)
 }
 
 /// Build a NSH [`Root`] rendering the SurfacePHP snapshot JSON.

@@ -99,11 +99,19 @@ takes the same object as the `attributes` of the `Window` component:
 }
 ```
 
+The `title` overrides the title passed to `App::run()`. Leave it out to use
+the PHP title. Set the initial width and height in `App::run()`; `minSize`
+and `maxSize` constrain resizing.
+
 With `"controls": "app"` the system draws no window buttons. Draw your own:
 mark views with `windowControl` (`close`, `minimize` or `maximize`), and the
-parts that move the window with `windowDrag`. PHP can read the file's content
-with `getenv('SURFACE_WINDOW_ATTRIBUTES')`, which is `false` without one. The
-app does not start if the options are invalid.
+parts that move the window with `windowDrag`.
+
+Desktop runs, packaged apps and `surface check` read this optional UTF-8
+file before PHP starts. `getenv('SURFACE_WINDOW_ATTRIBUTES')` returns the
+JSON without a leading BOM, or `false` if the file is absent. Unreadable
+files, malformed JSON, unknown top-level attributes and invalid size limits
+stop startup. `surface check` still prints the PHP snapshot.
 
 ### Adaptive panes and system windows
 

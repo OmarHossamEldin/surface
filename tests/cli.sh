@@ -28,8 +28,28 @@ if "$sdk" new "$work/project"; then
     echo "Existing project should not be overwritten" >&2
     exit 1
 fi
+cat >> "$work/project/app.php" <<'PHP'
+
+$file = __DIR__ . '/window.json';
+$expected = is_file($file) ? '{"title":"Notes"}' : false;
+if (getenv('SURFACE_WINDOW_ATTRIBUTES') !== $expected) {
+    throw new RuntimeException('Incorrect window attributes');
+}
+PHP
+SURFACE_WINDOW_ATTRIBUTES=stale "$sdk" check "$work/project" | grep -F 'Count: 2'
+window="$work/project/window.json"
+for invalid in '{"minSzie":{}}' '\xff'; do
+    printf '%b' "$invalid" > "$window"
+    if "$sdk" check "$work/project" 2>"$work/error"; then
+        echo "Invalid window.json should prevent startup" >&2
+        exit 1
+    fi
+    grep -F 'window.json:' "$work/error"
+done
+printf '\xef\xbb\xbf%s' '{"title":"Notes"}' > "$window"
 "$sdk" check "$work/project" | grep -F 'Count: 2'
 "$sdk" build "$work/project" "$work/bundle"
+cmp "$window" "$work/bundle/app/window.json"
 grep -Eq '^dev\.surfacephp\.[a-z][a-z0-9]*$' "$work/bundle/app-id"
 if [[ "${SURFACE_TEST_CORE:-0}" == 1 ]]; then
     LD_LIBRARY_PATH="$work/bundle/lib" php "$(dirname "$0")/native-features.php" "$work/bundle/surface.bin"
