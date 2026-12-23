@@ -554,8 +554,11 @@ impl nsh_core::element::Component for SurfaceRoot {
             sink(SurfaceEvent { id: String::new(), name: "__tick", value: None });
         });
     }
-    nsh_core::element::desktop::window()
-        .id("main")
+    let mut window = nsh_core::element::desktop::window().id("main");
+    if let Some(attributes) = WINDOW_ATTRIBUTES.get() {
+        window = window.attributes(move || attributes.clone());
+    }
+    window
         .content(move || {
             let sink = sink.clone();
             let frame = view().flex_1().bg(move || nsh_base::theme().background);
@@ -570,6 +573,19 @@ impl nsh_core::element::Component for SurfaceRoot {
                 .child(render_stable(snap.read_only(), &sink)))
         })
     }
+}
+
+static WINDOW_ATTRIBUTES: std::sync::OnceLock<nsh_core::desktop::WindowAttributes> = std::sync::OnceLock::new();
+
+/// Parses the main window's options: a JSON object as `<Window attributes>` takes it.
+pub fn window_attributes(json: &str) -> Result<nsh_core::desktop::WindowAttributes, String> {
+    let value = serde_json::from_str::<serde_json::Value>(json).map_err(|error| error.to_string())?;
+    nsh_core::element::from_json(&value).map_err(|error| error.to_string())
+}
+
+/// Sets the main window's options. Call it before building the root; the first call wins.
+pub fn set_window_attributes(attributes: nsh_core::desktop::WindowAttributes) {
+    let _ = WINDOW_ATTRIBUTES.set(attributes);
 }
 
 /// Build a NSH [`Root`] rendering the SurfacePHP snapshot JSON.

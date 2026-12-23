@@ -352,6 +352,14 @@ fn run_app(path: &Path) -> Result<ExitCode, String> {
             });
         }
     }
+    if let Ok(json) = std::fs::read_to_string(assets.join("window.json")) {
+        let json = json.trim_start_matches('\u{feff}');
+        nsh_backend::set_window_attributes(
+            nsh_backend::window_attributes(json).map_err(|error| format!("window.json: {error}"))?,
+        );
+        // Lets PHP see which options its window has.
+        std::env::set_var("SURFACE_WINDOW_ATTRIBUTES", json);
+    }
     let (initial, dispatcher, worker) = start_runtime(path)?;
     let window = WindowConfig::deserialize(&initial["window"]).map_err(|e| e.to_string())?;
     let root = nsh_backend::root_with_runtime(

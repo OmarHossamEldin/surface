@@ -86,6 +86,25 @@ Pass `then: fn($value, ?string $error) => ...` to handle unsupported platforms.
 Window commands run on the platform UI thread. A successful request does
 not guarantee the OS will keep a bar hidden.
 
+### Main window options (unreleased)
+
+A `window.json` beside `app.php` sets the desktop main window's options. It
+takes the same object as the `attributes` of the `Window` component:
+
+```json
+{
+  "title": "Notes",
+  "titleBar": { "style": "hidden", "controls": "app" },
+  "minSize": { "width": 400, "height": 560 }
+}
+```
+
+With `"controls": "app"` the system draws no window buttons. Draw your own:
+mark views with `windowControl` (`close`, `minimize` or `maximize`), and the
+parts that move the window with `windowDrag`. PHP can read the file's content
+with `getenv('SURFACE_WINDOW_ATTRIBUTES')`, which is `false` without one. The
+app does not start if the options are invalid.
+
 ### Adaptive panes and system windows
 
 ```php
