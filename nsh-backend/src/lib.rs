@@ -40,6 +40,7 @@ pub use classes::catalog as class_catalog;
 use refs::SurfaceRef;
 pub use nsh_bridge::{component_catalog, component_names, error_element};
 pub use services::SERVICES as SERVICE_NAMES;
+pub use nsh_core::desktop::MainWindowOptions;
 
 #[cfg(all(feature="push",any(target_os="linux",target_os="windows",target_os="macos")))]
 mod desktop_push;
@@ -570,6 +571,40 @@ impl nsh_core::element::Component for SurfaceRoot {
                 .child(render_stable(snap.read_only(), &sink)))
         })
     }
+}
+
+/// Parse the same attributes as `<Window>`, rejecting settings NSH would silently drop.
+pub fn window_attributes(json: &str) -> Result<nsh_core::desktop::WindowAttributes, String> {
+    use nsh_core::desktop::WindowAttributes;
+
+    let value = serde_json::from_str::<serde_json::Value>(json).map_err(|error| error.to_string())?;
+    let object = value
+        .as_object()
+        .ok_or("expected an object of window attributes")?;
+    for key in object.keys() {
+        if !WindowAttributes::NAMES.contains(&key.as_str()) {
+            return Err(format!("unknown window attribute `{key}`"));
+        }
+    }
+    let mut attributes = nsh_core::element::from_json::<WindowAttributes>(&value)
+        .map_err(|error| error.to_string())?;
+    if attributes.title.as_ref().is_some_and(|s| s.trim().is_empty() || s.contains('\0')) {
+        return Err("`title` must be nonempty and contain no NUL bytes".into());
+    }
+    if !attributes.sanitize() {
+        // NSH drops invalid sizes and aspect ratios, but only clears the value of progress.
+        let kept = attributes.names();
+        if let Some(key) = object.keys().find(|key| !kept.contains(&key.as_str())) {
+            return Err(format!("invalid value for `{key}`"));
+        }
+        return Err("invalid value for `progress`".into());
+    }
+    if let (Some(Some(min)), Some(Some(max))) = (&attributes.min_size, &attributes.max_size) {
+        if min.width.0 > max.width.0 || min.height.0 > max.height.0 {
+            return Err("`minSize` cannot exceed `maxSize`".into());
+        }
+    }
+    Ok(attributes)
 }
 
 /// Build a NSH [`Root`] rendering the SurfacePHP snapshot JSON.

@@ -49,6 +49,13 @@ foreach ($targets as $job => $target) {
         "$target: Studio missing or incompatible",
     );
     ensure(trim((string) $zip->getFromName('studio/studio-revision')) === $revision, "$target: wrong Studio revision");
+    ensure(
+        str_contains(
+            (string) $zip->getFromName('studio/templates/surface-build.yml'),
+            "https://github.com/SurfacePHP/surface/releases/download/v$version\n",
+        ),
+        "$target: incorrect SDK version in the Studio workflow",
+    );
     foreach ([
         'start.php',
         'mcp.php',
